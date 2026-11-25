@@ -21,7 +21,7 @@ const LOCATIONS: LocSeed[] = [
     food: 70,
     safety: 70,
     prosperity: 45,
-    production: 8,
+    production: 10,
     tags: ['market', 'farming'],
   },
   {
@@ -38,7 +38,7 @@ const LOCATIONS: LocSeed[] = [
     food: 55,
     safety: 70,
     prosperity: 60,
-    production: 8,
+    production: 10,
     tags: ['market', 'smithy', 'inn'],
   },
   {

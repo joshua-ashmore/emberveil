@@ -14,9 +14,13 @@ test('a witnessed pickpocket brings a fine; shops refuse; the captain comes; pay
   const s = g.getScene()!;
   assert.equal(s.kind, 'interior');
   g.w.player.thief = 0;
-  // Make sure someone else is watching.
-  const pell = s.actors.find((a) => a.id === 'pell')!;
-  Object.assign(pell, s.actors.find((a) => a.id === 'marta')!, { id: 'pell', glyph: 'P', name: 'Pell' });
+  // Make sure someone else is watching: whoever else is in the inn, or Pell, brought in.
+  let pell = s.actors.find((a) => a.kind === 'npc' && a.id !== 'marta' && !a.ally);
+  if (!pell) {
+    pell = { ...s.actors.find((a) => a.id === 'marta')!, id: 'pell', glyph: 'P', name: 'Pell' };
+    s.actors.push(pell);
+    g.w.npcs.pell.location = 'millbrook';
+  }
   pell.x = s.px + (s.px > 1 ? -1 : 1);
   pell.y = s.py;
   g.perform(() => s.pickpocket('marta'));

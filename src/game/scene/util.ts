@@ -25,7 +25,8 @@ export const WORK: Record<string, string> = {
   farmer: 'working the fields', farmhand: 'working the fields', elder: 'hearing folk out by the well', healer: 'grinding herbs',
   captain: 'keeping watch', innkeeper: 'minding the counter', smith: 'at the anvil', priest: 'at prayer', urchin: 'hanging about the market',
   peddler: 'hawking wares', fisher: 'fishing from the shore', hunter: 'setting snares', weaver: 'at the loom', labourer: 'hauling and mending',
-  apprentice: 'running errands for the smokehouse',
+  apprentice: 'running errands for the smokehouse', shepherd: 'minding the flock', woodcutter: 'splitting logs',
+  baker: 'selling loaves', carter: 'loading the cart', guard: 'on watch at the bridge', miller: 'at the millstones', netmaker: 'mending nets',
 };
 
 export const CRITTER_NAMES: Record<Critter['kind'], string> = {

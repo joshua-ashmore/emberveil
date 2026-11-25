@@ -10,7 +10,7 @@ export const economyRules: Rule[] = [
     fire({ w, loc }) {
       const l = loc!;
       const cold = seasonOf(w.day) === 'winter' ? 0.3 : 0;
-      const eaters = residents(w, l.id).length * 0.6 + 2 + cold; // named folk + the unnamed townsfolk
+      const eaters = residents(w, l.id).length * 0.42 + 1 + cold; // everyone in town eats
       const grown = l.production * (0.6 + l.safety / 250) * growth(w); // fear keeps people out of the fields
       l.food = clamp(l.food + grown - eaters);
       // Prosperity follows full stores and safe roads — slowly, both ways: a bad winter dents it,

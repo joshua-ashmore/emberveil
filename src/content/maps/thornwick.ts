@@ -7,6 +7,7 @@ import { Rng } from '../../engine/rng.ts';
 import type { Location, WorldState } from '../../engine/types.ts';
 import { makeNpc } from '../names.ts';
 import { STONES } from './stones.ts';
+import { addTownsfolk } from '../folk.ts';
 
 const cache = new Map<number, TownDef>();
 
@@ -80,7 +81,7 @@ export const THORNWICK: Location = {
   food: 62,
   safety: 66,
   prosperity: 45,
-  production: 8,
+  production: 10,
   tags: ['market'],
 };
 
@@ -101,6 +102,7 @@ export const EMBER_DEEP: Location = {
 /** Bring any world (new, or an older save) up to date: Thornwick, the Ember Deep, the Old Stones, the fence. */
 export function upgradeWorld(w: WorldState) {
   addThornwick(w);
+  addTownsfolk(w);
   if (!w.locations.stones) {
     w.locations.stones = structuredClone(STONES);
     const wood = w.locations.whisperwood;

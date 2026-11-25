@@ -78,7 +78,7 @@ export const populationRules: Rule[] = [
       if (n.age < 18 || n.age > 45 || s.age < 18 || s.age > 45) return false;
       const kids = living(w).filter((k) => hasTrait(k, 'child') && k.kin.includes(n.id)).length;
       const home = w.locations[n.home];
-      return kids < 3 && home?.kind === 'village' && home.food > 50 && residents(w, n.home).length < 9; // room, and bread, to spare
+      return kids < 3 && home?.kind === 'village' && home.food > 50 && residents(w, n.home).length < 16; // room, and bread, to spare
     },
     fire({ w, rng, npc }) {
       const a = npc!;
@@ -124,7 +124,7 @@ export const populationRules: Rule[] = [
       if (l.safety < 15) return false;
       if (residents(w, l.id).length < 3) return true;
       // A thinned-out village with food in its stores draws families to its empty houses.
-      if (residents(w, l.id).length < 6 && l.food >= 30 && l.safety >= 25) return true;
+      if (residents(w, l.id).length < 9 && l.food >= 30 && l.safety >= 25) return true;
       if (l.prosperity < 25 || l.food < 30 || l.safety < 25) return false;
       return (KEY_ROLES[l.id] ?? []).some((r) => !holder(w, l.id, r));
     },
