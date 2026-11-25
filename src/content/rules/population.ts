@@ -122,6 +122,8 @@ export const populationRules: Rule[] = [
       if (residents(w, l.id).length < 2) return true;
       if (l.safety < 15) return false;
       if (residents(w, l.id).length < 3) return true;
+      // A thinned-out village with food in its stores draws families to its empty houses.
+      if (residents(w, l.id).length < 6 && l.food >= 30 && l.safety >= 25) return true;
       if (l.prosperity < 25 || l.food < 30 || l.safety < 25) return false;
       return (KEY_ROLES[l.id] ?? []).some((r) => !holder(w, l.id, r));
     },

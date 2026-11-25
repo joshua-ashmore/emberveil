@@ -38,3 +38,13 @@ test('the same seed always makes the same history', () => {
   const b = idle(77, 120);
   assert.deepEqual(a.news.map((n) => n.text), b.news.map((n) => n.text));
 });
+
+test('saves stay small over a long life: the long dead let go of their memories', () => {
+  const w = idle(9, 330);
+  const json = JSON.stringify(w);
+  assert.ok(json.length < 150_000, `save is ${(json.length / 1024).toFixed(0)} KB`);
+  const buried = new Map(w.graves.map((g) => [g.npc, g.day]));
+  for (const n of Object.values(w.npcs)) {
+    if (!n.alive && w.day - (buried.get(n.id) ?? w.day) > 60) assert.equal(n.memories.length, 0, `${n.name} still remembers`);
+  }
+});

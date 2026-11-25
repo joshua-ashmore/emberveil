@@ -40,6 +40,27 @@ export function runDay(w: WorldState, content: Content) {
       }
     }
   }
+  if (w.day % 30 === 0) tidy(w);
+}
+
+/**
+ * Keep saves small over a long life: the long dead keep their name and story but let go of their
+ * memories, friendships and gossip; the living forget news nobody tells any more.
+ */
+export function tidy(w: WorldState) {
+  const buried = new Map(w.graves.map((g) => [g.npc, g.day]));
+  const longGone = new Set(Object.values(w.npcs).filter((n) => !n.alive && w.day - (buried.get(n.id) ?? 0) > 30).map((n) => n.id));
+  const current = new Set(w.news.map((n) => n.id));
+  for (const n of Object.values(w.npcs)) {
+    if (longGone.has(n.id)) {
+      n.memories = [];
+      n.bonds = {};
+      delete n.knows;
+      continue;
+    }
+    for (const id of Object.keys(n.bonds)) if (longGone.has(id)) delete n.bonds[id];
+    if (n.knows) n.knows = n.knows.filter((id) => current.has(id));
+  }
 }
 
 /** Complete a request: reward, memories, and clear it. Returns lines to show the player. */

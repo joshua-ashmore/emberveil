@@ -38,9 +38,11 @@ export function applyRaid(w: WorldState, rng: Rng, l: Location, share: number, d
     w.threats.bandits = clamp(w.threats.bandits - 6);
     return `${who} came for ${l.name} in the night — and were driven off empty-handed.`;
   }
+  const before = l.food;
   l.food = clamp(l.food - rng.int(10, 25) * share);
   l.prosperity = clamp(l.prosperity - 5 * share);
-  w.threats.bandits = clamp(w.threats.bandits + 3 * share);
+  // The Hollow grows on what it takes: a bare village feeds no one.
+  w.threats.bandits = clamp(w.threats.bandits + 3 * share * Math.min(1, (before - l.food) / 10));
   let extra = '';
   const victims = residents(w, l.id).filter((n) => n.role !== 'peddler' && !n.traits.includes('child'));
   if (victims.length && rng.chance(0.3 * share)) {
@@ -98,7 +100,8 @@ export const threatRules: Rule[] = [
     scope: 'location',
     cooldown: 5,
     // Fog and storms give raiders cover.
-    chance: ({ w, loc }) => clamp(((w.threats.bandits - loc!.safety * 0.6) / 100) * (w.weather === 'fog' || w.weather === 'storm' ? 1.5 : 1), 0, 0.5),
+    // A village with nothing left in its stores isn't worth the ride.
+    chance: ({ w, loc }) => clamp(((w.threats.bandits - loc!.safety * 0.6) / 100) * (w.weather === 'fog' || w.weather === 'storm' ? 1.5 : 1) * (loc!.food < 15 ? 0.3 : 1), 0, 0.5),
     when: ({ w, loc }) => loc!.kind === 'village' && w.threats.bandits > 20,
     fire({ w, rng, loc }) {
       const l = loc!;
