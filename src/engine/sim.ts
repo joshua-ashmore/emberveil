@@ -13,7 +13,7 @@ export interface Content {
   requests: Record<string, RequestDef>;
   dialogue(w: WorldState, rng: Rng, npc: NPC, ctx?: { doing?: string }): string[];
   checkTitles?(w: WorldState): string[]; // award titles earned; returns lines to show
-  towns: Record<string, TownDef>; // hand-drawn towns
+  towns: Record<string, (seed: number) => TownDef>; // town plans, grown from the world seed
   townFor(w: WorldState, id: string): TownDef | undefined; // any town, hand-drawn or generated for this world
   upgrade?(w: WorldState): void; // bring an older save up to date with new places and people
   dungeons: Record<string, DungeonDef>; // underground levels generated fresh for each world

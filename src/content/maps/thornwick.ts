@@ -1,7 +1,7 @@
 // Thornwick — a lakeside village generated for each world: its layout from the town generator, its
 // people from the name generator. Reached through the Whisperwood; the road south leads to the Ember Deep.
 
-import { generateTown } from '../../engine/map.ts';
+import { generateTown } from '../../engine/towngen.ts';
 import type { TownDef } from '../../engine/map.ts';
 import { Rng } from '../../engine/rng.ts';
 import type { Location, WorldState } from '../../engine/types.ts';
@@ -14,17 +14,21 @@ export function thornwickTown(seed: number): TownDef {
   let t = cache.get(seed);
   if (t) return t;
   const rows = generateTown(seed ^ 0x7e0a, {
-    W: 64,
-    H: 22,
+    W: 92,
+    H: 34,
     lake: true,
-    fields: true,
+    fields: 2,
+    gardens: 3,
     buildings: [
       { marker: 'e', w: 11, h: 5 },
       { marker: 'h', w: 7, h: 4 },
       { marker: 'a', w: 8, h: 4 },
       { marker: 'b', w: 7, h: 4 },
       { marker: 'c', w: 7, h: 4 },
-      { marker: 'k', w: 9, h: 4 },
+      { marker: 'k', w: 9, h: 5 },
+      { marker: 'd', w: 7, h: 4 },
+      { marker: 'g', w: 7, h: 4 },
+      { marker: 'n', w: 7, h: 4 },
     ],
     exits: [
       { side: 'e', digit: '1' },
@@ -41,6 +45,9 @@ export function thornwickTown(seed: number): TownDef {
       b: "the hunter's cottage",
       c: "the weaver's cottage",
       k: 'the smokehouse',
+      d: "the netmakers' cottage",
+      g: "the woodcutter's hut",
+      n: 'the empty cottage',
       w: 'the well',
       m: 'the fish stalls',
       l: 'the lake shore',
@@ -49,12 +56,12 @@ export function thornwickTown(seed: number): TownDef {
     },
     exits: { 1: 'whisperwood', 2: 'emberdeep' },
     homes: {}, // Thornwick's people are generated; their homes live in the world (w.homes)
-    work: { elder: 'w', healer: 'h', fisher: 'l', hunter: 'f', weaver: 'c', labourer: 'f', apprentice: 'k', peddler: 'm' },
+    work: { elder: 'w', healer: 'h', fisher: 'l', hunter: 'f', weaver: 'c', labourer: 'f', apprentice: 'k', peddler: 'm', netmaker: 'l', woodcutter: 'g' },
     social: 'k',
     lodging: 'k',
     spawn: 'w',
-    buildings: { e: "the elder's longhouse", h: "the herbalist's hut", a: "the fishers' cottage", b: "the hunter's cottage", c: "the weaver's cottage", k: 'the smokehouse' },
-    kinds: { e: 'longhouse', h: 'healer', a: 'cottage', b: 'hunter', c: 'weaver', k: 'smokehouse' },
+    buildings: { e: "the elder's longhouse", h: "the herbalist's hut", a: "the fishers' cottage", b: "the hunter's cottage", c: "the weaver's cottage", k: 'the smokehouse', d: "the netmakers' cottage", g: "the woodcutter's hut", n: 'the empty cottage' },
+    kinds: { e: 'longhouse', h: 'healer', a: 'cottage', b: 'hunter', c: 'weaver', k: 'smokehouse', d: 'cottage', g: 'hunter', n: 'cottage' },
   };
   cache.set(seed, t);
   return t;

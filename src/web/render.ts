@@ -148,9 +148,14 @@ export class MapView {
       const oy = Math.max(0, Math.min(H - rows, scene.py - Math.floor(rows / 2)));
       this.metrics = { cw: cell, ch: cell, cols, rows, ox, oy };
     } else {
-      const cw = Math.max(6, Math.min(scene.kind === 'interior' ? 20 : 13.5, avail / W));
+      // Fit the map if the glyphs stay readable; bigger maps scroll with you instead.
+      const cw = Math.max(9, Math.min(scene.kind === 'interior' ? 20 : 13.5, avail / W));
       const ch = Math.round((cw / 0.6) * 1.12 * 100) / 100;
-      this.metrics = { cw, ch, cols: W, rows: H, ox: 0, oy: 0 };
+      const cols = Math.min(W, Math.floor(avail / cw));
+      const rows = Math.min(H, Math.max(12, Math.floor((window.innerHeight - 300) / ch)));
+      const ox = Math.max(0, Math.min(W - cols, scene.px - Math.floor(cols / 2)));
+      const oy = Math.max(0, Math.min(H - rows, scene.py - Math.floor(rows / 2)));
+      this.metrics = { cw, ch, cols, rows, ox, oy };
     }
     const { cw, ch, cols, rows } = this.metrics;
     const dpr = window.devicePixelRatio || 1;
