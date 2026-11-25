@@ -59,10 +59,12 @@ export function nextStep(g: Game): string | undefined {
   // Finding your feet.
   if (!been('whisperwood')) return 'The Whisperwood lies north of Ashford: wolves, herbs, and roads to everywhere. (M for the map.)';
   if (!been('millbrook')) return 'Millbrook, the market town: a forge for arms, an inn for rest, and news from the roads.';
+  if (p.gold < 8 && here.kind === 'village' && w.flags[`worked:${p.location}`] !== w.day && w.minute < 16 * 60) return 'Short of coin? Put in a shift — at the forge, the inn, the mill or the fields (type "work").';
   if (!p.gear?.weapon && p.gold >= 15) return "You've gold enough for a weapon — Osric's forge in Millbrook.";
   const friend = living(w).find((n) => n.location === p.location && !whyNot(g, n));
   if (friend && !companionOf(g)) return `${friend.name} thinks well of you. Ask them to travel with you.`;
   if (!w.flags.barrowCleared) return 'The Old Barrow, past Millbrook, is said to hold treasure — and worse. Go armed.';
   if (!been('thornwick')) return 'Thornwick, the lake village, lies through the Whisperwood to the west.';
+  if (!p.home && p.gold >= 50) return 'Every town has an empty house. Ask an elder — you could put down roots.';
   return undefined;
 }

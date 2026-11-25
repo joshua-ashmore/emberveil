@@ -2,6 +2,7 @@
 // right now — their request, their feud, what you're carrying, what they think of you.
 // UI-agnostic: a front-end shows `lines` and `choices`, and calls choose() with a choice's key.
 
+import { HOUSE_PRICE, buyHouse } from './home.ts';
 import type { NPC } from '../engine/types.ts';
 import { expose, renounce } from '../content/rules/cult.ts';
 import { LORE, sealVeil, shardsHeld } from '../content/rules/veil.ts';
@@ -86,7 +87,8 @@ function choicesFor(g: Game, npc: NPC): Choice[] {
   }
   const village = w.locations[npc.home];
   if (npc.role === 'elder' && npc.location === npc.home && village?.kind === 'village' && p.home !== npc.home) {
-    add('settle', `"I'd like to make my home in ${village.name}." (40 gold)`, p.gold >= 40);
+    const price = HOUSE_PRICE[npc.home] ?? 40;
+    add('settle', `"I hear there's an empty house. I'd like to buy it, and make my home in ${village.name}." (${price} gold)`, p.gold >= price);
   }
   // The law, if you're wanted here.
   const fine = p.bounty?.[npc.location] ?? 0;
@@ -283,12 +285,11 @@ export function choose(g: Game, id: string, key: string): Conversation {
         );
       }
       case 'settle': {
-        p.gold -= 40;
-        p.home = npc.home;
+        p.gold -= HOUSE_PRICE[npc.home] ?? 40;
+        buyHouse(g, npc.home);
         const place = w.locations[npc.home].name;
-        record(w, `You made your home in ${place}.`);
         for (const r of residents(w, npc.home)) remember(w, r, { weight: 6, text: `you made your home among us in ${place}`, id: `settled:${npc.home}` });
-        return g.say(`${npc.name} clasps your hand. "Then you're one of us. There's a bed for you here, always." (Rest here for free.)`);
+        return g.say(`${npc.name} clasps your hand and gives you the key. "Then you're one of us. There's a bed for you here, always. It's bare, mind — you'll want to furnish it." (Rest here free; inside, use furnish, store and fetch.)`);
       }
       case 'bye': {
         ended = true;

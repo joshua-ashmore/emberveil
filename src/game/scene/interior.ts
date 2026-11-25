@@ -7,6 +7,7 @@ import { DIRS, distanceField } from '../../engine/map.ts';
 import type { NPC } from '../../engine/types.ts';
 import { is, living } from '../../engine/world.ts';
 import { commitCrime } from '../crime.ts';
+import { HOUSE, dressHouse, owns } from '../home.ts';
 import { KEPT, PUBLIC, emerge, kindOf, wantBuilding } from './buildings.ts';
 import { cap, hash, initial, manhattan, WORK } from './util.ts';
 import type { Ambient, Cell, Scene } from '../scene.ts';
@@ -20,6 +21,8 @@ export function setupInterior(scene: Scene, parent: Scene, pt: string) {
   scene.building = pt;
   scene.town = parent.town;
   scene.plan = generateInterior((w.seed ^ strHash(`${scene.loc}:${pt}`)) >>> 0, kindOf(parent, pt));
+  // The empty house: bare until someone buys it, then furnished with what they've brought.
+  if (pt === HOUSE) dressHouse(scene.plan, owns(w, scene.loc), String(w.flags[`furnish:${scene.loc}`] ?? '').split(',').filter(Boolean));
   scene.grid = scene.plan.grid;
   const n = scene.grid.w * scene.grid.h;
   scene.visible = new Uint8Array(n);

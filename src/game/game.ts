@@ -27,7 +27,7 @@ export class Game {
   letters: string[] = [];
   private scene?: Scene;
   /** Inside one of the town's buildings (its scene has the town as parent). */
-  private interior?: Scene;
+  interior?: Scene;
   private lastLoc?: string;
   private out: string[] = [];
 
@@ -201,6 +201,16 @@ export class Game {
     this.interior = new Scene(this, undefined, { parent: town, pt });
     const name = town.town!.buildings[pt];
     this.say(`You step into ${name}.`);
+  }
+
+  /** Rebuild the room you're standing in (after furnishing it), keeping your place. */
+  rebuildInterior() {
+    const old = this.interior;
+    if (!old?.parent || !old.building) return;
+    const [x, y] = [old.px, old.py];
+    this.interior = new Scene(this, undefined, { parent: old.parent, pt: old.building });
+    if (this.interior.passable(x, y)) [this.interior.px, this.interior.py] = [x, y];
+    this.interior.updateView();
   }
 
   /** Back out onto the street. */

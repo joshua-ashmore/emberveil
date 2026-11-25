@@ -13,6 +13,7 @@ import { fight } from './combat.ts';
 import { companionOf } from './companion.ts';
 import { commitCrime } from './crime.ts';
 import type { Game } from './game.ts';
+import { homeCommands } from './home.ts';
 
 export interface Command {
   verbs: string[];
@@ -166,6 +167,7 @@ export const commands: Command[] = [
       }
       g.say('Paths: ' + l.exits.map((e) => `${w.locations[e.to].name} (${plural(e.days, 'day')})`).join(', '));
       const acts: string[] = [];
+      if (l.kind === 'village') acts.push('work');
       if (l.tags.includes('market')) acts.push('buy food');
       if (l.tags.includes('smithy')) acts.push('buy sword/mail');
       if (l.tags.includes('inn')) acts.push('rest at the inn');
@@ -698,6 +700,7 @@ export const commands: Command[] = [
       g.say(`HP ${p.hp}/${p.maxHp} · attack ${p.attack} · ${p.gold} gold · ${p.food} food · ${p.herbs} herbs${p.items.length ? ' · ' + p.items.join(', ') : ''}`);
     },
   },
+  ...homeCommands,
 ];
 
 function repWord(r: number): string {
