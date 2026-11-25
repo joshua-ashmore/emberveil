@@ -139,6 +139,9 @@ function nextHint() {
 let game: Game = load() ?? Game.newGame(content);
 game.mapMode = true;
 
+// For poking at the game from the browser console (and for automated playtests).
+(globalThis as Record<string, unknown>).emberveil = { game: () => game, after: () => after() };
+
 const ctx: Ctx = {
   game: () => game,
   log,

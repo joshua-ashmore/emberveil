@@ -11,7 +11,8 @@
 // Every cell is fixed-size, so a pixel maps back to a cell exactly (for the mouse).
 
 import type { Ambient, Cell, Drawable, Scene, Tone } from '../game/scene.ts';
-import { SHEET_COLS, TILE, groundTile, thingTile } from './tiles.ts';
+import { SHEET_COLS, TILE, facing, groundTile, thingTile } from './tiles.ts';
+import type { Facing } from './tiles.ts';
 
 export interface Metrics {
   cw: number; // cell width, CSS px
@@ -205,9 +206,19 @@ export class MapView {
     } else ctx.fillText(ch, cx, cy);
   }
 
-  private tile(ctx: CanvasRenderingContext2D, index: number, tone: Tone, px: number, py: number) {
+  private tile(ctx: CanvasRenderingContext2D, index: number, tone: Tone, px: number, py: number, turn?: Facing) {
     const { cw } = this.metrics;
     ctx.imageSmoothingEnabled = false;
+    if (turn && (turn.rot || turn.flip)) {
+      // Furniture turned to face the right way: backs to the wall, chairs to the table.
+      ctx.save();
+      ctx.translate(px + cw / 2, py + cw / 2);
+      ctx.rotate((turn.rot * Math.PI) / 2);
+      if (turn.flip) ctx.scale(-1, 1);
+      ctx.drawImage(this.sheetIn(tone), (index % SHEET_COLS) * TILE, Math.floor(index / SHEET_COLS) * TILE, TILE, TILE, -cw / 2, -cw / 2, cw, cw);
+      ctx.restore();
+      return;
+    }
     ctx.drawImage(this.sheetIn(tone), (index % SHEET_COLS) * TILE, Math.floor(index / SHEET_COLS) * TILE, TILE, TILE, px, py, cw, cw);
   }
 
@@ -247,7 +258,7 @@ export class MapView {
           const t = groundTile(scene, x, y, c);
           if (t === null) continue;
           if (t !== undefined) {
-            this.tile(ctx, t, c.tone === 'bold' ? 'ink' : c.tone, X, Y);
+            this.tile(ctx, t, c.tone === 'bold' ? 'ink' : c.tone, X, Y, scene.kind === 'interior' ? facing(scene.grid, x, y) : undefined);
             continue;
           }
         }

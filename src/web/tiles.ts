@@ -91,6 +91,56 @@ const INSIDE: Record<string, number | null> = {
   C: 395, V: 645, Q: 668, J: 646, R: 548, M: 705, U: 691, G: 548, ' ': null,
 };
 
+/** How to turn an indoor tile: quarter-turns clockwise, and a mirror. */
+export interface Facing {
+  rot: number;
+  flip: boolean;
+}
+
+const WALLS = new Set(['#', 'W', 'E']);
+const BACK_TO_WALL = new Set(['W', 'L', 'H', 'J', 'Q', 'D', 'G', 'U', 'F', 'R']);
+
+/**
+ * The sheet draws furniture side-on or front-on. Things that stand against a wall turn so their back is
+ * to it (a window looks out from whichever wall it's in); a chair turns to its table or desk; a bed
+ * puts its head to the nearer wall.
+ */
+export function facing(grid: { get(x: number, y: number): string }, x: number, y: number): Facing | undefined {
+  const c = grid.get(x, y);
+  const wallAt = (dx: number, dy: number) => WALLS.has(grid.get(x + dx, y + dy)) || grid.get(x + dx, y + dy) === ' ';
+  if (c === 'W') {
+    // A window: which side is outside?
+    if (grid.get(x, y - 1) === ' ' || y === 0) return undefined;
+    if (grid.get(x + 1, y) === ' ') return { rot: 1, flip: false };
+    if (grid.get(x - 1, y) === ' ') return { rot: 3, flip: false };
+    if (grid.get(x, y + 1) === ' ') return { rot: 2, flip: false };
+    return undefined;
+  }
+  if (c === 'h') {
+    const desk = (dx: number, dy: number) => ['N', 'D'].includes(grid.get(x + dx, y + dy));
+    if (desk(-1, 0)) return { rot: 0, flip: true }; // table to the left: turn round to face it
+    if (desk(1, 0)) return undefined;
+    // Above or below a table: alternate, so a row of chairs reads as people facing each other in pairs.
+    if (desk(0, 1) || desk(0, -1)) return x % 2 ? { rot: 0, flip: true } : undefined;
+    return undefined;
+  }
+  if (c === 'B') {
+    // Head to the nearer side wall.
+    let l = 0;
+    let r = 0;
+    while (l < 30 && !WALLS.has(grid.get(x - l - 1, y))) l++;
+    while (r < 30 && !WALLS.has(grid.get(x + r + 1, y))) r++;
+    return r < l ? { rot: 0, flip: true } : undefined;
+  }
+  if (BACK_TO_WALL.has(c)) {
+    if (wallAt(0, -1)) return undefined; // against the back wall: as drawn
+    if (wallAt(1, 0)) return { rot: 1, flip: false };
+    if (wallAt(-1, 0)) return { rot: 3, flip: false };
+    if (wallAt(0, 1)) return { rot: 2, flip: false };
+  }
+  return undefined;
+}
+
 function insideTile(raw: string, c: Cell): number | null | undefined {
   if (raw === 'H' || raw === 'F') return c.ch === '☼' ? 504 : 400;
   if (raw === '!') return c.ch === '¡' ? 739 : 738;
