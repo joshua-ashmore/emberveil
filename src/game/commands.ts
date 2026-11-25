@@ -38,7 +38,7 @@ export function talkTo(g: Game, npc: NPC) {
   }
   if (g.tryComplete(npc)) return;
   const scene = g.mapMode ? g.getScene() : undefined;
-  const doing = scene?.kind === 'town' && npc.location === scene.loc ? scene.activity(npc).label : undefined;
+  const doing = scene?.peopled && npc.location === scene.loc ? scene.activity(npc).label : undefined;
   g.say(...g.content.dialogue(g.w, g.rng, npc, { doing }));
   // Gratitude: people who like you sometimes share what they have.
   const key = `gift:${npc.id}`;

@@ -4,14 +4,15 @@ import { startConversation, choose } from '../src/game/conversation.ts';
 import { openShop } from '../src/game/shop.ts';
 import { recruit } from '../src/game/companion.ts';
 import { tag } from '../src/engine/world.ts';
-import { DIRS, PASSABLE, distanceField } from '../src/engine/map.ts';
+import { DIRS, distanceField } from '../src/engine/map.ts';
 import { Game } from '../src/game/game.ts';
 import { content, moveTo, newGame, walkBeside } from './helpers.ts';
 
 test('a witnessed pickpocket brings a fine; shops refuse; the captain comes; paying settles it', () => {
   const g = newGame(44, 'millbrook', 12 * 60);
+  assert.ok(walkBeside(g, 'marta')); // she's at work in the inn
   const s = g.getScene()!;
-  assert.ok(walkBeside(g, 'marta'));
+  assert.equal(s.kind, 'interior');
   g.w.player.thief = 0;
   // Make sure someone else is watching.
   const pell = s.actors.find((a) => a.id === 'pell')!;
@@ -28,10 +29,10 @@ test('a witnessed pickpocket brings a fine; shops refuse; the captain comes; pay
 
 test('someone you beat begs for mercy, and can be spared', () => {
   const g = newGame(44, 'millbrook', 10 * 60);
-  const s = g.getScene()!;
   g.w.player.attack = 6;
   g.w.player.hp = g.w.player.maxHp = 300;
-  assert.ok(walkBeside(g, 'osric'));
+  assert.ok(walkBeside(g, 'osric')); // at his forge
+  const s = g.getScene()!;
   for (let i = 0; i < 30 && !g.w.pending; i++) g.perform(() => s.attackPerson('osric'));
   assert.equal(g.w.pending?.kind, 'yield');
   g.perform(() => g.exec('spare'));
@@ -56,7 +57,7 @@ test('a companion follows you, fights beside you, and you can swap places with t
   const lines: string[] = [];
   for (let i = 0; i < 300 && s.actors.some((a) => a.kind === 'monster'); i++) {
     const m = s.actors.find((a) => a.kind === 'monster')!;
-    const f = distanceField(s.grid, m, (x, y) => PASSABLE.has(s.grid.get(x, y)) || (x === m.x && y === m.y));
+    const f = distanceField(s.grid, m, (x, y) => s.passable(x, y) || (x === m.x && y === m.y));
     const d = f[s.grid.idx(s.px, s.py)];
     const st = DIRS.find(([p, q]) => f[s.grid.idx(s.px + p, s.py + q)] === d - 1);
     lines.push(...g.perform(() => (st ? s.move(st[0], st[1]) : s.wait())));

@@ -13,6 +13,8 @@
 import { Rng } from './rng.ts';
 import type { WorldState } from './types.ts';
 
+import type { BuildingKind } from './interior.ts';
+
 export interface Point {
   x: number;
   y: number;
@@ -29,6 +31,7 @@ export interface TownDef {
   lodging: string; // where the homeless and visitors sleep
   spawn: string; // marker where you appear if not arriving by road
   buildings: Record<string, string>; // marker inside a building -> its name (can burn)
+  kinds?: Record<string, BuildingKind>; // marker -> what the building is, for its interior (guessed from the name if absent)
 }
 
 export interface MonsterSpec {
@@ -83,7 +86,7 @@ export interface WildDef {
 /** Tiles you can walk on. */
 export const PASSABLE = new Set([' ', ':', '.', '+', '"', '=', '>', '<', '%']);
 /** Tiles that block sight. */
-export const OPAQUE = new Set(['#', 'T', '^', 'A']);
+export const OPAQUE = new Set(['#', 'T', '^', 'A', 'R', 'W']); // R: a roof, W: a window (indoors)
 
 export class Grid {
   w: number;

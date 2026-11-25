@@ -80,9 +80,9 @@ export class MapView {
   update(scene: Scene, phase: string, weather: string) {
     if (scene !== this.scene) this.pos.clear();
     this.scene = scene;
-    this.phase = scene.kind === 'dungeon' ? 'day' : phase;
+    this.phase = scene.kind === 'dungeon' || scene.kind === 'interior' ? 'day' : phase;
     this.weather = weather;
-    this.indoors = scene.kind === 'dungeon';
+    this.indoors = scene.kind === 'dungeon' || scene.kind === 'interior';
     this.readPalette();
     this.layout(scene);
     const now = performance.now();
@@ -140,7 +140,7 @@ export class MapView {
     const W = scene.grid.w;
     const H = scene.grid.h;
     if (this.look === 'tiles' && this.tilesReady) {
-      const cell = avail >= 1000 ? 24 : 16;
+      const cell = scene.kind === 'interior' ? (avail >= 760 ? 32 : 24) : avail >= 1000 ? 24 : 16; // rooms up close
       const maxH = Math.max(12 * cell, window.innerHeight - 330);
       const cols = Math.min(W, Math.floor(avail / cell));
       const rows = Math.min(H, Math.floor(maxH / cell));
@@ -148,7 +148,7 @@ export class MapView {
       const oy = Math.max(0, Math.min(H - rows, scene.py - Math.floor(rows / 2)));
       this.metrics = { cw: cell, ch: cell, cols, rows, ox, oy };
     } else {
-      const cw = Math.max(6, Math.min(13.5, avail / W));
+      const cw = Math.max(6, Math.min(scene.kind === 'interior' ? 20 : 13.5, avail / W));
       const ch = Math.round((cw / 0.6) * 1.12 * 100) / 100;
       this.metrics = { cw, ch, cols: W, rows: H, ox: 0, oy: 0 };
     }
@@ -353,8 +353,8 @@ export class MapView {
     }
 
     // Night: darkness with pools of light.
-    const darkness = { night: 0.62, dusk: 0.3, dawn: 0.22, day: 0 }[this.phase as 'day'] ?? 0;
-    if (darkness > 0 && !this.indoors) {
+    const darkness = this.air.darkness ?? (this.indoors ? 0 : ({ night: 0.62, dusk: 0.3, dawn: 0.22, day: 0 }[this.phase as 'day'] ?? 0));
+    if (darkness > 0) {
       const dctx = this.dark.getContext('2d')!;
       dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       dctx.globalCompositeOperation = 'source-over';

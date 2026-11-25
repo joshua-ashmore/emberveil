@@ -27,4 +27,13 @@ export class Rng {
   pick<T>(arr: readonly T[]): T | undefined {
     return arr.length ? arr[Math.floor(this.next() * arr.length)] : undefined;
   }
+
+  /** Shuffles in place, and returns the array. */
+  shuffle<T>(arr: T[]): T[] {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(this.next() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
 }

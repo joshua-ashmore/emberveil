@@ -7,28 +7,28 @@ import { dismiss } from '../companion.ts';
 import { commitCrime } from '../crime.ts';
 import { gain } from '../gear.ts';
 import { manhattan } from './util.ts';
+import { KEPT, PUBLIC, kindOf } from './buildings.ts';
 import type { Scene } from '../scene.ts';
 
 /** Doors are locked at night on homes, the forge and the hall — not the inn, not the chapel. */
 export function isLocked(scene: Scene, x: number, y: number): boolean {
   if (scene.kind !== 'town' || !(scene.hour >= 22 || scene.hour < 6)) return false;
   const pt = scene.doorOf.get(scene.grid.idx(x, y));
-  if (!pt || pt === 'i' || pt === 'h' || scene.unlocked.has(`${x},${y}`) || scene.burned(pt)) return false;
+  if (!pt || PUBLIC.has(kindOf(scene, pt)) || scene.unlocked.has(`${x},${y}`) || scene.burned(pt)) return false;
   const lived = living(scene.g.w).some((n) => n.home === scene.loc && scene.homeOf(n) === pt);
-  return lived || pt === 'g' || pt === 'r';
+  return lived || KEPT.has(kindOf(scene, pt));
 }
 
 /** Every lived-in home keeps a locked strongbox. It refills by the week. */
 export function placeStrongboxes(scene: Scene) {
+  if (scene.kind !== 'interior' || !scene.plan!.box) return;
   const w = scene.g.w;
+  const pt = scene.building!;
   const week = Math.floor(w.day / 7);
-  for (const pt of Object.keys(scene.buildings)) {
-    if (scene.burned(pt) || pt === 'i' || pt === 'h') continue;
-    const lived = living(w).some((n) => n.home === scene.loc && scene.homeOf(n) === pt);
-    if (!lived || w.flags[`box:${scene.loc}:${pt}`] === week) continue;
-    const at = scene.points[pt];
-    if (at) scene.pickups.push({ ...at, id: `box:${scene.loc}:${pt}`, kind: 'box', owner: pt, locked: true });
-  }
+  if (PUBLIC.has(scene.plan!.kind)) return;
+  const lived = living(w).some((n) => n.home === scene.loc && scene.homeOf(n) === pt);
+  if (!lived || w.flags[`box:${scene.loc}:${pt}`] === week) return;
+  scene.pickups.push({ ...scene.plan!.box, id: `box:${scene.loc}:${pt}`, kind: 'box', owner: pt, locked: true });
 }
 
 export function offerPick(scene: Scene, t: Point & { what: 'door' | 'chest' | 'box' }) {
@@ -58,7 +58,7 @@ export function pickLock(scene: Scene, t: Point & { what: 'door' | 'chest' | 'bo
     scene.g.say('Snap — the pick breaks in the lock.');
   } else scene.g.say("The pins won't set. You could try again.");
   // Noise in the night can wake someone inside.
-  if (scene.kind === 'town' && scene.night && scene.g.rng.chance(0.2)) {
+  if (scene.peopled && scene.night && scene.g.rng.chance(0.2)) {
     const pt = t.what === 'door' ? scene.doorOf.get(scene.grid.idx(t.x, t.y)) : scene.pickups.find((q) => q.x === t.x && q.y === t.y)?.owner ?? scene.buildingAt(t.x, t.y);
     const sleeper = living(w).find((n) => n.location === scene.loc && n.home === scene.loc && pt && scene.homeOf(n) === pt);
     if (sleeper) {
@@ -84,7 +84,7 @@ export function pickpocket(scene: Scene, id: string) {
   if (n.traits.includes('child')) return void scene.g.say('Not from a child.');
   if (a.ally) return void scene.g.say('Not from your own companion.');
   if (w.flags[`picked:${id}`] === w.day) return void scene.g.say(`${n.name}'s purse is already lighter today.`);
-  const asleep = scene.kind === 'town' && scene.activity(n).label === 'asleep';
+  const asleep = scene.peopled && scene.activity(n).label === 'asleep';
   const chance = Math.max(0.1, Math.min(0.95, 0.5 + (p.thief ?? 0) * 0.05 + (asleep ? 0.3 : 0) + (scene.night ? 0.1 : 0) - (n.traits.includes('brave') ? 0.1 : 0)));
   scene.prompt = undefined;
   scene.effects = [];

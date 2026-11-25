@@ -19,7 +19,7 @@ export function checkRaid(scene: Scene) {
   const kind = w.flags[`raidKind:${scene.loc}`] === 'wights' ? 'wights' : 'bandits';
   scene.raid = { day: w.day, total: n, looted: 0, killed: 0, kind };
   const rng = scene.g.rng;
-  const targets = [scene.points.m, ...Object.keys(scene.buildings).filter((pt) => !scene.burned(pt)).map((pt) => scene.points[pt])].filter(Boolean);
+  const targets = [scene.points.m, ...Object.keys(scene.buildings).filter((pt) => !scene.burned(pt)).map((pt) => scene.doorFronts[pt] ?? scene.points[pt])].filter(Boolean);
   for (let i = 0; i < n; i++) {
     const road = rng.pick(scene.exits)!;
     const p = scene.nearestFree(road, false);

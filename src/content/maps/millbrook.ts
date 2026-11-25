@@ -57,4 +57,5 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
     q: 'the guardhouse',
     l: 'the mill',
   },
+  kinds: { i: 'inn', g: 'forge', h: 'chapel', r: 'hall', q: 'guardhouse', l: 'mill' },
 };

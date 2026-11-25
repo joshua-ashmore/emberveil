@@ -7,6 +7,7 @@ import type { NPC } from '../../engine/types.ts';
 import { feudsOf, is, learn, living, news, npcsAt, otherSide } from '../../engine/world.ts';
 import { fineHere, lawOf } from '../crime.ts';
 import { initial, manhattan, WORK } from './util.ts';
+import { emergeAll, goIn, roofOver, wantBuilding } from './buildings.ts';
 import type { Scene, Actor } from '../scene.ts';
 
 export function homeOf(scene: Scene, n: NPC): string {
@@ -59,6 +60,8 @@ export function activity(scene: Scene, n: NPC): { spot: string; label: string } 
   }
   if (h >= 18 + late) {
     if (n.age > 60 && h >= 20) return { spot: home, label: 'by the fire at home' };
+    const foul = ['rain', 'storm', 'snow'].includes(w.weather);
+    if (has('i') && (foul || (h >= 20 && seed % 2 === 0))) return { spot: 'i', label: 'drinking at the inn' };
     return { spot: t.social, label: n.traits.includes('gossip') ? 'catching up on gossip' : 'passing the evening with friends' };
   }
   return working;
@@ -70,6 +73,7 @@ export function lawWants(scene: Scene, n: NPC): boolean {
 }
 
 export function approaching(scene: Scene, n: NPC): boolean {
+  if (scene.away) return false;
   if (scene.lawWants(n)) {
     const a = scene.actors.find((x) => x.id === n.id);
     return !!a && a.kind === 'npc' && scene.visible[scene.grid.idx(a.x, a.y)] === 1;
@@ -102,12 +106,20 @@ export function syncPeople(scene: Scene, reposition: boolean) {
   const here = npcsAt(w, scene.loc).filter((n) => !is(n, 'bandit') && !is(n, 'companion'));
   const ids = new Set(here.map((n) => n.id));
   scene.actors = scene.actors.filter((a) => a.kind === 'monster' || a.ally || ids.has(a.id));
+  for (const id of [...scene.indoors.keys()]) if (!ids.has(id)) scene.indoors.delete(id);
   const newDay = scene.syncedDay !== w.day;
   scene.syncedDay = w.day;
+  if (newDay || reposition) roofOver(scene); // a fire in the night, or a house rebuilt
   for (const n of here) {
     let a = scene.actors.find((x) => x.id === n.id);
-    if (a && !reposition && !newDay) continue;
-    const arriving = !a && !reposition && !newDay;
+    if ((a || scene.indoors.has(n.id)) && !reposition && !newDay) continue;
+    const arriving = !a && !scene.indoors.has(n.id) && !reposition && !newDay;
+    const pt = arriving ? undefined : wantBuilding(scene, n);
+    if (pt) {
+      goIn(scene, n.id, pt); // already indoors, where they'd be at this hour
+      continue;
+    }
+    scene.indoors.delete(n.id);
     if (!a) {
       a = { id: n.id, kind: 'npc', glyph: initial(n), name: n.name, x: -1, y: -1, hp: 1, maxHp: 1, attack: 0, gold: 0 };
       scene.actors.push(a);
@@ -126,10 +138,17 @@ export function syncPeople(scene: Scene, reposition: boolean) {
 export function moveTownsfolk(scene: Scene) {
   const fields = new Map<string, Int16Array>();
   const rng = scene.g.rng;
-  for (const a of scene.actors) {
+  emergeAll(scene);
+  for (const a of [...scene.actors]) {
     if (a.kind !== 'npc' || a.ally) continue;
     const n = scene.g.w.npcs[a.id];
-    const t = scene.targetFor(n);
+    // Heading indoors: make for the door, and through it.
+    const pt = wantBuilding(scene, n);
+    if (pt && a.x === scene.doors[pt].x && a.y === scene.doors[pt].y) {
+      goIn(scene, a.id, pt);
+      continue;
+    }
+    const t = pt ? scene.doors[pt] : scene.targetFor(n);
     const key = `${t.x},${t.y}`;
     let field = fields.get(key);
     if (!field) {
@@ -181,7 +200,7 @@ export function streetLife(scene: Scene) {
   const near = people.filter((a) => manhattan(a, { x: scene.px, y: scene.py }) <= 4 && !scene.barks.has(a.id) && scene.now - (scene.lastBark.get(a.id) ?? -1e9) > 45);
   const speaker = rng.pick(near);
   if (speaker && rng.chance(scene.raid ? 0.8 : 0.35)) {
-    const doing = scene.kind === 'town' ? scene.activity(w.npcs[speaker.id]).label : '';
+    const doing = scene.peopled ? scene.activity(w.npcs[speaker.id]).label : '';
     scene.say(speaker, barkFor(w, rng, w.npcs[speaker.id], { ...ctx, doing }));
     scene.lastBark.set(speaker.id, scene.now);
   }

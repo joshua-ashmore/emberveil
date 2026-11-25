@@ -18,6 +18,11 @@ const CRITTER: Record<string, number> = { chicken: 368, dog: 372, cat: 373, crow
 export function groundTile(scene: Scene, x: number, y: number, c: Cell): number | null | undefined {
   const raw = scene.grid.get(x, y);
   const k = scene.kind;
+  if (k === 'interior') return scene.seen[scene.grid.idx(x, y)] ? insideTile(raw, c) : null;
+  if (k === 'town' && (raw === 'R' || raw === '#') && !scene.burnedAt(scene.grid.idx(x, y))) {
+    const r = roofTile(scene, x, y);
+    if (r !== undefined) return r;
+  }
   if (c.ch === ' ') return null;
   if (c.ch === '†') return 686;
   if (c.ch === '*') return 575; // wedding bunting
@@ -65,6 +70,31 @@ export function groundTile(scene: Scene, x: number, y: number, c: Cell): number 
       return c.ch === "'" ? 6 : c.ch === ',' ? 5 : undefined;
   }
   return undefined;
+}
+
+/** Shingled roofs: edges and corners from which neighbours are the same building. */
+function roofTile(scene: Scene, x: number, y: number): number | undefined {
+  const pt = scene.cellBuilding.get(scene.grid.idx(x, y));
+  if (!pt) return undefined;
+  const same = (dx: number, dy: number) => scene.cellBuilding.get(scene.grid.idx(x + dx, y + dy)) === pt && scene.grid.inside(x + dx, y + dy);
+  const up = same(0, -1);
+  const down = same(0, 1);
+  const left = same(-1, 0);
+  const right = same(1, 0);
+  const row = !up ? 0 : !down ? 2 : 1;
+  const col = !left ? 0 : !right ? 2 : 1;
+  return [[784, 785, 786], [833, 834, 835], [882, 883, 884]][row][col];
+}
+
+const INSIDE: Record<string, number | null> = {
+  '#': 643, W: 350, E: 790, '.': null, ',': 834, B: 397, h: 452, P: 396, O: 98, N: 456, D: 394, L: 347, X: 650,
+  C: 395, V: 645, Q: 668, J: 646, R: 548, M: 705, U: 691, G: 548, ' ': null,
+};
+
+function insideTile(raw: string, c: Cell): number | null | undefined {
+  if (raw === 'H' || raw === 'F') return c.ch === '☼' ? 504 : 400;
+  if (raw === '!') return c.ch === '¡' ? 739 : 738;
+  return INSIDE[raw];
 }
 
 export function thingTile(scene: Scene, d: Drawable): number | undefined {

@@ -253,7 +253,7 @@ function refresh() {
   for (const a of scene?.inSight() ?? []) {
     if (a.kind === 'npc') {
       const n = w.npcs[a.id];
-      const doing = scene?.kind === 'town' && !a.ally ? scene.activity(n).label : '';
+      const doing = scene?.peopled && !a.ally ? scene.activity(n).label : '';
       const extra = [n.role, ...n.status.filter((s) => !['displaced', 'returned'].includes(s)), doing].filter(Boolean).join(', ');
       const open = n.request && n.request.progress < game.content.requests[n.request.kind].goal;
       const wants = open && !n.request!.accepted;
@@ -375,13 +375,13 @@ function startWalk(tx: number, ty: number) {
   const loc = scene.loc;
   walking = window.setInterval(() => {
     const s = game.getScene();
-    if (!s || s.loc !== loc || modalOpen()) return stopWalk();
+    if (!s || s !== scene || modalOpen()) return stopWalk(); // arrived somewhere else, or through a door
     const hp = game.w.player.hp;
     const foesBefore = s.inSight().filter((a) => a.kind === 'monster' && a.awake).length;
     let result = 'blocked';
     log(game.perform(() => (result = s.walkStep(tx, ty))));
     const foesAfter = s.inSight().filter((a) => a.kind === 'monster' && a.awake).length;
-    const interrupted = result !== 'stepped' || s.opening || s.prompt || game.w.pending || game.w.player.hp < hp || foesAfter > foesBefore || game.w.player.location !== loc;
+    const interrupted = result !== 'stepped' || game.getScene() !== s || s.opening || s.prompt || game.w.pending || game.w.player.hp < hp || foesAfter > foesBefore || game.w.player.location !== loc;
     if (interrupted) {
       stopWalk();
       if (result === 'blocked') log(['You can’t find a way there.']);

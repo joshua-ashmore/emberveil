@@ -6,6 +6,8 @@
 import { makeItem } from '../content/items.ts';
 import type { DungeonDef, MonsterSpec, PickupKind, Point, TownDef, WildDef, WildLayout } from '../engine/map.ts';
 import { DIRS, Grid, PASSABLE, buildingRegion, distanceField, fieldOfView, parseTown } from '../engine/map.ts';
+import { INSIDE_WALK } from '../engine/interior.ts';
+import type { InteriorPlan } from '../engine/interior.ts';
 import { Rng } from '../engine/rng.ts';
 import type { NPC } from '../engine/types.ts';
 import { is, living, news, record } from '../engine/world.ts';
@@ -23,6 +25,8 @@ import * as raids from './scene/raids.ts';
 import * as places from './scene/places.ts';
 import * as fighting from './scene/fighting.ts';
 import * as look from './scene/look.ts';
+import * as buildings from './scene/buildings.ts';
+import * as interior from './scene/interior.ts';
 
 export type Tone = 'ink' | 'mid' | 'faint' | 'bold' | 'dim' | 'ember';
 export interface Cell {
@@ -85,12 +89,14 @@ export interface Ambient {
   sparks: Point[];
   embers: Point[];
   lights: Array<Point & { r: number }>;
+  /** Indoors: how dark it is away from the lights (0 = broad day). */
+  darkness?: number;
 }
 
 export class Scene {
   g: Game;
   loc: string;
-  kind: 'town' | 'dungeon' | 'wild' = 'town';
+  kind: 'town' | 'dungeon' | 'wild' | 'interior' = 'town';
   grid: Grid;
   points: Record<string, Point> = {};
   exits: Array<Point & { to: string }> = [];
@@ -134,12 +140,28 @@ export class Scene {
   belled = '';
   raid?: { day: number; total: number; looted: number; killed: number; kind: 'bandits' | 'wights' };
   feudScene?: { a: string; b: string; until: number };
+  // ---- buildings (town) ----
+  /** The town as drawn, before the roofs went on. */
+  floorPlan?: Grid;
+  doors: Record<string, Point> = {};
+  doorFronts: Record<string, Point> = {};
+  cellBuilding = new Map<number, string>();
+  /** Who's indoors, and in which building. */
+  indoors = new Map<string, string>();
+  /** You're inside one of the buildings; the town carries on without you on its streets. */
+  away = false;
+  // ---- inside a building ----
+  parent?: Scene;
+  building?: string;
+  plan?: InteriorPlan;
+  /** Someone woke and caught you here tonight. */
+  woke = false;
 
   static supports(g: Game, loc: string): boolean {
     return !!(g.content.townFor(g.w, loc) || g.content.dungeons[loc] || g.content.wilds[loc]);
   }
 
-  constructor(g: Game, from?: string) {
+  constructor(g: Game, from?: string, inside?: { parent: Scene; pt: string }) {
     this.g = g;
     const w = g.w;
     this.loc = w.player.location;
@@ -150,6 +172,11 @@ export class Scene {
     this.grid = Grid.filled(1, 1, ' ');
     this.visible = new Uint8Array(1);
     this.seen = new Uint8Array(1);
+    if (inside) {
+      interior.setupInterior(this, inside.parent, inside.pt);
+      this.updateView();
+      return;
+    }
 
     if (this.town) {
       const parsed = parseTown(this.town);
@@ -168,12 +195,22 @@ export class Scene {
       }
       if (this.points.y) this.churchyard = this.enclosure(this.points.y);
       for (const [pt, cells] of Object.entries(this.buildings)) for (const i of cells) if (this.grid.cells[i] === '+') this.doorOf.set(i, pt);
+      this.floorPlan = new Grid([]);
+      Object.assign(this.floorPlan, { w: this.grid.w, h: this.grid.h, cells: [...this.grid.cells] });
+      buildings.findDoors(this);
+      buildings.roofOver(this);
       const n = this.grid.w * this.grid.h;
       this.visible = new Uint8Array(n);
       this.seen = new Uint8Array(n).fill(1); // you know your way around a town
       this.placePlayer(saved, from, this.points[this.town.spawn]);
+      if (!this.passable(this.px, this.py)) {
+        // An older save left you standing where there's now a roof: you step out of the door.
+        const pt = this.cellBuilding.get(this.grid.idx(this.px, this.py));
+        const p = this.nearestFree((pt && this.doorFronts[pt]) || this.points[this.town.spawn], true);
+        this.px = p.x;
+        this.py = p.y;
+      }
       this.syncPeople(true);
-      this.placeStrongboxes();
     } else if (this.wild) {
       this.kind = 'wild';
       this.layout = this.wild.layout(w.seed);
@@ -264,19 +301,23 @@ export class Scene {
   }
 
   passable(x: number, y: number) {
-    return PASSABLE.has(this.grid.get(x, y));
+    return (this.kind === 'interior' ? INSIDE_WALK : PASSABLE).has(this.grid.get(x, y));
   }
   actorAt(x: number, y: number) {
     return this.actors.find((a) => a.x === x && a.y === y);
   }
   free(x: number, y: number) {
-    return this.passable(x, y) && !this.actorAt(x, y) && !(x === this.px && y === this.py);
+    return this.passable(x, y) && !this.actorAt(x, y) && (this.away || !(x === this.px && y === this.py));
   }
   isExit(x: number, y: number) {
     return this.exits.some((e) => e.x === x && e.y === y);
   }
   get hostiles() {
     return this.actors.filter((a) => a.kind === 'monster');
+  }
+  /** Somewhere with townsfolk going about their day: a town, or inside one of its buildings. */
+  get peopled() {
+    return this.kind === 'town' || this.kind === 'interior';
   }
   get raiding() {
     return !!this.raid;
@@ -341,17 +382,18 @@ export class Scene {
     const w = this.g.w;
     const fog = w.weather === 'fog' ? 3 : w.weather === 'storm' ? 1 : 0;
     if (this.kind === 'dungeon') return DUNGEON_SIGHT;
+    if (this.kind === 'interior') return 99; // walls are what stop you seeing
     if (this.kind === 'town') return (this.night ? NIGHT_SIGHT : 99) - fog * (this.night ? 1 : 0) - (w.weather === 'fog' && !this.night ? 99 - 10 : 0);
     return (this.night ? this.wild!.sight.night : this.wild!.sight.day) - fog;
   }
 
   // ---------- Townsfolk ----------
 
-  homeOf(n: NPC): string { return townsfolk.homeOf(this, n); }
+  homeOf(n: NPC): string { return townsfolk.homeOf(this.parent ?? this, n); }
 
   baseTarget(n: NPC): string { return townsfolk.baseTarget(this, n); }
 
-  activity(n: NPC): { spot: string; label: string } { return townsfolk.activity(this, n); }
+  activity(n: NPC): { spot: string; label: string } { return townsfolk.activity(this.parent ?? this, n); }
 
   lawWants(n: NPC): boolean { return townsfolk.lawWants(this, n); }
 
@@ -362,6 +404,10 @@ export class Scene {
   syncPeople(reposition: boolean) { return townsfolk.syncPeople(this, reposition); }
 
   moveTownsfolk() { return townsfolk.moveTownsfolk(this); }
+
+  // ---------- Buildings ----------
+
+  background() { return buildings.background(this); }
 
   // ---------- Talk in the street ----------
 
@@ -450,6 +496,9 @@ export class Scene {
       return;
     }
     if (this.grid.get(nx, ny) === '+' && this.isLocked(nx, ny)) return this.offerPick({ x: nx, y: ny, what: 'door' });
+    const into = this.kind === 'town' ? this.doorOf.get(this.grid.idx(nx, ny)) : undefined;
+    if (into && this.doors[into] && !this.burned(into)) return this.g.enterBuilding(into);
+    if (this.kind === 'interior' && this.grid.get(nx, ny) === 'E') return this.g.leaveBuilding();
     this.px = nx;
     this.py = ny;
     this.sounds.push('step');
@@ -525,7 +574,7 @@ export class Scene {
     this.prompt = undefined;
     this.effects = [];
     this.sounds = [];
-    this.endTurn(this.kind === 'town' && !this.raid ? 10 : 1);
+    this.endTurn(this.peopled && !this.raid ? 10 : 1);
   }
 
   /** Accept the pending prompt: set out on a road, or pick a lock. */
@@ -550,6 +599,26 @@ export class Scene {
 
   bump(tile: string) {
     const g = this.g;
+    if (this.kind === 'interior') {
+      if (tile === 'C' && this.plan!.kind === 'inn') {
+        if (openShop(g, 'inn')) this.opening = { shop: 'inn' };
+        else g.say('No one is minding the counter.');
+        return;
+      }
+      if (tile === 'H') {
+        const p = g.w.player;
+        const lit = this.describe(0, 0, 'H')!.includes('crackles');
+        const healed = lit ? Math.min(1, p.maxHp - p.hp) : 0;
+        p.hp += healed;
+        return void g.say(lit ? `You warm your hands at the fire.${healed ? ' (+1 HP)' : ''}` : 'The hearth is barely warm.');
+      }
+      if (tile === 'Q') return void g.say('You stand a moment before the altar. It is very quiet.');
+      if (tile !== 'F') {
+        const words = this.describe(0, 0, tile);
+        if (words && tile !== '#') g.say(words);
+        return;
+      }
+    }
     switch (tile) {
       case 'S':
         if (g.here.food < 25) g.say('The market stalls stand empty. There is no food to be had.');
@@ -590,7 +659,7 @@ export class Scene {
     const near = DIRS.map(([dx, dy]) => ({ x: this.px + dx, y: this.py + dy }));
     const person = near.map((p) => this.actorAt(p.x, p.y)).find((a) => a?.kind === 'npc');
     if (person) return void (this.opening = { talk: person.id });
-    const thing = near.map((p) => this.grid.get(p.x, p.y)).find((c) => 'SF_o'.includes(c));
+    const thing = near.map((p) => this.grid.get(p.x, p.y)).find((c) => (this.kind === 'interior' ? 'CFHQ' : 'SF_o').includes(c));
     if (thing) return this.bump(thing);
     const exit = this.exits.find((e) => e.x === this.px && e.y === this.py);
     if (exit) return this.offerTravel(exit.to);
@@ -603,6 +672,9 @@ export class Scene {
    * walks into it (talk, trade, fight). Returns 'stepped' to keep going, anything else to stop.
    */
   walkStep(tx: number, ty: number): 'stepped' | 'arrived' | 'blocked' {
+    // Clicked on a building: make for its door, and go in.
+    const pt = this.kind === 'town' ? this.cellBuilding.get(this.grid.idx(tx, ty)) : undefined;
+    if (pt && this.doors[pt] && !this.burned(pt)) ({ x: tx, y: ty } = this.doors[pt]);
     if (this.px === tx && this.py === ty) return 'arrived';
     const target = this.actorAt(tx, ty);
     const solid = !this.passable(tx, ty) || !!target;
@@ -611,14 +683,15 @@ export class Scene {
       this.move(tx - this.px, ty - this.py);
       return 'arrived';
     }
-    const field = distanceField(this.grid, { x: tx, y: ty }, (x, y) => this.passable(x, y) || (x === tx && y === ty));
-    const here = field[this.grid.idx(this.px, this.py)];
-    if (here < 0) return 'blocked';
-    const next = DIRS.find(([dx, dy]) => {
-      const x = this.px + dx;
-      const y = this.py + dy;
-      return field[this.grid.idx(x, y)] === here - 1 && this.free(x, y);
-    });
+    const stepOn = (field: Int16Array) => {
+      const here = field[this.grid.idx(this.px, this.py)];
+      return here < 0 ? undefined : DIRS.find(([dx, dy]) => field[this.grid.idx(this.px + dx, this.py + dy)] === here - 1 && this.free(this.px + dx, this.py + dy));
+    };
+    const isGoal = (x: number, y: number) => x === tx && y === ty;
+    // The shortest way; or, if someone's standing in it, a way around them.
+    const next =
+      stepOn(distanceField(this.grid, { x: tx, y: ty }, (x, y) => this.passable(x, y) || isGoal(x, y))) ??
+      stepOn(distanceField(this.grid, { x: tx, y: ty }, (x, y) => (this.passable(x, y) && !this.actorAt(x, y)) || isGoal(x, y)));
     if (!next) return 'blocked';
     this.move(next[0], next[1]);
     return this.px === tx && this.py === ty ? 'arrived' : 'stepped';
@@ -628,7 +701,10 @@ export class Scene {
     this.turnNo++;
     this.g.tick(minutes);
     if (this.g.w.player.location !== this.loc) return; // something moved you (a defeat)
-    if (this.kind === 'town') {
+    if (this.kind === 'interior') {
+      interior.interiorTurn(this);
+      this.updateView();
+    } else if (this.kind === 'town') {
       this.syncPeople(false);
       this.updateView();
       if (!this.raidersAct()) return;
@@ -647,6 +723,11 @@ export class Scene {
 
   /** Re-read the world after time has passed outside the map (wait, rest, a text command). */
   refresh() {
+    if (this.parent) {
+      this.parent.syncPeople(false);
+      interior.syncOccupants(this, false);
+      return this.updateView();
+    }
     this.syncPeople(false);
     if (this.wild && this.wild.populationKey(this.g.w) !== this.popKey) this.populate();
     this.updateView();
@@ -656,8 +737,22 @@ export class Scene {
     const w = this.g.w;
     this.visible.fill(0);
     const r = this.sightRadius();
-    if (r >= 99) this.visible.fill(1);
+    if (r >= 99 && this.kind !== 'interior') this.visible.fill(1);
     else fieldOfView(this.grid, this.px, this.py, r, this.visible);
+    if (this.kind === 'interior') {
+      // Walls (and windows, and the door) bounding any floor you can see are seen too.
+      const { w: W, cells } = this.grid;
+      const lit = this.visible.slice();
+      for (let i = 0; i < lit.length; i++) {
+        if (!lit[i] || !INSIDE_WALK.has(cells[i]) && !'HNDLXCFVQJRMUG!'.includes(cells[i])) continue;
+        for (const d of [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]) {
+          const j = i + d;
+          if (j >= 0 && j < cells.length && 'WE#'.includes(cells[j])) this.visible[j] = 1;
+        }
+      }
+      for (let i = 0; i < this.visible.length; i++) if (this.visible[i]) this.seen[i] = 1;
+      return;
+    }
     if (this.kind !== 'town') {
       let changed = false;
       for (let i = 0; i < this.visible.length; i++) {

@@ -24,7 +24,7 @@ export function witnesses(scene: Scene, at: Point, exclude: string[] = []): NPC[
     if (a.kind !== 'npc' || a.ally || exclude.includes(a.id)) continue;
     const n = w.npcs[a.id];
     if (!n?.alive) continue;
-    if (scene.kind === 'town' && scene.activity(n).label === 'asleep') continue;
+    if (scene.peopled && scene.activity(n).label === 'asleep') continue;
     if (Math.abs(a.x - at.x) + Math.abs(a.y - at.y) <= r && lineClear(scene.grid, a.x, a.y, at.x, at.y)) out.push(n);
   }
   return out;

@@ -5,6 +5,8 @@ import { feudsOf, is, living, otherSide, partnerIn, romanceOf } from '../../engi
 import { foodPrice } from '../commands.ts';
 import { feelingWord } from '../conversation.ts';
 import { cap, hash, NEIGHBOURS8, WALLS, bar, CRITTER_NAMES } from './util.ts';
+import { whoInside } from './buildings.ts';
+import { ambientInside, describeInside, terrainInside } from './interior.ts';
 import type { Scene, Actor, Cell, Drawable, Ambient, Tone } from '../scene.ts';
 
 /** Words for whatever is at (x, y) — and, where the simulation explains it, why it is that way. */
@@ -52,8 +54,14 @@ export function describe(scene: Scene, x: number, y: number, tileOverride?: stri
         return `${name} — a burned shell. Torched by ${by} on day ${burned}. ${loc.prosperity > 20 ? `Rebuilt in about ${left} days.` : 'No one can afford to rebuild it.'}`;
       }
       const folk = living(w).filter((n) => n.home === scene.loc && scene.homeOf(n) === pt && !is(n, 'bandit')).map((n) => n.name);
-      return folk.length ? `${name}. Home of ${folk.join(' and ')}.` : `${name}.`;
+      const inside = whoInside(scene, pt);
+      const within = inside.length ? ` Inside: ${inside.join(', ')}.` : scene.isLocked(scene.doors[pt]?.x ?? -1, scene.doors[pt]?.y ?? -1) ? ' Locked up for the night.' : ' No one seems to be in.';
+      return `${folk.length ? `${name}. Home of ${folk.join(' and ')}.` : `${name}.`}${within} (Walk through the door ∩ to go in.)`;
     }
+  }
+  if (scene.kind === 'interior') {
+    const words = describeInside(scene, x, y, tileOverride);
+    if (words) return words;
   }
   const c = tileOverride ?? scene.grid.get(x, y);
   switch (c) {
@@ -122,7 +130,7 @@ export function describeActor(scene: Scene, a: Actor): string {
   if (w.flags[`known:${n.id}`]) bits.push('one of the Kindled');
   const chat = scene.chatter.get(a.id);
   if (chat) bits.push(`talking with ${w.npcs[chat.with].name} ${chat.topic}`);
-  else if (scene.kind === 'town') bits.push(scene.activity(n).label);
+  else if (scene.peopled) bits.push(scene.activity(n).label);
   return bits.join(' · ');
 }
 
@@ -170,6 +178,8 @@ export function terrain(scene: Scene, x: number, y: number): Cell {
     if (c === '%') return { ch: h % 2 ? ',' : '%', tone: 'faint' };
     return { ch: c, tone: 'bold' }; // stairs
   }
+  if (scene.kind === 'interior') return terrainInside(scene, x, y);
+  if (c === 'R') return { ch: '╱', tone: 'faint' };
   if (scene.kind === 'wild') {
     switch (c) {
       case '^':
@@ -259,6 +269,7 @@ export function ambient(scene: Scene): Ambient {
   const w = scene.g.w;
   const out: Ambient = { smoke: [], sparks: [], embers: [], lights: [] };
   const h = scene.hour;
+  if (scene.kind === 'interior') return ambientInside(scene);
   const outdoorsDark = scene.kind !== 'dungeon' && (scene.night || h < 7 || h >= 19);
   if (scene.kind === 'town') {
     for (const [pt, top] of Object.entries(scene.chimneys)) {
@@ -274,7 +285,7 @@ export function ambient(scene: Scene): Ambient {
         }
         continue;
       }
-      const occupied = scene.actors.some((a) => a.kind === 'npc' && scene.buildings[pt].has(scene.grid.idx(a.x, a.y)));
+      const occupied = [...scene.indoors.values()].includes(pt) || w.player.inside === pt;
       const hearth = (pt === 'i' || (pt === 'g' && scene.forgeLit())) || (occupied && (h < 9 || h >= 17));
       if (hearth) out.smoke.push({ x: top.x, y: top.y - 1 });
       if (occupied && outdoorsDark && h < 23) {
@@ -282,12 +293,9 @@ export function ambient(scene: Scene): Ambient {
         if (door) out.lights.push({ ...door, r: 2.5 });
       }
     }
-    if (scene.forgeLit()) {
-      const f = scene.grid.cells.indexOf('F');
-      if (f >= 0) {
-        out.sparks.push({ x: f % scene.grid.w, y: Math.floor(f / scene.grid.w) });
-        out.lights.push({ x: f % scene.grid.w, y: Math.floor(f / scene.grid.w), r: 4 });
-      }
+    if (scene.forgeLit() && scene.chimneys.g && scene.doors.g) {
+      out.sparks.push({ x: scene.chimneys.g.x, y: scene.chimneys.g.y - 1 });
+      out.lights.push({ ...scene.doors.g, r: 3.5 }); // the glow of the forge through its open door
     }
     if (scene.festive && scene.points[scene.town!.social]) out.lights.push({ ...scene.points[scene.town!.social], r: 5 });
   }

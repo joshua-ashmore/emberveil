@@ -46,4 +46,5 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
   lodging: 'd',
   spawn: 'w',
   buildings: { a: "Bram's farmhouse", b: "Edda's cottage", c: "the healer's house", d: 'the old barn' },
+  kinds: { a: 'farmhouse', b: 'cottage', c: 'healer', d: 'barn' },
 };

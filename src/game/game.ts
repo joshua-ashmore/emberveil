@@ -10,6 +10,7 @@ import { applyRaid } from '../content/rules/threats.ts';
 import { applyScorch } from '../content/rules/veil.ts';
 import { commands } from './commands.ts';
 import { Scene } from './scene.ts';
+import { comeOut } from './scene/buildings.ts';
 import { companionApproves, companionOf } from './companion.ts';
 
 export class Game {
@@ -25,6 +26,8 @@ export class Game {
   /** Letters that reached you while days passed: requests from people you know, wedding invitations. */
   letters: string[] = [];
   private scene?: Scene;
+  /** Inside one of the town's buildings (its scene has the town as parent). */
+  private interior?: Scene;
   private lastLoc?: string;
   private out: string[] = [];
 
@@ -169,10 +172,42 @@ export class Game {
         delete this.w.flags[`raidKind:${other}`];
       }
     }
-    if (!Scene.supports(this, loc)) return (this.scene = undefined);
-    if (!this.scene || this.scene.loc !== loc) this.scene = new Scene(this, from);
-    else this.scene.refresh();
+    if (from !== undefined) delete this.w.player.inside; // you left the building when you left the town
+    if (!Scene.supports(this, loc)) return (this.scene = this.interior = undefined);
+    if (!this.scene || this.scene.loc !== loc) {
+      this.interior = undefined;
+      this.scene = new Scene(this, from);
+    } else if (!this.interior) this.scene.refresh();
+    const inside = this.w.player.inside;
+    if (inside && this.scene.kind === 'town' && this.scene.doors[inside] && !this.scene.burned(inside)) {
+      if (this.interior?.building !== inside) this.interior = new Scene(this, undefined, { parent: this.scene, pt: inside });
+      else this.interior.refresh();
+      return this.interior;
+    }
+    if (inside) delete this.w.player.inside;
+    if (this.interior) {
+      this.interior = undefined;
+      this.scene.away = false;
+    }
     return this.scene;
+  }
+
+  /** Step through a door into one of the town's buildings. */
+  enterBuilding(pt: string) {
+    const town = this.scene!;
+    this.w.player.inside = pt;
+    this.interior = new Scene(this, undefined, { parent: town, pt });
+    const name = town.town!.buildings[pt];
+    this.say(`You step into ${name}.`);
+  }
+
+  /** Back out onto the street. */
+  leaveBuilding() {
+    const town = this.scene!;
+    delete this.w.player.inside;
+    this.interior = undefined;
+    comeOut(town);
+    this.say(`You step out into ${this.here.name}.`);
   }
 
   /** Move the clock on. Crossing midnight runs a day of the simulation. */
@@ -265,7 +300,7 @@ export class Game {
     const req = npc.request;
     if (!req || req.progress < this.content.requests[req.kind].goal) return false;
     record(this.w, `You helped ${npc.name}: ${this.content.requests[req.kind].title.toLowerCase()}.`);
-    companionApproves(this, this.scene, `you helped ${npc.name}`);
+    companionApproves(this, this.interior ?? this.scene, `you helped ${npc.name}`);
     this.say(...completeRequest(this.w, this.content, npc));
     return true;
   }

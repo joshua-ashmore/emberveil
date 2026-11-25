@@ -54,6 +54,7 @@ export function thornwickTown(seed: number): TownDef {
     lodging: 'k',
     spawn: 'w',
     buildings: { e: "the elder's longhouse", h: "the herbalist's hut", a: "the fishers' cottage", b: "the hunter's cottage", c: "the weaver's cottage", k: 'the smokehouse' },
+    kinds: { e: 'longhouse', h: 'healer', a: 'cottage', b: 'hunter', c: 'weaver', k: 'smokehouse' },
   };
   cache.set(seed, t);
   return t;
