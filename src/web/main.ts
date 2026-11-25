@@ -1,6 +1,8 @@
 // Browser front-end. Like cli.ts, it only does I/O: keys, clicks and the pointer in; a map, panels and a log out.
 // Everything else — the world, the rules, the maps — is the same code the terminal version runs.
 
+import { nextStep } from '../game/guide.ts';
+import { whyNot } from '../game/companion.ts';
 import { content } from '../content/index.ts';
 import { Game } from '../game/game.ts';
 import type { Scene } from '../game/scene.ts';
@@ -99,6 +101,14 @@ const HINTS: Record<string, string> = {
   raid: 'Raiders! Walk into them to fight. Stop them before they reach the stores and houses.',
   hurt: 'You’re hurt. Press I to eat or use feverwort — or rest (an inn is best).',
   digest: 'Time passed, and the world moved on. Your journal (J) keeps track of people and events.',
+  doors: 'Houses have doors (∩). Walk through one — or click the building — to go inside.',
+  inside: 'Indoors, folk sleep, eat and work. Hover anything to see what it is; leave by the door you came in.',
+  actions: 'Standing beside someone? Press Enter for more: talk, trade, pick their pocket, or worse.',
+  chatter: 'Two people are talking. Stand close and you may overhear something worth knowing.',
+  wanted: 'You’ve been seen. Shops here won’t serve you until you settle with the law.',
+  friend: 'Someone here thinks well of you. Talk to them — they might travel with you.',
+  locked: 'Locked. Lockpicks open doors and strongboxes — if no one catches you at it.',
+  next: 'Stuck? The “Next” line on the right suggests what to do. (Type “next” any time.)',
   travel: 'Press M for the world map — click a neighbouring place to travel there.',
 };
 const hintQueue: string[] = [];
@@ -169,10 +179,20 @@ function after() {
 
 function checkHints(scene?: Scene) {
   const p = game.w.player;
+  const w = game.w;
   if (scene?.raiding) return hint('raid');
   if (p.hp < p.maxHp / 2) return hint('hurt');
   if (!scene) return;
+  if ((p.bounty?.[p.location] ?? 0) > 0) hint('wanted');
+  if (scene.prompt?.pick) return hint('locked');
+  if (scene.kind === 'interior') return hint('inside');
+  if (scene.kind === 'town') hint('doors');
   const seen = scene.inSight();
+  const beside = seen.find((a) => a.kind === 'npc' && !a.ally && Math.abs(a.x - scene.px) + Math.abs(a.y - scene.py) === 1);
+  if (beside && w.day >= 2) hint('actions');
+  if (seen.some((a) => scene.chatter.has(a.id))) hint('chatter');
+  if (seen.some((a) => a.kind === 'npc' && !a.ally && !whyNot(game, w.npcs[a.id]))) hint('friend');
+  if (w.minute > 10 * 60) hint('next');
   if (seen.some((a) => a.kind === 'monster')) return hint('fight');
   if (seen.some((a) => a.kind === 'npc' && game.w.npcs[a.id].request && !game.w.npcs[a.id].request!.accepted)) return hint('talk');
   if (scene.night) return hint('night');
@@ -246,6 +266,12 @@ function refresh() {
   const sky = scene?.kind === 'dungeon' ? `level ${scene.level}` : `${seasonOf(w.day)}${w.weather !== 'clear' ? `, ${w.weather}` : ''}`;
   $('when').replaceChildren(`${timeWords(w.minute)} · ${sky}`, ...(scene?.raiding ? [h('b', { class: 'alarm', text: ' · raiders in the streets!' })] : []));
   viewEl.dataset.phase = scene?.kind === 'dungeon' ? 'day' : phase(w.minute);
+
+  // A gentle nudge: what you might do next.
+  const step = nextStep(game);
+  const nextEl = $('next');
+  nextEl.hidden = !step;
+  nextEl.replaceChildren(h('span', { class: 'label', text: 'Next · ' }), step ?? '');
 
   // Who's in sight — click someone to talk, click a foe to go and fight it.
   const sight = $('sight');

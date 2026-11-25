@@ -159,6 +159,8 @@ export class Game {
   /** The walkable view of where you are, or undefined if this place has no map. */
   getScene(): Scene | undefined {
     const loc = this.w.player.location;
+    const been = (this.w.player.visited ??= []);
+    if (!been.includes(loc)) been.push(loc);
     const from = this.lastLoc !== loc ? this.lastLoc : undefined;
     this.lastLoc = loc;
     if (this.scene && this.scene.loc !== loc) this.scene.abandon();

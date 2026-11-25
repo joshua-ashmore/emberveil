@@ -90,6 +90,7 @@ export interface Player {
   outlaw?: number; // standing among the outlaws: crimes and mercies raise it, killing bandits lowers it
   companion?: string; // npc id of whoever is travelling with you
   inside?: string; // the building (town spot) you're inside, if any
+  visited?: string[]; // places you've been
 }
 
 /** A piece of gear: generated, with a tile from the 1-bit pack and a value in gold. */

@@ -1,5 +1,6 @@
 // Player commands. Each is self-contained; add a new verb by appending to the list.
 
+import { nextStep } from './guide.ts';
 import { chronicleText, writeChronicle } from '../content/chronicle.ts';
 import { clearBarrow } from '../content/maps/barrow.ts';
 import { breakHollow, leaderOf } from '../content/rules/threats.ts';
@@ -122,6 +123,14 @@ export const commands: Command[] = [
       g.say('Commands:');
       for (const c of commands) g.say(`  ${c.usage.padEnd(24)} ${c.help}`);
       g.say('  save / load / quit        (handled by the front-end)');
+    },
+  },
+  {
+    verbs: ['next', 'what', 'hint'],
+    usage: 'next',
+    help: 'A suggestion for what to do next.',
+    run(g) {
+      g.say(nextStep(g) ?? 'You know your own way now. (Your journal keeps track of everything.)');
     },
   },
   {
