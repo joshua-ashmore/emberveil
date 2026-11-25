@@ -1,0 +1,23 @@
+{
+  "name": "emberveil",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A text-based living-world adventure. Engine is pure TS so it can run in Node or the browser.",
+  "scripts": {
+    "play": "node --no-warnings src/cli.ts",
+    "sim": "node --no-warnings src/tools/simulate.ts",
+    "check": "tsc --noEmit",
+    "web": "esbuild src/web/main.ts --bundle --format=esm --outfile=web/app.js --servedir=web --serve=127.0.0.1:5173",
+    "build:web": "esbuild src/web/main.ts --bundle --format=esm --minify --outfile=web/app.js",
+    "maps": "node --no-warnings src/tools/maps.ts"
+  },
+  "engines": {
+    "node": ">=23.6"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.10",
+    "esbuild": "^0.25.5",
+    "typescript": "^7.0.2"
+  }
+}

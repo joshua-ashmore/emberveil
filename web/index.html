@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Emberveil</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=JetBrains+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Emberveil</h1>
+      <div id="status" aria-live="polite"></div>
+    </header>
+
+    <main>
+      <section id="view">
+        <div id="frame"><canvas id="map" role="img" aria-label="Map of your surroundings. The log below describes what happens."></canvas></div>
+        <div id="card" hidden></div>
+        <div id="fx" aria-hidden="true"></div>
+      </section>
+      <aside id="side">
+        <h2 id="place"></h2>
+        <p id="when"></p>
+        <h3>In sight</h3>
+        <ul id="sight"></ul>
+        <div id="buttons"></div>
+      </aside>
+    </main>
+
+    <section id="log" aria-live="polite"></section>
+    <form id="cmd" autocomplete="off">
+      <label for="input">›</label>
+      <input id="input" placeholder="Press / to type a command" />
+    </form>
+    <div id="pad" aria-hidden="true">
+      <button data-dir="up">▲</button><button data-dir="left">◀</button><button data-dir="wait">·</button
+      ><button data-dir="right">▶</button><button data-dir="down">▼</button><button data-dir="use">use</button>
+    </div>
+    <footer id="hint">
+      Walk: arrows / WASD or click · walk into people and things to use them · Enter: actions menu · menus: WASD + Enter · Esc closes · tiles by Kenney (CC0)
+    </footer>
+
+    <div id="tip" role="tooltip" hidden></div>
+    <div id="toast" role="status"></div>
+    <div id="overlay" hidden><div id="panel" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

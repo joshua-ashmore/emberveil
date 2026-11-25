@@ -1,0 +1,494 @@
+// Browser front-end. Like cli.ts, it only does I/O: keys, clicks and the pointer in; a map, panels and a log out.
+// Everything else — the world, the rules, the maps — is the same code the terminal version runs.
+
+import { content } from '../content/index.ts';
+import { Game } from '../game/game.ts';
+import type { Scene } from '../game/scene.ts';
+import { bar, h } from './dom.ts';
+import { closeModal, modalKey, modalOpen } from './modal.ts';
+import { showActions, showBag, showChronicle, showConversation, showDigest, showHelp, showJournal, showShop, showWorldMap } from './panels.ts';
+import type { Ctx } from './panels.ts';
+import { showDev } from './dev.ts';
+import { MapView } from './render.ts';
+import type { Metrics } from './render.ts';
+import { Sound } from './sound.ts';
+import { seasonOf } from '../content/rules/calendar.ts';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const mapEl = $<HTMLCanvasElement>('map');
+const view = new MapView(mapEl);
+let metrics: Metrics = view.metrics;
+const sound = new Sound();
+function toggleLook() {
+  view.look = view.look === 'tiles' ? 'glyphs' : 'tiles';
+  store.set('emberveil:look', view.look);
+  refresh();
+}
+const soundWanted = () => store.get('emberveil:sound') === '1';
+function toggleSound() {
+  sound.setEnabled(!sound.enabled);
+  store.set('emberveil:sound', sound.enabled ? '1' : '0');
+  refresh();
+}
+// Browsers only let sound start from a gesture: switch it back on at the first key or click.
+const wake = () => {
+  if (soundWanted() && !sound.enabled) sound.setEnabled(true);
+  window.removeEventListener('keydown', wake, true);
+  window.removeEventListener('pointerdown', wake, true);
+};
+window.addEventListener('keydown', wake, true);
+window.addEventListener('pointerdown', wake, true);
+const viewEl = $('view');
+const fxEl = $('fx');
+const tipEl = $('tip');
+const logEl = $('log');
+const input = $<HTMLInputElement>('input');
+const SAVE = 'emberveil:save:';
+
+// ---------- Browser storage (may be unavailable — never let that break the game) ----------
+
+const store = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string): boolean {
+    try {
+      localStorage.setItem(key, value);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+};
+view.look = store.get('emberveil:look') === 'tiles' ? 'tiles' : 'glyphs';
+const save = (slot = 'auto') => store.set(SAVE + slot, game.toJSON());
+function load(slot = 'auto'): Game | undefined {
+  const json = store.get(SAVE + slot);
+  if (!json) return undefined;
+  try {
+    return Game.fromJSON(json, content);
+  } catch {
+    return undefined;
+  }
+}
+
+// ---------- Log ----------
+
+function log(lines: string[], kind?: string) {
+  for (const old of logEl.querySelectorAll('p:not(.old)')) old.classList.add('old');
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const cls = kind === 'cmd' ? 'cmd' : line.startsWith('✦') ? 'note' : /^\s+‣/.test(line) ? 'event' : /^"/.test(line) ? 'speech' : '';
+    logEl.append(h('p', { class: cls, text: line.replace(/^\s+‣ /, '').replace(/^\s+· /, '· ') }));
+  }
+  while (logEl.children.length > 300) logEl.firstElementChild!.remove();
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+// ---------- Hints: shown once each, ever ----------
+
+const HINTS: Record<string, string> = {
+  walk: 'Walk with the arrow keys or WASD — or click where you want to go. Walk into people to talk to them.',
+  talk: 'Someone here "wants a word". Walk into them — or click their name on the right.',
+  night: 'Night has fallen. You can only see what’s close by.',
+  fight: 'Walk into enemies to fight. Watch their health bars on the right. Wounded beasts may run.',
+  raid: 'Raiders! Walk into them to fight. Stop them before they reach the stores and houses.',
+  hurt: 'You’re hurt. Press I to eat or use feverwort — or rest (an inn is best).',
+  digest: 'Time passed, and the world moved on. Your journal (J) keeps track of people and events.',
+  travel: 'Press M for the world map — click a neighbouring place to travel there.',
+};
+const hintQueue: string[] = [];
+let toastBusy = false;
+function hint(id: keyof typeof HINTS) {
+  if (store.get(`emberveil:hint:${id}`) || hintQueue.includes(HINTS[id])) return;
+  store.set(`emberveil:hint:${id}`, '1');
+  hintQueue.push(HINTS[id]);
+  nextHint();
+}
+function nextHint() {
+  if (toastBusy || !hintQueue.length) return;
+  toastBusy = true;
+  const t = $('toast');
+  t.textContent = hintQueue.shift()!;
+  t.classList.add('show');
+  setTimeout(() => {
+    t.classList.remove('show');
+    setTimeout(() => {
+      toastBusy = false;
+      nextHint();
+    }, 400);
+  }, 6500);
+}
+
+// ---------- Game state and the action loop ----------
+
+let game: Game = load() ?? Game.newGame(content);
+game.mapMode = true;
+
+const ctx: Ctx = {
+  game: () => game,
+  log,
+  after,
+  command,
+};
+
+/** Run a game action, show its output, then redraw and open anything it asked for. */
+function act(fn: () => void) {
+  tipEl.hidden = true; // whatever you were pointing at has probably moved
+  log(game.perform(fn));
+  after();
+}
+
+function after() {
+  refresh();
+  save();
+  const scene = game.getScene();
+  if (scene?.opening && !modalOpen()) {
+    const o = scene.opening;
+    scene.opening = undefined;
+    if ('talk' in o) showConversation(ctx, o.talk);
+    else showShop(ctx, o.shop);
+    return;
+  }
+  if (game.w.ended && !game.w.flags.endingShown && !modalOpen()) return showChronicle(ctx);
+  if ((game.digest.length || game.letters.length) && !modalOpen()) {
+    const items = game.digest;
+    const letters = game.letters;
+    game.digest = [];
+    game.letters = [];
+    showDigest(items, game, letters);
+    hint('digest');
+    return;
+  }
+  if (!modalOpen()) checkHints(scene);
+}
+
+function checkHints(scene?: Scene) {
+  const p = game.w.player;
+  if (scene?.raiding) return hint('raid');
+  if (p.hp < p.maxHp / 2) return hint('hurt');
+  if (!scene) return;
+  const seen = scene.inSight();
+  if (seen.some((a) => a.kind === 'monster')) return hint('fight');
+  if (seen.some((a) => a.kind === 'npc' && game.w.npcs[a.id].request && !game.w.npcs[a.id].request!.accepted)) return hint('talk');
+  if (scene.night) return hint('night');
+  if (game.w.day >= 3) hint('travel');
+}
+
+function command(text: string) {
+  const [verb, arg] = text.trim().toLowerCase().split(/\s+/);
+  if (!verb) return;
+  log([`› ${text}`], 'cmd');
+  if (verb === 'save') return log([save(arg ?? 'slot1') ? `Saved to "${arg ?? 'slot1'}".` : 'Could not save — browser storage is unavailable.']);
+  if (verb === 'load') {
+    const g = load(arg ?? 'slot1');
+    if (!g) return log(['No such save.']);
+    game = g;
+    game.mapMode = true;
+    log([`Loaded. Day ${game.w.day}, ${game.here.name}.`]);
+    return refresh();
+  }
+  if (verb === 'new') {
+    game = arg && /^\d+$/.test(arg) ? Game.newGame(content, Number(arg)) : Game.newGame(content);
+    game.mapMode = true;
+    log(game.intro());
+    return after();
+  }
+  if (verb === 'journal' || verb === 'j') return showJournal(ctx);
+  if (verb === 'map') return showWorldMap(ctx);
+  if (verb === 'help' && !arg) return showHelp();
+  if (verb === 'talk' && arg) {
+    const npc = game.findHere(arg);
+    if (npc) return showConversation(ctx, npc.id);
+  }
+  act(() => game.exec(text));
+}
+
+// ---------- Drawing ----------
+
+function timeWords(minute: number) {
+  const hr = Math.floor(minute / 60);
+  if (hr < 5) return 'Deep night';
+  if (hr < 8) return 'Dawn';
+  if (hr < 12) return 'Morning';
+  if (hr < 14) return 'Midday';
+  if (hr < 18) return 'Afternoon';
+  if (hr < 21) return 'Evening';
+  return 'Night';
+}
+function phase(minute: number) {
+  const hr = Math.floor(minute / 60);
+  return hr < 5 || hr >= 21 ? 'night' : hr < 7 ? 'dawn' : hr >= 18 ? 'dusk' : 'day';
+}
+
+function button(label: string, title: string, onClick: () => void) {
+  return h('button', { class: 'act', type: 'button', title, onclick: onClick }, label);
+}
+
+function refresh() {
+  const w = game.w;
+  const p = w.player;
+  const scene = game.getScene();
+  $('status').replaceChildren(
+    `Day `,
+    h('b', { text: String(w.day) }),
+    ` ${game.clock} · `,
+    h('span', { class: p.hp < p.maxHp / 3 ? 'low' : '', text: `${bar(p.hp, p.maxHp)} ${p.hp}/${p.maxHp}` }),
+    ` · `,
+    h('b', { text: String(p.gold) }),
+    ` gold · ${p.food} food · ${p.herbs} feverwort`,
+  );
+  $('place').textContent = game.here.name.replace(/^the /, 'The ');
+  const sky = scene?.kind === 'dungeon' ? `level ${scene.level}` : `${seasonOf(w.day)}${w.weather !== 'clear' ? `, ${w.weather}` : ''}`;
+  $('when').replaceChildren(`${timeWords(w.minute)} · ${sky}`, ...(scene?.raiding ? [h('b', { class: 'alarm', text: ' · raiders in the streets!' })] : []));
+  viewEl.dataset.phase = scene?.kind === 'dungeon' ? 'day' : phase(w.minute);
+
+  // Who's in sight — click someone to talk, click a foe to go and fight it.
+  const sight = $('sight');
+  sight.replaceChildren();
+  for (const a of scene?.inSight() ?? []) {
+    if (a.kind === 'npc') {
+      const n = w.npcs[a.id];
+      const doing = scene?.kind === 'town' && !a.ally ? scene.activity(n).label : '';
+      const extra = [n.role, ...n.status.filter((s) => !['displaced', 'returned'].includes(s)), doing].filter(Boolean).join(', ');
+      const open = n.request && n.request.progress < game.content.requests[n.request.kind].goal;
+      const wants = open && !n.request!.accepted;
+      const promised = open && n.request!.accepted;
+      const done = n.request && !open;
+      sight.append(
+        h(
+          'li',
+          {},
+          h('button', { class: 'who', title: `Talk to ${n.name}`, onclick: () => showConversation(ctx, n.id) }, h('span', { class: 'glyph', text: a.glyph }), h('span', { class: 'nm', text: n.name })),
+          a.ally && n.fighter ? h('span', { class: 'hp', text: ` ${bar(n.fighter.hp, n.fighter.maxHp, 6)} with you` }) : null,
+          h('span', { class: 'role', text: ` — ${extra}` }),
+          wants ? h('span', { class: 'flag', text: ' wants a word' }) : done ? h('span', { class: 'flag', text: ' — tell them it’s done' }) : promised ? h('span', { class: 'role', text: ' (you gave your word)' }) : null,
+        ),
+      );
+    } else {
+      sight.append(
+        h(
+          'li',
+          {},
+          h('button', { class: 'who', title: `Go and fight ${a.name}`, onclick: () => startWalk(a.x, a.y) }, h('span', { class: 'glyph foe', text: a.glyph }), h('span', { class: 'nm', text: a.name })),
+          h('span', { class: 'hp', text: ` ${bar(a.hp, a.maxHp, 6)}${a.fled ? ' fleeing' : a.awake ? '' : ' (unaware)'}` }),
+        ),
+      );
+    }
+  }
+  if (!sight.children.length) sight.append(h('li', { class: 'role', text: scene?.kind === 'dungeon' ? 'Only darkness.' : 'No one.' }));
+
+  const buttons = $('buttons');
+  buttons.replaceChildren(
+    ...(w.pending?.kind === 'mercy'
+      ? [button('Spare', 'Spare their life', () => command('spare')), button('Kill', 'End it', () => command('kill'))]
+      : []),
+    button('Journal', 'Tasks, people and the chronicle (J)', () => showJournal(ctx)),
+    button('Pack', 'Eat, use feverwort (I)', () => showBag(ctx)),
+    button('Map', 'The region — travel (M)', () => showWorldMap(ctx)),
+    button('Rest', 'Sleep until dawn', () => command('rest')),
+    button(sound.enabled ? 'Sound: on' : 'Sound: off', 'Wind, rain, fire, bells', toggleSound),
+    button(view.look === 'tiles' ? 'Look: tiles' : 'Look: glyphs', 'Switch between ink glyphs and 1-bit tiles', toggleLook),
+    button('?', 'How to play', showHelp),
+  );
+
+  if (scene) {
+    $('card').hidden = true;
+    mapEl.hidden = false;
+    view.update(scene, phase(w.minute), w.weather);
+    metrics = view.metrics;
+    showEffects(scene);
+    for (const s of scene.sounds) sound.play(s);
+    scene.sounds = [];
+    const air = scene.ambient();
+    sound.mood({
+      outdoors: scene.kind !== 'dungeon',
+      underground: scene.kind === 'dungeon',
+      weather: w.weather,
+      fireNear: [...air.sparks, ...air.embers].some((f) => Math.abs(f.x - scene.px) + Math.abs(f.y - scene.py) <= 8),
+    });
+  } else {
+    mapEl.hidden = true;
+    const card = $('card');
+    card.hidden = false;
+    card.replaceChildren(h('h2', { text: game.here.name }), h('p', { text: game.here.blurb }));
+  }
+}
+
+// ---------- Effects: floating damage numbers and a flash when you're hit ----------
+
+function showEffects(scene: Scene) {
+  if (!scene.effects.length) return;
+  const { cw: w, ch } = metrics;
+  const box = mapEl.getBoundingClientRect();
+  const origin = viewEl.getBoundingClientRect();
+  for (const e of scene.effects) {
+    const el = h('span', { class: `fx fx-${e.kind}`, text: e.text });
+    el.style.left = `${box.left - origin.left + (e.x - metrics.ox) * w}px`;
+    el.style.top = `${box.top - origin.top + (e.y - metrics.oy) * ch - ch * 0.4}px`;
+    fxEl.append(el);
+    setTimeout(() => el.remove(), 900);
+  }
+  if (scene.effects.some((e) => e.kind === 'hurt')) {
+    mapEl.classList.remove('hurt');
+    void mapEl.offsetWidth; // restart the animation
+    mapEl.classList.add('hurt');
+  }
+  scene.effects = [];
+}
+
+// ---------- Mouse: hover to inspect, click to walk ----------
+
+function cellAt(e: MouseEvent) {
+  const r = mapEl.getBoundingClientRect();
+  return { x: Math.floor((e.clientX - r.left) / metrics.cw) + metrics.ox, y: Math.floor((e.clientY - r.top) / metrics.ch) + metrics.oy };
+}
+
+mapEl.addEventListener('mousemove', (e) => {
+  const scene = game.getScene();
+  const { x, y } = cellAt(e);
+  const text = scene?.describe(x, y);
+  if (!text) return void (tipEl.hidden = true);
+  tipEl.textContent = text;
+  tipEl.hidden = false;
+  const tw = tipEl.offsetWidth;
+  tipEl.style.left = `${Math.min(e.clientX + 14, window.innerWidth - tw - 8)}px`;
+  tipEl.style.top = `${e.clientY + 18}px`;
+});
+mapEl.addEventListener('mouseleave', () => (tipEl.hidden = true));
+
+let walking = 0;
+function stopWalk() {
+  clearInterval(walking);
+  walking = 0;
+}
+
+/** Walk toward a cell a step at a time; stop for anything worth stopping for. */
+function startWalk(tx: number, ty: number) {
+  stopWalk();
+  const scene = game.getScene();
+  if (!scene || game.w.pending) return;
+  const loc = scene.loc;
+  walking = window.setInterval(() => {
+    const s = game.getScene();
+    if (!s || s.loc !== loc || modalOpen()) return stopWalk();
+    const hp = game.w.player.hp;
+    const foesBefore = s.inSight().filter((a) => a.kind === 'monster' && a.awake).length;
+    let result = 'blocked';
+    log(game.perform(() => (result = s.walkStep(tx, ty))));
+    const foesAfter = s.inSight().filter((a) => a.kind === 'monster' && a.awake).length;
+    const interrupted = result !== 'stepped' || s.opening || s.prompt || game.w.pending || game.w.player.hp < hp || foesAfter > foesBefore || game.w.player.location !== loc;
+    if (interrupted) {
+      stopWalk();
+      if (result === 'blocked') log(['You can’t find a way there.']);
+    }
+    after();
+  }, 55);
+}
+
+mapEl.addEventListener('click', (e) => {
+  const { x, y } = cellAt(e);
+  const scene = game.getScene();
+  if (scene && scene.grid.inside(x, y) && scene.seen[scene.grid.idx(x, y)]) startWalk(x, y);
+});
+
+// ---------- Keyboard ----------
+
+const MOVES: Record<string, [number, number]> = {
+  ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+  w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
+};
+
+document.addEventListener('keydown', (e) => {
+  if (e.target === input) {
+    if (e.key === 'Escape') input.blur();
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  tipEl.hidden = true;
+  if (walking) stopWalk();
+  if (modalOpen()) {
+    if (modalKey(e)) e.preventDefault();
+    return;
+  }
+  const scene = game.getScene();
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (scene?.prompt && (key === 'y' || key === 'Enter')) {
+    e.preventDefault();
+    return act(() => scene.confirm());
+  }
+  if (scene?.prompt && (key === 'n' || key === 'Escape')) {
+    scene.prompt = undefined;
+    return log(['You stay where you are.']);
+  }
+  const panels: Record<string, () => void> = { j: () => showJournal(ctx), i: () => showBag(ctx), m: () => showWorldMap(ctx), '?': showHelp, '`': () => showDev(ctx) };
+  if (panels[key]) {
+    e.preventDefault();
+    return panels[key]();
+  }
+  if (key === '/') {
+    e.preventDefault();
+    return input.focus();
+  }
+  if (key === 'Enter') {
+    e.preventDefault();
+    return showActions(ctx, () => input.focus(), [
+      [sound.enabled ? 'Turn sound off' : 'Turn sound on', toggleSound],
+      [view.look === 'tiles' ? 'Switch to ink glyphs' : 'Switch to 1-bit tiles', toggleLook],
+    ]);
+  }
+  if (!scene) return;
+  const m = MOVES[key];
+  if (m) {
+    e.preventDefault();
+    return act(() => scene.move(m[0], m[1]));
+  }
+  if (key === 'e') return act(() => scene.interact());
+  if (key === ' ' || key === '.') {
+    e.preventDefault();
+    act(() => scene.wait());
+  }
+});
+
+$('cmd').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = input.value;
+  input.value = '';
+  input.blur();
+  closeModal();
+  command(text);
+});
+
+for (const b of document.querySelectorAll<HTMLButtonElement>('#pad button')) {
+  b.addEventListener('click', () => {
+    const scene = game.getScene();
+    if (!scene || modalOpen()) return;
+    const dir = b.dataset.dir!;
+    if (dir === 'wait') return act(() => scene.wait());
+    if (dir === 'use') return act(() => scene.interact());
+    const m = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir] as [number, number];
+    act(() => scene.move(m[0], m[1]));
+  });
+}
+
+window.addEventListener('resize', () => {
+  const scene = game.getScene();
+  if (scene) view.update(scene, phase(game.w.minute), game.w.weather);
+});
+// Redraw once the map font and tiles arrive, and when the colour scheme changes.
+document.fonts?.ready.then(() => refresh());
+const sheet = new Image();
+sheet.src = 'tiles/kenney-1bit.png';
+sheet.onload = () => view.look === 'tiles' && setTimeout(refresh, 0);
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => refresh());
+
+// ---------- Start ----------
+
+if (game.w.day > 1 || game.w.minute !== 8 * 60) log([`Your chronicle continues: day ${game.w.day}, ${game.here.name}. (Type "new" to begin a fresh world.)`]);
+else log(game.intro());
+hint('walk');
+after();

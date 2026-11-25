@@ -1,0 +1,5 @@
+node_modules/
+saves/
+web/app.js
+.claude/
+.DS_Store

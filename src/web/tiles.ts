@@ -1,0 +1,106 @@
+// Tile mode: which 16×16 tile in Kenney's 1-Bit Pack (CC0, kenney.nl) stands for each thing on the map.
+// Returns undefined to fall back to the ink glyph (water, the well, ruins…), or null for "draw nothing".
+// Tile numbers are row * 49 + column on the packed monochrome sheet.
+
+import type { Cell, Drawable, Scene } from '../game/scene.ts';
+
+export const TILE = 16;
+export const SHEET_COLS = 49;
+
+const ROLE: Record<string, number> = {
+  farmer: 74, farmhand: 73, elder: 122, healer: 220, priest: 24, captain: 26,
+  innkeeper: 77, smith: 28, urchin: 223, peddler: 471, outlaw: 76,
+  fisher: 75, hunter: 29, weaver: 78, labourer: 123, apprentice: 27, child: 223,
+};
+const FURNITURE = [397, 346, 403, 452, 456, 400, 650];
+const CRITTER: Record<string, number> = { chicken: 368, dog: 372, cat: 373, crow: 1049, bird: 1049, rat: 374 };
+
+export function groundTile(scene: Scene, x: number, y: number, c: Cell): number | null | undefined {
+  const raw = scene.grid.get(x, y);
+  const k = scene.kind;
+  if (c.ch === ' ') return null;
+  if (c.ch === '†') return 686;
+  if (c.ch === '*') return 575; // wedding bunting
+  if (k === 'town' && (c.ch === '░' || c.ch === '▒')) return undefined; // ruins stay ink
+  switch (raw) {
+    case '#':
+      return k === 'dungeon' ? (c.ch === ' ' ? null : 892) : 643;
+    case '+':
+      return 790;
+    case '^':
+      return c.ch === ' ' ? null : 17;
+    case 'A':
+      return 982;
+    case 'x':
+    case 'F':
+      return c.ch === '☼' ? 504 : undefined;
+    case 'T':
+      return c.ch === '♠' ? 50 : 49;
+    case '"':
+      return c.ch === '"' ? 98 : c.ch === ',' ? 5 : null;
+    case 'S':
+      return c.ch === '■' ? 650 : undefined;
+    case '_':
+      return 203;
+    case '-':
+      return 152;
+    case '|':
+      return k === 'wild' ? 148 : 151;
+    case '>':
+      return 1005;
+    case '<':
+      return 1003;
+    case '%':
+      return 620;
+    case ':':
+      return c.ch === '◇' ? 1048 : 2;
+    case '.': {
+      if (k === 'dungeon') return undefined;
+      // Furniture along the walls, the same every time: beds, shelves, dressers, chairs, tables, a stove, barrels.
+      const byWall = [scene.grid.get(x, y - 1), scene.grid.get(x + 1, y), scene.grid.get(x - 1, y)].includes('#');
+      const h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0;
+      return byWall && h % 4 === 0 ? FURNITURE[h % FURNITURE.length] : null;
+    }
+    case ' ':
+      return c.ch === "'" ? 6 : c.ch === ',' ? 5 : undefined;
+  }
+  return undefined;
+}
+
+export function thingTile(scene: Scene, d: Drawable): number | undefined {
+  const w = scene.g.w;
+  if (d.kind === 'player') return 25;
+  if (d.kind === 'pickup') return ({ '*': 311, '¤': 303, '♦': 386, '◆': 524 } as Record<string, number>)[d.ch] ?? 311;
+  if (d.kind === 'critter') return CRITTER[scene.critters[Number(d.id.slice(7))]?.kind ?? ''];
+  if (d.kind === 'npc') return ROLE[w.npcs[d.id]?.role] ?? 123;
+  const a = scene.actors.find((x) => x.id === d.id);
+  const npc = a?.spec?.npc ? w.npcs[a.spec.npc] : undefined;
+  if (npc) return a?.boss ? 175 : ROLE[npc.role] ?? 76;
+  switch (d.ch) {
+    case 'w':
+      return scene.kind === 'wild' ? 370 : 320;
+    case 'z':
+      return 322;
+    case 'h':
+      return 372;
+    case 'g':
+      return 419;
+    case 'K':
+      return 175;
+    case 'b':
+      return 469;
+    case 'a':
+      return 272; // cave spider
+    case 'v':
+      return 418; // bat
+    case 'j':
+      return 366; // ash-slime
+    case 'i':
+      return 415; // fire imp
+    case 'Ω':
+      return 422; // the Ember Heart
+    case 'e':
+      return 321; // ember-wight
+  }
+  return undefined;
+}

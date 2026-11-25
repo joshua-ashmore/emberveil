@@ -1,0 +1,190 @@
+# Emberveil — living-world text adventure (prototype)
+
+A world that keeps moving whether you act or not. NPCs remember what you did (and didn't do),
+gossip spreads your reputation, and small independent rules chain into big consequences.
+
+## Run it
+
+    npm run web                  # play in the browser with maps → http://127.0.0.1:5173
+    npm run build:web            # build web/ into a static site you can host anywhere
+    npm run maps                 # check every town and dungeon map, and print them
+    npm run play                 # play the text-only version in the terminal (random world)
+    npm run play -- --seed=42    # play a specific, reproducible world
+    npm run sim -- 150 --seed=7  # watch a world evolve for 150 days with no player
+    npm run sim -- 100 --runs=100  # balance stats across 100 worlds
+    npm run check                # type-check
+
+Requires Node 23.6+ (runs TypeScript directly, no build step).
+
+In game: `help`, `look`, `go <place>`, `talk <name>`, `journal`, `news`, `hunt`, `forage`,
+`delve`, `attack`, `give food 3 edda`, `buy sword`, `rest`, `wait 5`, `save`, `load`,
+`mediate <name>` (try to end a feud — both must be present), `side <name>` (back someone publicly).
+
+## Relationships
+
+Every NPC has a bond (-100..100) with everyone else. Bonds drift daily toward a natural level set by
+per-world chemistry, traits, family, marriage — and feuds (people cool on whoever is feuding with
+someone they love). Out of that drift:
+
+- **Courtship → betrothal → wedding.** Ages within 15 years, no kin. Families who dislike the match may
+  forbid it (starting a feud) or grudgingly allow it. Betrothed couples may ask you to help fill the
+  wedding feast; attend in person and the whole village remembers. Rivals for someone's affection get jealous.
+- **Feuds** start from famine ("hoarding grain"), jealousy, forbidden matches, broken courtships, and
+  outlaws returning home to neighbours who lost family in the raids. They heat up when the two share a
+  village and cool when apart: shouting matches → brawls → rarely, a killing, after which the killer
+  flees to the Hollow and the victim's family inherits the feud. Weddings can bury small grudges.
+- **Marriage ties fates.** Spouses leave famine together — or one refuses to follow the other into
+  the Hollow, and never forgives it. The widowed grieve and may remarry after mourning.
+
+## The map (browser version)
+
+Walk with arrow keys / WASD, or click where you want to go (click a person to walk over and talk).
+Hover anything to see what it is — and why: who burned that house, why the stalls are empty, who's
+feuding with whom. Walk into people to talk, into stalls / the forge / the inn counter to trade, into
+enemies to fight. E uses what's next to you, Space waits, J opens the journal (tasks, people, chronicle),
+I your pack (eat, use feverwort), M the world map (click a neighbouring place to travel), ? the keys.
+**Everything can be played with direction keys + Enter:** Enter on the map opens an actions menu (talk to
+anyone in sight, use, wait, rest, journal, pack, world map, type a command); inside any menu WASD/arrows
+move between options — lists, tabs and places on the world map alike — Enter or Space picks, Esc closes.
+`/` opens the command box directly; every text command still works there.
+
+The map is drawn on a canvas with every glyph in a fixed cell and walls as joined lines, so it lines up
+exactly with any fonts installed, and the mouse maps to cells exactly.
+
+- **Conversations have choices** built from the simulation: promise to help (and pay for breaking your
+  word), report a task done, give food or feverwort, make peace in a feud or take a side, ask the news or
+  what people say about you, trade, or coax an outlaw home from the Hollow.
+- **You see consequences:** "✦ Edda will remember this kindly" notes when you change someone's mind, and
+  a "While time passed…" summary when days go by.
+- **Combat:** health bars for you and every foe in sight, damage numbers, a flash when you're hit;
+  wounded wolves and cutthroats may run.
+- First-time hints appear once each.
+
+### The story, and the valley over time
+- **The Emberveil.** An ember sleeps under the valley, bound by three shards. The binding thins every day —
+  faster with every grave and while the Barrow is at its worst — bringing omens, then ember-wights walking
+  into villages at night (live, like raids), then scorched harvests, and at the last the valley burns.
+  Ask a priest, elder or healer about the red skies; find the shards (the Barrow-King, the chief of the
+  Hollow, the Ember Heart at the bottom of the Ember Deep) and bring them to a priest to seal it.
+- **The chronicle.** Your deeds are recorded as you do them. When the story ends — the Veil sealed, the
+  valley burned, or you choose "End my story here…" — the game writes your chronicle: what you did, what
+  they called you, who loved and hated you and why, the valley's weddings, births and graves. Save it as a
+  text file. (Journal → Chronicle → "Read the story of your life so far" any time; `chronicle` in the
+  terminal.)
+- **Titles** are earned, not grinded — Friend of Ashford, Wolfbane, Warden of the Valley, Bane of the
+  Hollow, Peacemaker, Healer's Hand, Keeper of the Veil… each makes you hardier.
+- **A home**: tell a village elder you'd like to settle (40 gold); rest there free.
+- **Population**: couples have children who grow up and take up a trade; the old die; trades pass to
+  heirs; newcomers arrive to fill empty roles and empty houses. Bandit camps that bleed the valley dry turn
+  on themselves; the priest's vigils quiet the Barrow; carters keep food moving. The valley has cycles.
+- **Thornwick**, a third village, is generated per world (layout and people) by the town generator in
+  `src/engine/map.ts`. **The Ember Deep** below it is generated caverns with spiders, bats, ash-slimes,
+  fire imps and the Ember Heart.
+- **Gear** is generated from the 1-bit pack: weapons, armour, rings, amulets, potions — with quality and
+  epithets. It drops from the dead and waits in a chest on every dungeon level; the forge stocks new gear
+  weekly and buys yours. Wear it from your pack (I).
+- **More errands**: carry a parcel to someone in another village; find a lost heirloom in the
+  Whisperwood; bring wolf pelts. Ordinary people ask these of you now and then.
+
+### People, crime and companions
+- **Daily routines**: breakfast, work, lunch at the inn or home, an afternoon market run (more often when
+  food is scarce), evenings with friends, bed. Hover anyone to see what they're doing.
+- **Rumours are real information.** People who were there know what happened; they tell their friends;
+  the peddler carries news between villages. You hear what the people around you know — by asking, on
+  arrival, or by **overhearing** two people chatting near you.
+- **Voices**: the proud are curt, the kind warm, gossips can't help themselves, the brave are blunt,
+  the desperate anxious, children ask if you've killed a wolf. People talk about their family, their
+  neighbours, their trade, the sky — and try not to repeat themselves.
+- **Crime.** Pick pockets and attack people (Enter menu, or in conversation — always confirmed). Doors are
+  locked at night; every home has a strongbox; deeper dungeon chests are locked. Lockpicks (from Pell, or
+  the fence) can snap. Anyone awake who sees you is a witness: they remember, the story spreads, and in a
+  village a fine goes on your head — shops refuse you and the captain (or elder) comes for you: pay, serve
+  three days, or resist. The beaten beg for mercy; killing is murder.
+- **Companion.** Ask someone who trusts you to travel with you. They follow, fight beside you, comment on
+  what happens and judge what you do — hurt their family and they leave. Walk into them to swap places.
+  If they fall, they're buried at home.
+- **The outlaws.** Crimes and mercies raise your standing with them; killing bandits lowers it. Trusted,
+  you can walk into the Hollow, pass highwaymen unmolested, trade with the fence (better prices, lockpicks)
+  and even talk the chief out of their ember shard.
+- **The Kindled**, a cult that wants the Veil open, recruits the unhappy once the sky turns red. They feed
+  the Veil and set fires. Overhear them, lift an ember token from one's purse, or watch who gathers at
+  **the Old Stones** (a new generated place north of the Whisperwood) after dark — then expose them to a
+  captain, elder or priest, or confront them yourself.
+- **Developer panel**: press **`** (backquote). See `PLAYTEST.md` for a guided first hour.
+
+### A living world
+- **Seasons and weather** (28-day seasons; rain, storms, snow, fog) change the harvest, give raiders cover,
+  and bring winter fevers — and you see them: rain streaks, snow, lightning, fog banks.
+- **Night** falls with pools of light around you, fires, the forge and lit windows.
+- **People talk**: barks drawn from their lives as you pass, pairs chatting (hover them to hear what
+  about — often you), feuds boiling over in the street with a crowd, someone walking up to you with a
+  request, travellers arriving along the roads.
+- **Events on the map**: if you're in town when bandits raid, the raiders come in along the roads for the
+  stores and houses — fight them off and the town remembers. Funerals gather at the churchyard, where
+  every villager who dies gets a grave you can read. Weddings fill the square with bunting and bells.
+- **Letters** from people you know reach you on the road.
+- **Ambient life**: chickens, a dog that tags along, the inn cat, crows over failing fields, birds that
+  scatter in the Whisperwood, rats underground; chimney smoke, forge sparks, smouldering ruins,
+  shimmering water, hatched shadows. An ember accent marks fire and danger. Motion is smoothed and
+  respects reduced-motion settings.
+- **Two looks**: ink glyphs (the whole map at once) or 1-bit tiles from Kenney's 1-Bit Pack
+  (CC0, kenney.nl — `web/tiles/`), drawn at crisp pixel sizes with the view scrolling to follow you.
+  Switch with the Look button or the Enter menu. Anything without a tile keeps its ink glyph.
+- **Sound** (off by default; toggle in the side panel or the Enter menu): wind, rain, fire, bells,
+  blows and footsteps, all generated in the browser.
+
+Each step is a minute; crossing midnight runs a day of the simulation. `wait until evening` (or the
+Enter menu) skips ahead a few hours. Saves go to browser storage
+automatically (`save` / `load` / `new` in the command box).
+
+- **Towns are drawn by hand** in `src/content/maps/*.ts` — just text. Legend is in `src/engine/map.ts`.
+  Lower-case letters mark named spots (homes, workplaces) and digits mark roads out; each town file says
+  who lives and works where. Run `npm run maps` after editing.
+- **Dungeons are generated** from the world's seed: the Barrow differs in every world but stays the
+  same within one. Explored tiles and the dead you've laid to rest are remembered.
+- **The simulation shows on the map:** people keep daily routines (fields by day, the well or inn at
+  dusk, home at night); sick people stay in bed; feuding neighbours avoid each other; raids can burn a
+  building, which stays a ruin until rebuilt (and its family sleeps elsewhere); crops wither and market
+  stalls empty in a famine; the forge is cold if the smith is gone; bunting goes up for weddings; at night
+  you can only see what's near you.
+- **The Whisperwood and the Hollow are generated per world** (`src/content/maps/whisperwood.ts`, `hollow.ts`).
+  The forest grows from a cellular automaton with clearings, a pond and paths winding to every road;
+  each day brings a new wolf pack (bigger while someone's asked you to deal with it) and fresh feverwort
+  (`*`, walk over it). The Hollow is a ravine camp — palisade, tents, cookfires, the chief's great tent —
+  and who's in it comes from the simulation: bandit strength sets the guards, villagers who fled appear
+  by name (hostile if they hate you, willing to talk if not), and beating the chief asks you to spare or kill.
+
+## Architecture
+
+    src/engine/    Generic, game-agnostic. Pure functions over plain JSON state. No I/O.
+      types.ts     WorldState — everything is serialisable data (save = JSON.stringify)
+      rng.ts       Seeded RNG; its state is stored in the world so runs are reproducible
+      rules.ts     The rule (storylet) runner
+      sim.ts       One tick = one day: run rules, expire ignored requests
+      world.ts     Helpers: remember(), kill(), news(), giveRequest() ...
+    src/content/   Everything specific to this game. Data + rules.
+      world.ts     Locations, NPCs, starting state
+      rules/*.ts   Economy, threats, social, health rules
+      requests.ts  What NPCs can ask for — and what happens if you ignore them
+      dialogue.ts  Speech assembled from state (opinion, memories, needs, rumours)
+    src/game/      Player-facing layer: commands, combat, the Game class (input → output lines)
+    src/game/scene.ts  The walkable map: movement, clock, routines, sight, combat, hover text (UI-agnostic)
+    src/game/conversation.ts, shop.ts   Choices and shop stock, built from the world (UI-agnostic)
+    src/cli.ts     Terminal front-end
+    src/web/       Browser front-end: main.ts (input, log, saves, hints), panels.ts (talk, shop, journal,
+                   pack, world map, help), render.ts (the map), modal.ts, dom.ts — plus web/ (html, css)
+    src/tools/     Headless simulator for tuning
+
+Both front-ends run exactly the same engine, content and game code.
+
+## Adding content
+
+- **New event:** append a `Rule` to a file in `content/rules/`. Give it a `scope`
+  (world / location / npc), a `when` condition, a `chance`, and a `fire` effect. Rules never call
+  each other — chains emerge when one rule's effects meet another's conditions.
+- **New quest type:** add a `RequestDef` in `requests.ts` (describe / onComplete / onExpire),
+  and a rule that hands it out via `giveRequest()`.
+- **New place or person:** add to `content/world.ts` (give them an `age`, `kin` and optional `spouse`).
+- **Relationship rules** live in `content/rules/relationships.ts`.
+- After any change, run `npm run sim -- 100 --runs=100` to check the world neither dies
+  instantly nor stagnates.

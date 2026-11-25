@@ -1,0 +1,301 @@
+// Conversations with choices. The options are built from what the simulation knows about this person
+// right now — their request, their feud, what you're carrying, what they think of you.
+// UI-agnostic: a front-end shows `lines` and `choices`, and calls choose() with a choice's key.
+
+import type { NPC } from '../engine/types.ts';
+import { expose, renounce } from '../content/rules/cult.ts';
+import { LORE, sealVeil, shardsHeld } from '../content/rules/veil.ts';
+import { clamp, feudsOf, is, knownNews, news, otherSide, record, remember, reputation, residents, romanceOf, partnerIn, tag, untag } from '../engine/world.ts';
+import { promise, talkTo } from './commands.ts';
+import { dismiss, recruit, whyNot } from './companion.ts';
+import { commitCrime, lawOf } from './crime.ts';
+import type { Game } from './game.ts';
+
+const rngWord = (i: number) => ['', 'And ', 'Oh — and '][i] ?? '';
+
+export interface Choice {
+  key: string;
+  label: string;
+  enabled: boolean;
+}
+
+export interface Conversation {
+  npc: NPC;
+  feeling: string;
+  lines: string[];
+  choices: Choice[];
+  ended?: boolean;
+  /** The front-end should open this shop next. */
+  shop?: ShopKind;
+  /** The front-end should confirm, then attack this person. */
+  attack?: string;
+}
+
+export type ShopKind = 'market' | 'smithy' | 'inn' | 'fence';
+
+export function feelingWord(opinion: number): string {
+  if (opinion >= 50) return 'devoted to you';
+  if (opinion >= 20) return 'warm toward you';
+  if (opinion > -20) return 'neutral';
+  if (opinion > -50) return 'cold toward you';
+  return 'hostile';
+}
+
+function choicesFor(g: Game, npc: NPC): Choice[] {
+  const w = g.w;
+  const p = w.player;
+  const out: Choice[] = [];
+  const add = (key: string, label: string, enabled = true) => out.push({ key, label, enabled });
+
+  if (is(npc, 'bandit')) {
+    const standing = p.outlaw ?? 0;
+    if (npc.role === 'fence') add('trade', standing >= 10 ? '"Let\'s see what you\'ve got."' : '"Let\'s see what you\'ve got." (they don\'t know you yet)', standing >= 10);
+    else if (!is(npc, 'leader')) add('persuade', `"Come home, ${npc.name}."`);
+    if (is(npc, 'leader') && !p.goods['shard:hollow']) add('ask-shard', `"That shard round your neck. I need it." (needs the outlaws' trust)`, standing >= 40);
+    add('bye', 'Leave.');
+    return out;
+  }
+
+  const req = npc.request;
+  if (req) {
+    const def = g.content.requests[req.kind];
+    if (req.progress >= def.goal) add('report', `"It's done." (${def.title})`);
+    else if (!req.accepted) add('promise', `"I'll do it." (${def.title})`);
+    else add('remind', `"About ${def.title.toLowerCase()}..."`);
+  }
+  const wantsFood = !!req && g.content.requests[req.kind].accepts === 'food' && req.progress < g.content.requests[req.kind].goal;
+  if (p.food > 0) add('give-food', wantsFood ? `[Give food for the ${req!.kind === 'wedding' ? 'feast' : 'hungry'}] (you have ${p.food})` : `[Give 1 food] (you have ${p.food})`);
+  if (req?.kind === 'pelts' && req.progress < 3 && (p.goods.pelt ?? 0) > 0) add('give-pelts', `[Give wolf pelts] (you have ${p.goods.pelt})`);
+  const fevered = is(npc, 'sick') || req?.kind === 'herbs';
+  if (p.herbs > 0 && fevered) add('give-herbs', `[Give feverwort] (you have ${p.herbs})`);
+
+  const feud = feudsOf(w, npc).sort((a, b) => b.heat - a.heat)[0];
+  if (feud) {
+    const o = w.npcs[otherSide(feud, npc.id)];
+    if (o.location === npc.location) add('mediate', `"You and ${o.name} should talk." [Try to make peace]`);
+    add('side', `"I'm with you against ${o.name}." [Take their side]`);
+  }
+
+  const veil = w.threats.veil ?? 0;
+  if (['priest', 'elder', 'healer'].includes(npc.role) && veil >= 15 && !w.flags.veilSealed) {
+    add('lore', w.flags.veilKnown ? '"Tell me again about the Emberveil."' : '"The red skies — what do they mean?"');
+  }
+  const priestAlive = Object.values(w.npcs).some((n) => n.alive && n.role === 'priest');
+  if ((npc.role === 'priest' || (npc.role === 'elder' && !priestAlive)) && shardsHeld(w) === 3 && !w.flags.veilSealed) {
+    add('seal', '[Lay the three ember shards before them] Seal the Emberveil');
+  }
+  const village = w.locations[npc.home];
+  if (npc.role === 'elder' && npc.location === npc.home && village?.kind === 'village' && p.home !== npc.home) {
+    add('settle', `"I'd like to make my home in ${village.name}." (40 gold)`, p.gold >= 40);
+  }
+  // The law, if you're wanted here.
+  const fine = p.bounty?.[npc.location] ?? 0;
+  if (fine > 0 && lawOf(g, npc.location)?.id === npc.id) {
+    add('pay-fine', `[Pay your fine] (${fine} gold)`, p.gold >= fine);
+    add('serve', '[Go quietly] Three days in the cells, and it\'s settled');
+    if (npc.role === 'captain') add('resist', '[Resist]');
+  }
+  // Companions.
+  if (p.companion === npc.id) add('dismiss', '"Go home. I\'ll manage from here."');
+  else if (!npc.traits.includes('child')) {
+    const why = whyNot(g, npc);
+    add('recruit', `"Come with me — travel with me."${why && !why.includes('already') ? ` (${why})` : ''}`, !why);
+  }
+  if (npc.role === 'urchin' && npc.opinion >= -10) add('lockpicks', '"Know where I could get lockpicks?"');
+  // The Kindled: expose the ones you know of to someone who can act — or confront them yourself.
+  const known = Object.values(w.npcs).filter((n) => n.alive && is(n, 'kindled') && w.flags[`known:${n.id}`] && n.id !== npc.id);
+  if (['captain', 'elder', 'priest'].includes(npc.role)) for (const k of known.slice(0, 3)) add(`expose:${k.id}`, `[Expose ${k.name} as one of the Kindled]`);
+  if (is(npc, 'kindled') && w.flags[`known:${npc.id}`]) add('confront', p.goods[`token:${npc.id}`] ? '[Show them the ember token]' : '"I saw you at the Old Stones."');
+  add('news', '"What\'s the news?"');
+  add('me', '"What do people say about me?"');
+  if (npc.role === 'smith' && w.player.location === npc.location) add('trade', '"Show me your wares."');
+  if (npc.role === 'innkeeper' && w.player.location === npc.location) add('trade', '"I need a bed."');
+  if (!npc.traits.includes('child') && p.companion !== npc.id) add('attack', '[Attack them]');
+  add('bye', 'Goodbye.');
+  return out;
+}
+
+function wrap(g: Game, npc: NPC, lines: string[], extra: Partial<Conversation> = {}): Conversation {
+  return { npc, feeling: feelingWord(npc.opinion), lines, choices: choicesFor(g, npc), ...extra };
+}
+
+export function startConversation(g: Game, id: string): Conversation {
+  const npc = g.w.npcs[id];
+  return wrap(g, npc, g.perform(() => talkTo(g, npc)));
+}
+
+export function choose(g: Game, id: string, key: string): Conversation {
+  const w = g.w;
+  const p = w.player;
+  const npc = w.npcs[id];
+  let shop: ShopKind | undefined;
+  let attack: string | undefined;
+  let ended = false;
+  const lines = g.perform(() => {
+    if (key.startsWith('expose:')) {
+        const k = w.npcs[key.slice(7)];
+        expose(w, k, npc.name);
+        remember(w, npc, { weight: 8, text: `you rooted out ${k.name}, one of the Kindled`, id: `expose:${k.id}` });
+        return g.say(`${npc.name} listens, grim-faced. "${k.name}? …I'll see to it." By morning, ${k.name} is gone.`);
+    }
+    switch (key) {
+      case 'promise':
+        return promise(g, npc);
+      case 'report':
+        return void g.tryComplete(npc);
+      case 'remind': {
+        const r = npc.request!;
+        const left = r.deadline - w.day;
+        return g.say(g.content.requests[r.kind].describe(w, npc, r), `"${left <= 0 ? 'Today. It has to be today.' : `${left} day${left === 1 ? '' : 's'}. Don't forget.`}"`);
+      }
+      case 'give-food': {
+        const r = npc.request;
+        const def = r && g.content.requests[r.kind];
+        const n = def?.accepts === 'food' ? Math.min(w.player.food, def.goal - r!.progress) : 1;
+        return g.exec(`give food ${Math.max(1, n)} ${npc.id}`);
+      }
+      case 'give-pelts': {
+        const r = npc.request!;
+        const n = Math.min(w.player.goods.pelt ?? 0, 3 - r.progress);
+        w.player.goods.pelt -= n;
+        r.progress += n;
+        g.say(`You hand over ${n} pelt${n === 1 ? '' : 's'}.`);
+        return void g.tryComplete(npc);
+      }
+      case 'give-herbs':
+        return g.exec(`give herbs ${npc.id}`);
+      case 'mediate':
+        return g.exec(`mediate ${npc.id}`);
+      case 'side':
+        return g.exec(`side ${npc.id}`);
+      case 'news': {
+        const known = knownNews(w, npc);
+        const told = [...known.filter((n) => !n.heard), ...known.filter((n) => n.heard)].slice(0, 3);
+        for (const n of told) n.heard = true;
+        return g.say(...(told.length ? told.map((n, i) => `"${i === 0 ? '' : rngWord(i)}${n.text}"`) : ['"Nothing worth repeating. Quiet times."']));
+      }
+      case 'me': {
+        const best = [...npc.memories].sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))[0];
+        const home = w.locations[npc.home];
+        const rep = home?.kind === 'village' ? reputation(w, home.id) : 0;
+        const town = rep >= 15 ? 'folk speak well of you' : rep <= -15 ? "folk don't trust you" : "most folk don't know what to make of you";
+        const said = !best
+          ? '"Folk don\'t know you yet."'
+          : best.source && w.npcs[best.source]
+            ? `"${w.npcs[best.source].name} says ${best.text}."`
+            : best.weight >= 0
+              ? `"Me? I remember that ${best.text}."`
+              : `"I haven't forgotten that ${best.text}."`;
+        return g.say(
+          said,
+          home?.kind === 'village' ? `"Around ${home.name}, ${town}."` : '',
+        );
+      }
+      case 'pay-fine': {
+        const f = p.bounty![npc.location];
+        p.gold -= f;
+        p.bounty![npc.location] = 0;
+        remember(w, npc, { weight: 3, text: 'you paid your fine without fuss', id: `paid:${w.day}` });
+        ended = true;
+        return g.say(`You count out ${f} gold. ${npc.name} pockets it. "Settled. Don't make me regret it."`);
+      }
+      case 'serve': {
+        p.bounty![npc.location] = 0;
+        ended = true;
+        g.say(`${npc.name} walks you to the cells. The door shuts. Three days pass, slowly.`);
+        g.advance(3);
+        w.minute = 8 * 60;
+        return g.say(`${npc.name} lets you out. "Square now. Keep it that way."`);
+      }
+      case 'resist': {
+        ended = true;
+        g.say(`${npc.name} draws steel. "Have it your way."`);
+        const scene = g.getScene();
+        scene?.provoke(npc.id);
+        if (scene) commitCrime(g, scene, 'assault', npc, [npc]);
+        return;
+      }
+      case 'recruit': {
+        recruit(g, npc);
+        g.getScene()?.refresh();
+        ended = true;
+        return g.say(`${npc.name} looks at you a long moment, then shoulders a pack. "All right. Where are we going?"`);
+      }
+      case 'dismiss':
+        ended = true;
+        return dismiss(g, '"If you\'re sure. Look after yourself."');
+      case 'lockpicks': {
+        if (p.gold < 10) return g.say(`${npc.name} grins. "Ten gold for three. Come back when you're richer."`);
+        p.gold -= 10;
+        p.goods.lockpick = (p.goods.lockpick ?? 0) + 3;
+        remember(w, npc, { weight: 2, text: 'you bought my lockpicks and kept your mouth shut', id: `picks:${w.day}` });
+        return g.say(`${npc.name} glances about, then presses three thin picks into your palm. "Ten gold. You didn't get these from me." (+3 lockpicks)`);
+      }
+      case 'attack':
+        ended = true;
+        return void (attack = npc.id);
+      case 'ask-shard':
+        p.goods['shard:hollow'] = 1;
+        record(w, `${npc.name}, chief of the Hollow, gave you their ember shard — a favour between outlaws.`);
+        return g.say(`${npc.name} weighs you up, then lifts the thong over their head. "Take it. Whatever you want it for — I'd rather you owed me."`);
+      case 'confront': {
+        delete p.goods[`token:${npc.id}`];
+        if (npc.opinion >= 20 || npc.traits.includes('kind')) {
+          renounce(w, npc);
+          ended = true;
+          return g.say(`${npc.name} goes white, then sits down heavily. "I was frightened. They said the fire would make it stop. …I'm done with them. I swear it."`);
+        }
+        expose(w, npc, 'no one but yourself');
+        ended = true;
+        return g.say(`${npc.name} stares at you — then runs. By morning they're gone, and the whisper is they went to the Hollow.`);
+      }
+      case 'trade':
+        shop = npc.role === 'smith' ? 'smithy' : npc.role === 'fence' ? 'fence' : 'inn';
+        ended = true;
+        return;
+      case 'persuade': {
+        const chance = clamp(0.3 + npc.opinion / 100, 0.05, 0.85);
+        if (g.rng.chance(chance)) {
+          untag(npc, 'bandit');
+          tag(npc, 'returned');
+          npc.location = npc.home;
+          w.threats.bandits = clamp(w.threats.bandits - 4);
+          remember(w, npc, { weight: 15, text: `you talked ${npc.name} into coming home from the Hollow`, id: `home:${npc.id}:${w.day}` });
+          news(w, npc.home, `${npc.name} has left the Hollow and come home to ${w.locations[npc.home]?.name ?? 'town'}.`);
+          ended = true;
+          return g.say(`${npc.name} is quiet a long while. Then they pick up their pack. "...All right. I'll go home."`);
+        }
+        remember(w, npc, { weight: -3, text: 'you lectured them about coming home', id: `nag:${npc.id}:${w.day}` });
+        return g.say(`${npc.name} shakes their head. "It's not that simple. Go away."`);
+      }
+      case 'lore': {
+        const first = !w.flags.veilKnown;
+        w.flags.veilKnown = true;
+        if (first) record(w, `You learned the old story of the Emberveil from ${npc.name}.`);
+        return g.say(...LORE, `(${shardsHeld(w)} of 3 shards found. Your journal will keep track.)`);
+      }
+      case 'seal': {
+        sealVeil(w, npc.name);
+        ended = true;
+        return g.say(
+          `${npc.name} takes the three shards and lays them in a ring on the stone. They speak words older than the valley.`,
+          'The shards flare white, then gold, then nothing at all. Outside, the red goes out of the sky like a breath let go.',
+        );
+      }
+      case 'settle': {
+        p.gold -= 40;
+        p.home = npc.home;
+        const place = w.locations[npc.home].name;
+        record(w, `You made your home in ${place}.`);
+        for (const r of residents(w, npc.home)) remember(w, r, { weight: 6, text: `you made your home among us in ${place}`, id: `settled:${npc.home}` });
+        return g.say(`${npc.name} clasps your hand. "Then you're one of us. There's a bed for you here, always." (Rest here for free.)`);
+      }
+      case 'bye': {
+        ended = true;
+        const r = romanceOf(w, npc);
+        return g.say(r && r.stage === 'betrothed' ? `"Come to the wedding, if you can!" ${npc.name} calls after you. (${partnerIn(w, r, npc.id).name}, day ${r.weddingDay})` : `${npc.name} nods. "Safe roads."`);
+      }
+    }
+  });
+  return wrap(g, npc, lines.filter(Boolean), { ended, shop, attack });
+}
