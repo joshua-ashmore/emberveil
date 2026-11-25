@@ -1,0 +1,40 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { runDay } from '../src/engine/sim.ts';
+import { living } from '../src/engine/world.ts';
+import { content } from './helpers.ts';
+
+function idle(seed: number, days: number) {
+  const w = content.createWorld(seed);
+  w.player.location = 'nowhere-in-particular';
+  for (let d = 0; d < days; d++) runDay(w, content);
+  return w;
+}
+
+test('an idle world stays alive and eventful for its first 100 days', () => {
+  let pop = 0, deaths = 0, weddings = 0, veil = 0;
+  const N = 25;
+  for (let s = 1; s <= N; s++) {
+    const w = idle(s, 100);
+    pop += living(w).filter((n) => !n.status.includes('bandit')).length;
+    deaths += Object.values(w.npcs).filter((n) => !n.alive).length;
+    weddings += (w.flags['stat:weddings'] as number) ?? 0;
+    veil += w.threats.veil;
+  }
+  assert.ok(pop / N > 14, `population ${pop / N}`);
+  assert.ok(deaths / N < 6, `deaths ${deaths / N}`);
+  assert.ok(weddings / N > 0.4, `weddings ${weddings / N}`);
+  assert.ok(veil / N < 35, `veil ${veil / N}`);
+});
+
+test('left alone, the Emberveil eventually burns the valley', () => {
+  let burned = 0;
+  for (let s = 1; s <= 10; s++) if (idle(s, 500).ended?.reason === 'burned') burned++;
+  assert.ok(burned >= 8, `burned in ${burned}/10`);
+});
+
+test('the same seed always makes the same history', () => {
+  const a = idle(77, 120);
+  const b = idle(77, 120);
+  assert.deepEqual(a.news.map((n) => n.text), b.news.map((n) => n.text));
+});

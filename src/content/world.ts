@@ -100,12 +100,12 @@ const NPCS: NpcSeed[] = [
 export function createWorld(seed: number): WorldState {
   const locations: WorldState['locations'] = {};
   for (const l of LOCATIONS) {
-    locations[l.id] = { food: 0, safety: 0, prosperity: 0, production: 0, ...l };
+    locations[l.id] = { food: 0, safety: 0, prosperity: 0, production: 0, ...structuredClone(l) };
   }
   const npcs: WorldState['npcs'] = {};
   for (const n of NPCS) {
     npcs[n.id] = {
-      ...n,
+      ...structuredClone(n),
       kin: n.kin ?? [],
       location: n.home,
       alive: true,
