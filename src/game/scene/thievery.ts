@@ -5,6 +5,7 @@ import type { Point } from '../../engine/map.ts';
 import { is, living } from '../../engine/world.ts';
 import { dismiss } from '../companion.ts';
 import { commitCrime } from '../crime.ts';
+import { bolted } from '../standing.ts';
 import { gain } from '../gear.ts';
 import { manhattan } from './util.ts';
 import { KEPT, PUBLIC, kindOf } from './buildings.ts';
@@ -12,9 +13,12 @@ import type { Scene } from '../scene.ts';
 
 /** Doors are locked at night on homes, the forge and the hall — not the inn, not the chapel. */
 export function isLocked(scene: Scene, x: number, y: number): boolean {
-  if (scene.kind !== 'town' || !(scene.hour >= 22 || scene.hour < 6)) return false;
+  if (scene.kind !== 'town') return false;
   const pt = scene.doorOf.get(scene.grid.idx(x, y));
   if (!pt || PUBLIC.has(kindOf(scene, pt)) || scene.unlocked.has(`${x},${y}`) || scene.burned(pt)) return false;
+  // Robbed once, they bolt the door day and night.
+  if (bolted(scene.g.w, scene.loc, pt)) return true;
+  if (!(scene.hour >= 22 || scene.hour < 6)) return false;
   const lived = living(scene.g.w).some((n) => n.home === scene.loc && scene.homeOf(n) === pt);
   return lived || KEPT.has(kindOf(scene, pt));
 }
@@ -41,7 +45,9 @@ export function pickLock(scene: Scene, t: Point & { what: 'door' | 'chest' | 'bo
   const w = scene.g.w;
   const p = w.player;
   if (!(p.goods.lockpick > 0)) return void scene.g.say("You'll need a lockpick.");
-  const chance = Math.max(0.1, Math.min(0.95, 0.45 + (p.thief ?? 0) * 0.06 - (t.what === 'door' ? 0 : 0.05)));
+  const doorPt = t.what === 'door' ? scene.doorOf.get(scene.grid.idx(t.x, t.y)) : undefined;
+  const barred = !!doorPt && bolted(w, scene.loc, doorPt);
+  const chance = Math.max(0.1, Math.min(0.95, 0.45 + (p.thief ?? 0) * 0.06 - (t.what === 'door' ? 0 : 0.05) - (barred ? 0.2 : 0)));
   if (scene.g.rng.chance(chance)) {
     p.thief = Math.min(10, (p.thief ?? 0) + 0.5);
     scene.g.say('The lock gives with a soft click.');
@@ -58,7 +64,8 @@ export function pickLock(scene: Scene, t: Point & { what: 'door' | 'chest' | 'bo
     scene.g.say('Snap — the pick breaks in the lock.');
   } else scene.g.say("The pins won't set. You could try again.");
   // Noise in the night can wake someone inside.
-  if (scene.peopled && scene.night && scene.g.rng.chance(0.2)) {
+  if (barred && scene.g.rng.chance(0.5)) scene.g.say('The dog on the step starts barking.');
+  if (scene.peopled && (scene.night || barred) && scene.g.rng.chance(barred ? 0.55 : 0.2)) {
     const pt = t.what === 'door' ? scene.doorOf.get(scene.grid.idx(t.x, t.y)) : scene.pickups.find((q) => q.x === t.x && q.y === t.y)?.owner ?? scene.buildingAt(t.x, t.y);
     const sleeper = living(w).find((n) => n.location === scene.loc && n.home === scene.loc && pt && scene.homeOf(n) === pt);
     if (sleeper) {

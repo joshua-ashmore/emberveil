@@ -70,7 +70,8 @@ export function promise(g: Game, npc: NPC) {
   g.say(`You give ${npc.name} your word.`, `"I'll hold you to that."`);
 }
 
-export const foodPrice = (food: number) => Math.max(1, Math.round(1 + (100 - food) / 20));
+export { foodPrice } from './standing.ts';
+import { custom, foodPriceAt, priceAt, standing } from './standing.ts';
 
 function breakCamp(g: Game) {
   g.say(...breakHollow(g.w));
@@ -321,13 +322,15 @@ export const commands: Command[] = [
       if (item === 'food') {
         if (!l.tags.includes('market')) return g.say('There is no market here.');
         const n = Math.max(1, parseInt(num ?? '1', 10) || 1);
-        const price = foodPrice(l.food);
+        const price = foodPriceAt(g.w, l);
         if (l.food < n + 5) return g.say(`"Can't spare it — we've barely enough for ourselves."`);
         if (p.gold < price * n) return g.say(`Food costs ${price}g each here. You can't afford ${n}.`);
         p.gold -= price * n;
         p.food += n;
         l.food -= n;
-        return g.say(`You buy ${n} food for ${price * n}g. (Price here: ${price}g — scarcity drives it up.)`);
+        custom(g.w, l.id);
+        const why = standing(g.w, l.id).why;
+        return g.say(`You buy ${n} food for ${price * n}g. (Price here: ${price}g — scarcity drives it up${why ? `; ${why}` : ''}.)`);
       }
       if (item === 'sword' || item === 'mail') {
         if (!l.tags.includes('smithy')) return g.say('There is no smithy here.');
@@ -609,10 +612,13 @@ export const commands: Command[] = [
       if (p.home === l.id) {
         p.hp = p.maxHp;
         g.say('You sleep in your own bed, and wake fully rested.');
-      } else if (l.tags.includes('inn') && keeper && p.gold >= 3) {
-        p.gold -= 3;
+      } else if (l.tags.includes('inn') && keeper && (keeper.opinion >= 50 || p.gold >= priceAt(g.w, l.id, 3))) {
+        const free = keeper.opinion >= 50;
+        const cost = free ? 0 : priceAt(g.w, l.id, 3);
+        p.gold -= cost;
         p.hp = p.maxHp;
-        g.say(`${keeper.name} finds you a bed (3g). You wake fully rested.`);
+        custom(g.w, l.id);
+        g.say(free ? `"Put your purse away — it's on the house." ${keeper.name} finds you the best room. You wake fully rested.` : `${keeper.name} finds you a bed (${cost}g). You wake fully rested.`);
       } else if (l.kind === 'village') {
         p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.5));
         g.say('You sleep in a hayloft. You feel better.');

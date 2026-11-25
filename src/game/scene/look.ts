@@ -2,7 +2,7 @@
 
 import type { PickupKind } from '../../engine/map.ts';
 import { feudsOf, is, living, otherSide, partnerIn, romanceOf } from '../../engine/world.ts';
-import { foodPrice } from '../commands.ts';
+import { foodPriceAt } from '../standing.ts';
 import { feelingWord } from '../conversation.ts';
 import { cap, hash, NEIGHBOURS8, WALLS, bar, CRITTER_NAMES } from './util.ts';
 import { whoInside } from './buildings.ts';
@@ -66,7 +66,7 @@ export function describe(scene: Scene, x: number, y: number, tileOverride?: stri
   const c = tileOverride ?? scene.grid.get(x, y);
   switch (c) {
     case 'S':
-      return loc.food >= 25 ? `Market stalls. Food is ${foodPrice(loc.food)}g — prices rise as the stores fall.` : `Empty market stalls. ${loc.name}'s stores are nearly gone.`;
+      return loc.food >= 25 ? `Market stalls. Food is ${foodPriceAt(scene.g.w, loc)}g — prices rise as the stores fall.` : `Empty market stalls. ${loc.name}'s stores are nearly gone.`;
     case 'F': {
       const smith = living(w).find((n) => n.role === 'smith' && n.home === scene.loc);
       if (scene.forgeLit()) return `${smith!.name}'s forge, glowing hot. Walk into it to trade.`;

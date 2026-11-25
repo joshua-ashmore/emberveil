@@ -59,6 +59,10 @@ export function commitCrime(g: Game, scene: Scene, kind: CrimeKind, victim?: NPC
   const item = w.news.find((x) => x.id === nid);
   if (item) item.heard = true;
   p.outlaw = (p.outlaw ?? 0) + sev;
+  // The watch walks the streets at night for a while; a house broken into keeps its door bolted.
+  if (place.kind === 'village') w.flags[`patrol:${scene.loc}`] = w.day + 10;
+  const house = kind === 'trespass' || kind === 'theft' ? (scene.kind === 'interior' ? scene.building : undefined) : undefined;
+  if (house) w.flags[`bolted:${scene.loc}:${house}`] = w.day;
   const law = place.kind === 'village' ? lawOf(g, scene.loc) : undefined;
   if (law && law !== victim) {
     (p.bounty ??= {})[scene.loc] = (p.bounty[scene.loc] ?? 0) + sev * 8;

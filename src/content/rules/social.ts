@@ -5,6 +5,31 @@ const ANCHORED_ROLES = ['elder', 'captain', 'healer', 'priest', 'peddler'];
 
 export const socialRules: Rule[] = [
   {
+    // Kindness comes back: someone who thinks the world of you presses something into your hands.
+    id: 'gift',
+    scope: 'npc',
+    cooldown: 12,
+    chance: 0.2,
+    when: ({ w, npc }) => {
+      const n = npc!;
+      return n.opinion >= 55 && n.location === w.player.location && w.locations[n.location]?.kind === 'village' && !is(n, 'bandit') && !hasTrait(n, 'child') && !(w.player.bounty?.[n.location] ?? 0);
+    },
+    fire({ w, rng, npc }) {
+      const n = npc!;
+      const p = w.player;
+      const gifts: Array<[string, () => void]> = [
+        [`${n.name} pressed a loaf and a wedge of cheese into your hands. "For the road."`, () => (p.food += 2)],
+        [`${n.name} slipped you a few coins. "You've done more for us than you know."`, () => (p.gold += rng.int(3, 8))],
+      ];
+      if (n.role === 'healer') gifts.push([`${n.name} gave you a bundle of dried feverwort. "Just in case."`, () => (p.herbs += 1)]);
+      if (n.role === 'smith') gifts.push([`${n.name} sharpened your blade for nothing, and wouldn't hear a word about it.`, () => (p.gold += 4)]);
+      if (n.role === 'innkeeper') gifts.push([`${n.name} sent over a hot supper, on the house.`, () => (p.hp = Math.min(p.maxHp, p.hp + 10))]);
+      const [text, give] = rng.pick(gifts)!;
+      give();
+      news(w, n.location, text);
+    },
+  },
+  {
     // Word of mouth: each day, people tell someone nearby (a friend, by preference) a thing or two they've heard.
     id: 'rumours',
     scope: 'npc',

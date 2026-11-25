@@ -3,6 +3,7 @@
 // input calls move() / wait() / interact() / walkStep().
 // Walking moves the clock a minute per step; the daily simulation runs when midnight passes.
 
+import { burgled } from './standing.ts';
 import { makeItem } from '../content/items.ts';
 import type { DungeonDef, MonsterSpec, PickupKind, Point, TownDef, WildDef, WildLayout } from '../engine/map.ts';
 import { DIRS, Grid, PASSABLE, buildingRegion, distanceField, fieldOfView, parseTown } from '../engine/map.ts';
@@ -554,6 +555,7 @@ export class Scene {
       if (this.g.rng.chance(0.2)) gain(this.g, makeItem(w, this.g.rng, 2), 'And');
       const owners = living(w).filter((n) => n.home === this.loc && this.homeOf(n) === p.owner);
       const seen = commitCrime(this.g, this, 'theft', owners[0], []);
+      burgled(w, this.loc, p.owner!);
       if (!seen) {
         const id = news(w, this.loc, `Someone broke into ${name} and took ${owners[0]?.name ?? 'the family'}'s savings. Nobody saw a thing.`);
         const item = w.news.find((x) => x.id === id);

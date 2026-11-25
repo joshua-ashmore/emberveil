@@ -6,6 +6,7 @@ import { DIRS, distanceField } from '../../engine/map.ts';
 import type { NPC } from '../../engine/types.ts';
 import { feudsOf, is, learn, living, news, npcsAt, otherSide } from '../../engine/world.ts';
 import { fineHere, lawOf } from '../crime.ts';
+import { patrolling } from '../standing.ts';
 import { initial, manhattan, WORK } from './util.ts';
 import { emergeAll, goIn, roofOver, wantBuilding } from './buildings.ts';
 import type { Scene, Actor } from '../scene.ts';
@@ -40,6 +41,11 @@ export function activity(scene: Scene, n: NPC): { spot: string; label: string } 
   if (scene.panicUntil > scene.turnNo) return { spot: home, label: 'running home in fear' };
   if (is(n, 'sick')) return { spot: home, label: 'in bed with a fever' };
   if (is(n, 'injured')) return { spot: home, label: 'resting a wound' };
+  // After a crime, the watch walks the town by night, from one open spot to the next.
+  if ((n.role === 'captain' || n.role === 'guard') && patrolling(w, scene.loc) && (h >= 20 || h < 2)) {
+    const beat = ['w', 'm', 'y', 's', 'p', 'f', 'l'].filter(has);
+    if (beat.length) return { spot: beat[Math.floor(w.minute / 20 + (n.role === 'guard' ? 2 : 0)) % beat.length], label: 'on patrol' };
+  }
   if (h < 6 + late || h >= 22.5 - (n.age > 60 ? 1.5 : 0) + late) return { spot: home, label: 'asleep' };
   if (h < 7 + late) return { spot: home, label: 'having breakfast' };
   if (scene.funeral && h >= 10 && h < 12 && has('y')) return { spot: 'y', label: 'at the funeral' };

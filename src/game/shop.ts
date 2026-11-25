@@ -4,7 +4,7 @@
 import { itemStats, makeItem } from '../content/items.ts';
 import { Rng } from '../engine/rng.ts';
 import { living } from '../engine/world.ts';
-import { foodPrice } from './commands.ts';
+import { foodPriceAt, priceAt, standing } from './standing.ts';
 import { lawOf } from './crime.ts';
 import { buyFromSmith, gain, sell, smithStock } from './gear.ts';
 import type { ShopKind } from './conversation.ts';
@@ -43,23 +43,24 @@ export function openShop(g: Game, kind: ShopKind): Shop | undefined {
 
   if (kind === 'market') {
     if (!loc.tags.includes('market')) return undefined;
-    const price = foodPrice(loc.food);
+    const price = foodPriceAt(w, loc);
+    const pot = priceAt(w, loc.id, 12);
     const item = (n: number): ShopItem => {
       const why = loc.food < n + 5 ? 'Not enough to spare' : p.gold < price * n ? 'Not enough gold' : undefined;
       return { label: `Food ×${n}`, detail: `${price}g each`, price: price * n, command: `buy food ${n}`, enabled: !why, why };
     };
     const stores = loc.food > 70 ? 'plentiful' : loc.food > 45 ? 'adequate' : loc.food > 25 ? 'thin' : 'nearly empty';
     const draught: ShopItem = {
-      label: 'Healing draught', detail: 'heals 15', price: 12, tile: 578, enabled: p.gold >= 12, why: p.gold >= 12 ? undefined : 'Not enough gold',
+      label: 'Healing draught', detail: 'heals 15', price: pot, tile: 578, enabled: p.gold >= pot, why: p.gold >= pot ? undefined : 'Not enough gold',
       act: (g) => {
-        g.w.player.gold -= 12;
+        g.w.player.gold -= pot;
         gain(g, makeItem(g.w, new Rng(g.w), 1, 'potion'), 'You buy');
       },
     };
     return {
       kind,
       title: `${loc.name} market`,
-      blurb: `The stores are ${stores}. Food is ${price}g — prices climb as the stores fall.`,
+      blurb: `The stores are ${stores}. Food is ${price}g — prices climb as the stores fall.${standing(w, loc.id).why ? ` (${cap(standing(w, loc.id).why!)}.)` : ''}`,
       items: [item(1), item(5), draught],
     };
   }
@@ -114,6 +115,10 @@ export function openShop(g: Game, kind: ShopKind): Shop | undefined {
     kind,
     title: 'The inn',
     blurb: `${keeper.name} has a room upstairs. You'll wake at dawn, fully rested.`,
-    items: [{ label: 'A bed for the night', detail: 'Full rest', price: 3, command: 'rest', enabled: p.gold >= 3, why: p.gold >= 3 ? undefined : 'Not enough gold' }],
+    items: [keeper.opinion >= 50
+      ? { label: 'A bed for the night', detail: 'On the house, for you', price: 0, command: 'rest', enabled: true }
+      : { label: 'A bed for the night', detail: 'Full rest', price: priceAt(w, loc.id, 3), command: 'rest', enabled: p.gold >= priceAt(w, loc.id, 3), why: p.gold >= priceAt(w, loc.id, 3) ? undefined : 'Not enough gold' }],
   };
 }
+
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);

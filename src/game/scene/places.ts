@@ -3,6 +3,7 @@
 import type { PickupKind, Point } from '../../engine/map.ts';
 import { DIRS, generateCaves, generateLevel } from '../../engine/map.ts';
 import { Rng } from '../../engine/rng.ts';
+import { bolted } from '../standing.ts';
 import { hash, initial, manhattan } from './util.ts';
 import type { Scene, Critter } from '../scene.ts';
 
@@ -21,6 +22,8 @@ export function spawnCritters(scene: Scene) {
     add('dog', 'd', scene.points[scene.town!.social], 1);
     if (scene.loc === 'millbrook') add('cat', 'c', scene.points.i && { x: scene.points.i.x - 2, y: scene.points.i.y + 4 }, 1);
     if (loc.food < 35) add('crow', 'v', scene.points.f ?? scene.points.m, 4);
+    // A dog on the step of every house that's been robbed lately.
+    for (const pt of Object.keys(scene.buildings)) if (bolted(scene.g.w, scene.loc, pt) && scene.doorFronts[pt]) add('dog', 'd', scene.doorFronts[pt], 1);
   } else if (scene.kind === 'wild') {
     if (scene.loc === 'whisperwood') for (let i = 0; i < 5; i++) add('bird', 'v', scene.randomOpen(rng, 4), 1);
     else if (scene.g.w.threats.bandits <= 0) add('crow', 'v', scene.layout!.features.leader, 3);
