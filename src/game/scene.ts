@@ -4,6 +4,7 @@
 // Walking moves the clock a minute per step; the daily simulation runs when midnight passes.
 
 import { burgled } from './standing.ts';
+import { closeLead } from '../content/leads.ts';
 import { makeItem } from '../content/items.ts';
 import type { DungeonDef, MonsterSpec, PickupKind, Point, TownDef, WildDef, WildLayout } from '../engine/map.ts';
 import { DIRS, Grid, PASSABLE, buildingRegion, distanceField, fieldOfView, parseTown } from '../engine/map.ts';
@@ -534,6 +535,10 @@ export class Scene {
     this.pickups = this.pickups.filter((x) => x !== p);
     (w.maps[this.memKey].killed ??= []).push(p.id);
     if (p.kind === 'herb') return void this.g.say(this.wild!.onPickup(w));
+    if (p.id.startsWith('lead:')) {
+      this.g.say(...closeLead(w, Number(p.id.slice(5))));
+      return gain(this.g, makeItem(w, this.g.rng, 2), 'and');
+    }
     if (p.kind === 'chest') {
       const gold = this.g.rng.int(4, 12) * this.level;
       w.player.gold += gold;

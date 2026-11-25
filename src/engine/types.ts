@@ -122,6 +122,18 @@ export interface NewsItem {
   heard: boolean;
 }
 
+/** A rumour of something to be found out in the wilds. */
+export interface Lead {
+  id: number;
+  kind: 'cache' | 'beast';
+  loc: string; // where it is
+  town: string; // where the talk started
+  news: number; // the news item that tells of it
+  day: number;
+  known?: boolean;
+  done?: boolean;
+}
+
 export interface Romance {
   a: string;
   b: string;
@@ -171,4 +183,5 @@ export interface WorldState {
   chronicle: Array<{ day: number; text: string }>; // the things you did that history will remember
   ended?: { day: number; reason: 'retired' | 'sealed' | 'burned'; text: string };
   pending?: Pending;
+  leads?: Lead[];
 }

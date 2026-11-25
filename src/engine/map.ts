@@ -42,6 +42,7 @@ export interface MonsterSpec {
   gold: number;
   boss?: boolean;
   flees?: number; // runs when health falls below this fraction
+  lead?: number; // the rumour this creature is the answer to
 }
 
 export interface DungeonDef {

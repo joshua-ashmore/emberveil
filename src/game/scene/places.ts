@@ -4,6 +4,7 @@ import type { PickupKind, Point } from '../../engine/map.ts';
 import { DIRS, generateCaves, generateLevel } from '../../engine/map.ts';
 import { Rng } from '../../engine/rng.ts';
 import { bolted } from '../standing.ts';
+import { openLeads } from '../../content/leads.ts';
 import { hash, initial, manhattan } from './util.ts';
 import type { Scene, Critter } from '../scene.ts';
 
@@ -90,6 +91,13 @@ export function populate(scene: Scene) {
   scene.pickups = (pop.pickups ?? [])
     .map((p, i) => ({ x: p.x, y: p.y, id: p.id ?? `pick:${i}`, kind: p.kind ?? ('herb' as PickupKind), owner: p.owner }))
     .filter((p) => !done.has(p.id));
+  // Whatever the rumours are about, really out here — always in the same spot for the same rumour.
+  for (const l of openLeads(w).filter((x) => x.loc === scene.loc)) {
+    const lr = new Rng({ rngState: (w.seed ^ Math.imul(l.id + 7, 0x2c1b3c6d)) >>> 0 });
+    const at = scene.nearestFree(scene.randomOpen(lr, 12), true);
+    if (l.kind === 'cache') scene.pickups.push({ x: at.x, y: at.y, id: `lead:${l.id}`, kind: 'chest', owner: undefined });
+    else scene.actors.push({ id: `lead${l.id}`, kind: 'monster', x: at.x, y: at.y, glyph: 'w', name: 'the Old Grey', hp: 34, maxHp: 34, attack: 7, gold: 0, boss: true, spec: { name: 'the Old Grey', glyph: 'w', hp: 34, attack: 7, gold: 0, lead: l.id } });
+  }
 }
 
 export function loadSeen(scene: Scene) {

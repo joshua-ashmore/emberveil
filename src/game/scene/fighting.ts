@@ -1,5 +1,6 @@
 // Fighting monsters: your blows, theirs, and what falls when they die.
 
+import { closeLead } from '../../content/leads.ts';
 import { makeItem } from '../../content/items.ts';
 import { DIRS, distanceField } from '../../engine/map.ts';
 import { clamp, is, kill, news } from '../../engine/world.ts';
@@ -64,7 +65,8 @@ export function defeated(scene: Scene, m: Actor) {
     } else if (scene.g.rng.chance(0.22)) gain(scene.g, makeItem(w, scene.g.rng, tier), 'It drops');
   } else if (scene.wild) {
     if (scene.loc === 'hollow' && !m.spec?.npc && scene.g.rng.chance(0.15)) gain(scene.g, makeItem(w, scene.g.rng, 2), 'They drop');
-    scene.g.say(...scene.wild.onKill(w, m.spec!));
+    if (m.spec?.lead) scene.g.say(...closeLead(w, m.spec.lead));
+    else scene.g.say(...scene.wild.onKill(w, m.spec!));
     if (!scene.hostiles.length) scene.g.say(...(scene.wild.onCleared?.(w) ?? []));
   }
 }

@@ -5,6 +5,7 @@ import type { NPC } from '../engine/types.ts';
 import { living } from '../engine/world.ts';
 import { companionOf, whyNot } from './companion.ts';
 import { fineHere, lawOf } from './crime.ts';
+import { leadHint, leadKnown, openLeads } from '../content/leads.ts';
 import type { Game } from './game.ts';
 
 const WHAT: Record<string, (n: NPC, g: Game) => string> = {
@@ -47,6 +48,10 @@ export function nextStep(g: Game): string | undefined {
   // Someone here wants you.
   const asking = living(w).find((n) => n.location === p.location && n.request && !n.request.accepted && n.request.progress < g.content.requests[n.request.kind].goal);
   if (asking && !w.player.inside) return `${asking.name} wants a word. Walk into them to talk.`;
+
+  // A rumour you could chase.
+  const lead = openLeads(w).find((l) => leadKnown(w, l));
+  if (lead && w.day - lead.day < 30 && p.gold < 120) return `A rumour from ${w.locations[lead.town].name}: ${leadHint(w, lead)}.`;
 
   // The great story, once you know of it.
   const shards = ['shard:barrow', 'shard:hollow', 'shard:deep'].filter((s) => p.goods[s]).length;

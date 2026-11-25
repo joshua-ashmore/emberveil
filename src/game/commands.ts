@@ -14,6 +14,7 @@ import { companionOf } from './companion.ts';
 import { commitCrime } from './crime.ts';
 import type { Game } from './game.ts';
 import { homeCommands } from './home.ts';
+import { leadHint, leadKnown, openLeads } from '../content/leads.ts';
 
 export interface Command {
   verbs: string[];
@@ -668,6 +669,8 @@ export const commands: Command[] = [
         const state = r.progress >= def.goal ? 'DONE — return to them' : `${plural(Math.max(0, r.deadline - w.day), 'day')} left${r.accepted ? ' (you gave your word)' : ''}`;
         g.say(`  ${def.title}: ${n.name} in ${where} — ${state}`);
       }
+      const leads = openLeads(w).filter((l) => leadKnown(w, l));
+      if (leads.length) g.say('— Rumours worth chasing —', ...leads.map((l) => `  ${leadHint(w, l)} (heard in ${w.locations[l.town].name})`));
       g.say('— Reputation —');
       for (const v of villages(w)) g.say(`  ${v.name}: ${repWord(reputation(w, v.id))}`);
       const life: string[] = [];

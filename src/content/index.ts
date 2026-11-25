@@ -14,12 +14,13 @@ import { threatRules } from './rules/threats.ts';
 import { dungeons, townFor, towns, wilds } from './maps/index.ts';
 import { upgradeWorld } from './maps/thornwick.ts';
 import { cultRules } from './rules/cult.ts';
+import { leadRules } from './leads.ts';
 import { checkTitles } from './titles.ts';
 import { createWorld } from './world.ts';
 
 export const content: Content = {
   createWorld,
-  rules: [...calendarRules, ...economyRules, ...threatRules, ...socialRules, ...relationshipRules, ...healthRules, ...populationRules, ...veilRules, ...cultRules],
+  rules: [...calendarRules, ...economyRules, ...threatRules, ...socialRules, ...relationshipRules, ...healthRules, ...populationRules, ...veilRules, ...cultRules, ...leadRules],
   requests,
   dialogue,
   checkTitles,
