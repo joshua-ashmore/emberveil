@@ -15,11 +15,14 @@ panel: skip time, set the threats, give yourself gear, teleport, start a raid.
    - Are shop prices clear? Is the gear interesting?
 4. **Pick a pocket** in daylight (Enter → *Pick … 's pocket*). Get seen. Deal with Captain Hale.
    - Was it clear you'd been seen? That you were wanted? How to settle it?
-5. **Night.** `wait until night`. Pick a lock on a house; open the strongbox.
-   - Does the night feel different? Was the risk readable?
-6. **Make a friend** (help someone until they like you), then ask them to come with you.
+5. **Indoors.** Walk into the inn, the forge and someone's cottage (click a building, or walk through its door).
+   - Do the rooms feel lived in? Are people where you'd expect them (asleep, eating, working)?
+   - Is it clear how to get out again?
+6. **Night.** `wait until night`. Pick the lock on a house, go in, and open the strongbox in the bedroom.
+   - Does the night feel different? Was the risk readable? Did anyone wake?
+7. **Make a friend** (help someone until they like you), then ask them to come with you.
    - Does the companion help or get in the way? Do their comments feel earned?
-7. **The Old Barrow.** Go as far as you can.
+8. **The Old Barrow.** Go as far as you can.
    - Where did you die, and did it feel like your fault?
 
 ## Later (use the developer panel to get there)
@@ -37,3 +40,4 @@ panel: skip time, set the threats, give yourself gear, teleport, start a raid.
 - Lines of dialogue that repeat too often, or feel wrong for the person.
 - Fights that felt unfair, or too easy.
 - Where you'd have liked a choice and didn't get one.
+- Whether the **Next** line helped, or told you something you already knew.

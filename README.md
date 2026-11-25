@@ -13,6 +13,7 @@ gossip spreads your reputation, and small independent rules chain into big conse
     npm run sim -- 150 --seed=7  # watch a world evolve for 150 days with no player
     npm run sim -- 100 --runs=100  # balance stats across 100 worlds
     npm run check                # type-check
+    npm test                     # the test suite (maps, dungeons, crime, story, interiors, simulation)
 
 Requires Node 23.6+ (runs TypeScript directly, no build step).
 
@@ -58,7 +59,25 @@ exactly with any fonts installed, and the mouse maps to cells exactly.
   a "While time passed…" summary when days go by.
 - **Combat:** health bars for you and every foe in sight, damage numbers, a flash when you're hit;
   wounded wolves and cutthroats may run.
-- First-time hints appear once each.
+- First-time hints appear once each, and a **Next** line on the right suggests what to do (trouble first,
+  then your promises, then the story and the places worth finding). Type `next` for the same in text.
+
+### Indoors
+
+Every building has a roof you can't see through, and a door (∩). Walk through the door — or just click
+the building — to go inside: a separate, furnished map of rooms generated for what the building is
+(a cottage's hearth, table and bedroom; the inn's counter, tables and guest rooms; the forge and anvil;
+the chapel's pews and altar; the reeve's hall and office; the guardhouse bunks; the mill; Thornwick's
+longhouse and smokehouse…), the same every visit.
+
+- People walk to their door and go in. Inside they sleep in their beds, eat at the table, sit by the fire,
+  work the forge or the counter or kneel at the altar — and come out again when their day moves on.
+  Millbrook's evenings (and any foul weather) fill the inn.
+- Firelight, candlelight, and daylight through the windows; walls hide the rooms you haven't looked into.
+- The town carries on while you're inside: people come and go, raids happen without you.
+- Homes keep their strongbox inside. At night, a house that isn't yours is someone's bedroom: sleepers
+  may wake. The inn, the chapel and the barns are open to anyone.
+- Trade at the forge and the inn counter from inside; warm yourself at a lit hearth.
 
 ### The story, and the valley over time
 - **The Emberveil.** An ember sleeps under the valley, bound by three shards. The binding thins every day —
@@ -168,12 +187,19 @@ automatically (`save` / `load` / `new` in the command box).
       requests.ts  What NPCs can ask for — and what happens if you ignore them
       dialogue.ts  Speech assembled from state (opinion, memories, needs, rumours)
     src/game/      Player-facing layer: commands, combat, the Game class (input → output lines)
-    src/game/scene.ts  The walkable map: movement, clock, routines, sight, combat, hover text (UI-agnostic)
+    src/game/scene.ts  The walkable map: movement, clock, sight and turns (UI-agnostic); its parts live in
+      scene/         townsfolk (routines, chatter), buildings (roofs, doors, in and out), interior (rooms,
+                     occupants, lighting), thievery, fighting, raids, places, companions, look (drawing, hover text)
+    src/engine/interior.ts  Generated building interiors: rooms, furniture, beds, seats, work places
+    src/game/guide.ts  The "Next" suggestion
     src/game/conversation.ts, shop.ts   Choices and shop stock, built from the world (UI-agnostic)
     src/cli.ts     Terminal front-end
     src/web/       Browser front-end: main.ts (input, log, saves, hints), panels.ts (talk, shop, journal,
                    pack, world map, help), render.ts (the map), modal.ts, dom.ts — plus web/ (html, css)
     src/tools/     Headless simulator for tuning
+    tests/         `npm test` (node:test): reachability of every map, dungeon balance (a bot), crime and
+                   companions, rumours, the Kindled, the ending, old saves, interiors, the guide,
+                   simulation health, determinism and save size
 
 Both front-ends run exactly the same engine, content and game code.
 
@@ -186,5 +212,8 @@ Both front-ends run exactly the same engine, content and game code.
   and a rule that hands it out via `giveRequest()`.
 - **New place or person:** add to `content/world.ts` (give them an `age`, `kin` and optional `spouse`).
 - **Relationship rules** live in `content/rules/relationships.ts`.
-- After any change, run `npm run sim -- 100 --runs=100` to check the world neither dies
+- After any change, run `npm test`, and `npm run sim -- 100 --runs=100` to check the world neither dies
   instantly nor stagnates.
+- **New building:** give its spot a name in the town's `buildings` and a kind in `kinds` (cottage, inn,
+  forge, chapel, hall, guardhouse, mill, longhouse, smokehouse, healer, weaver, hunter, farmhouse, barn) —
+  its interior is generated from that.
