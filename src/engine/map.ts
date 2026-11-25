@@ -254,8 +254,43 @@ export function generateLevel(seed: number, level: number, final: boolean, W = 6
   const rng = new Rng({ rngState: (seed ^ Math.imul(level + 1, 0x9e3779b1)) >>> 0 });
   const grid = Grid.filled(W, H, '#');
   const rooms: Room[] = [];
-  const carve = (r: Room) => {
-    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) grid.set(x, y, '.');
+  // Rooms come in shapes: plain, round, cut-cornered, cross-shaped, L-shaped, or a hall of pillars.
+  const carve = (r: Room, shape: string) => {
+    const cx = r.x + (r.w - 1) / 2;
+    const cy = r.y + (r.h - 1) / 2;
+    const cut = Math.max(1, Math.floor(Math.min(r.w, r.h) / 3));
+    const armW = Math.max(1, Math.floor(r.w / 6));
+    const armH = Math.max(1, Math.floor(r.h / 6));
+    const flip = rng.chance(0.5);
+    for (let y = r.y; y < r.y + r.h; y++) {
+      for (let x = r.x; x < r.x + r.w; x++) {
+        const lx = x - r.x;
+        const ly = y - r.y;
+        const fx = Math.min(lx, r.w - 1 - lx);
+        const fy = Math.min(ly, r.h - 1 - ly);
+        let floor = true;
+        if (shape === 'round') floor = ((x - cx) / (r.w / 2)) ** 2 + ((y - cy) / (r.h / 2)) ** 2 <= 1.05;
+        else if (shape === 'octagon') floor = fx + fy >= cut;
+        else if (shape === 'cross') floor = Math.abs(x - cx) <= armW + 0.5 || Math.abs(y - cy) <= armH + 0.5;
+        else if (shape === 'ell') floor = !((flip ? lx >= r.w / 2 : lx < r.w / 2) && ly < r.h / 2);
+        if (floor) grid.set(x, y, '.');
+      }
+    }
+    if (shape === 'pillars') {
+      for (let y = r.y + 1; y < r.y + r.h - 1; y += 2) {
+        for (let x = r.x + 1; x < r.x + r.w - 1; x += 3) {
+          if (Math.abs(x - Math.floor(cx)) <= 1 || Math.abs(y - Math.floor(cy)) < 1) continue; // keep the middle aisle clear
+          grid.set(x, y, '#');
+        }
+      }
+    }
+    const c = centre(r);
+    grid.set(c.x, c.y, '.');
+  };
+  const shapeFor = (r: Room) => {
+    if (r.w >= 7 && r.h >= 5) return rng.pick(['rect', 'round', 'octagon', 'cross', 'ell', 'pillars', 'round', 'octagon'])!;
+    if (r.w >= 5 && r.h >= 4) return rng.pick(['rect', 'round', 'octagon'])!;
+    return 'rect';
   };
   const overlaps = (a: Room) =>
     rooms.some((b) => a.x - 1 <= b.x + b.w && b.x - 1 <= a.x + a.w && a.y - 1 <= b.y + b.h && b.y - 1 <= a.y + a.h);
@@ -273,19 +308,29 @@ export function generateLevel(seed: number, level: number, final: boolean, W = 6
     }
     rooms.sort((a, b) => a.x - b.x); // roughly west to east, so corridors don't tangle
   }
-  rooms.forEach(carve);
+  if (final) {
+    carve(rooms[0], 'octagon');
+    carve(rooms[1], 'round');
+    carve({ x: 26, y: 6, w: 22, h: 10 }, 'pillars'); // the great tomb's colonnade, inside its oval
+    carve({ x: 22, y: 9, w: 30, h: 4 }, 'rect');
+  } else rooms.forEach((r) => carve(r, shapeFor(r)));
   for (let i = 1; i < rooms.length; i++) {
     const a = centre(rooms[i - 1]);
     const b = centre(rooms[i]);
     const corner = rng.chance(0.5) ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+    const wide = rng.chance(0.25); // now and then a broad passage
     for (const [p, q] of [[a, corner], [corner, b]]) {
-      for (let x = Math.min(p.x, q.x); x <= Math.max(p.x, q.x); x++) grid.set(x, p.y, '.');
-      for (let y = Math.min(p.y, q.y); y <= Math.max(p.y, q.y); y++) grid.set(q.x, y, '.');
+      for (let x = Math.min(p.x, q.x); x <= Math.max(p.x, q.x); x++) (grid.set(x, p.y, '.'), wide && p.y + 1 < H - 1 && grid.set(x, p.y + 1, '.'));
+      for (let y = Math.min(p.y, q.y); y <= Math.max(p.y, q.y); y++) (grid.set(q.x, y, '.'), wide && q.x + 1 < W - 1 && grid.set(q.x + 1, y, '.'));
     }
   }
   // Scatter bones.
   for (const r of rooms) {
-    for (let k = 0; k < Math.floor((r.w * r.h) / 12); k++) grid.set(r.x + rng.int(0, r.w - 1), r.y + rng.int(0, r.h - 1), '%');
+    for (let k = 0; k < Math.floor((r.w * r.h) / 12); k++) {
+      const bx = r.x + rng.int(0, r.w - 1);
+      const by = r.y + rng.int(0, r.h - 1);
+      if (grid.get(bx, by) === '.') grid.set(bx, by, '%');
+    }
   }
   const up = centre(rooms[0]);
   grid.set(up.x, up.y, '<');
