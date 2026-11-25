@@ -39,10 +39,11 @@ export function applyRaid(w: WorldState, rng: Rng, l: Location, share: number, d
     return `${who} came for ${l.name} in the night — and were driven off empty-handed.`;
   }
   const before = l.food;
-  l.food = clamp(l.food - rng.int(10, 25) * share);
+  l.food = clamp(l.food - (w.flags.watch ? rng.int(8, 20) : rng.int(10, 25)) * share);
   l.prosperity = clamp(l.prosperity - 5 * share);
   // The Hollow grows on what it takes: a bare village feeds no one.
-  w.threats.bandits = clamp(w.threats.bandits + 3 * share * Math.min(1, (before - l.food) / 10));
+  w.flags.raids = Number(w.flags.raids ?? 0) + 1;
+  if (w.threats.bandits < 85) w.threats.bandits = clamp(w.threats.bandits + (w.flags.watch ? 1.5 : 3) * share * Math.min(1, (before - l.food) / 10));
   let extra = '';
   const victims = residents(w, l.id).filter((n) => n.role !== 'peddler' && !n.traits.includes('child'));
   if (victims.length && rng.chance(0.3 * share)) {
@@ -81,6 +82,7 @@ export const threatRules: Rule[] = [
       target -= l.id === 'millbrook' ? w.threats.barrow * 0.3 : w.threats.barrow * 0.1;
       if (l.id === 'millbrook' && !living(w).some((n) => n.role === 'captain')) target -= 15;
       if (w.player.location === l.id) target += 5;
+      if (w.flags.watch) target += 10; // the watch on the roads
       l.safety = clamp(l.safety + (target - l.safety) * 0.15);
     },
   },
@@ -91,7 +93,8 @@ export const threatRules: Rule[] = [
     fire({ w }) {
       // The Hollow grows while there's plenty to steal; when the valley is bare, men drift away.
       const avgFood = villages(w).reduce((s, v) => s + v.food, 0) / villages(w).length;
-      const drift = avgFood > 30 ? 0.3 + (leaderOf(w)?.alive ? 0.25 : 0) : -0.4;
+      // Growth slows as the camp swells: there are only so many who'll take to the woods.
+      const drift = avgFood > 30 ? (0.3 + (leaderOf(w)?.alive ? 0.25 : 0)) * (w.flags.watch ? 1 - w.threats.bandits / 90 : 1) : -0.4;
       w.threats.bandits = clamp(w.threats.bandits + drift);
     },
   },
@@ -101,7 +104,8 @@ export const threatRules: Rule[] = [
     cooldown: 5,
     // Fog and storms give raiders cover.
     // A village with nothing left in its stores isn't worth the ride.
-    chance: ({ w, loc }) => clamp(((w.threats.bandits - loc!.safety * 0.6) / 100) * (w.weather === 'fog' || w.weather === 'storm' ? 1.5 : 1) * (loc!.food < 15 ? 0.3 : 1), 0, 0.5),
+    // Once the valley keeps a watch, raids come less often.
+    chance: ({ w, loc }) => clamp(((w.threats.bandits - loc!.safety * (w.flags.watch ? 0.7 : 0.6)) / (w.flags.watch ? 150 : 100)) * (w.weather === 'fog' || w.weather === 'storm' ? 1.5 : 1) * (loc!.food < 15 ? 0.3 : 1), 0, 0.5),
     when: ({ w, loc }) => loc!.kind === 'village' && w.threats.bandits > 20,
     fire({ w, rng, loc }) {
       const l = loc!;
@@ -128,6 +132,45 @@ export const threatRules: Rule[] = [
         delete w.flags.leader;
         news(w, 'hollow', `There was nothing left to steal. The Hollow turned on itself, and ${chief.name} is dead.`);
       } else news(w, 'hollow', 'There was nothing left to steal. The Hollow fought over scraps, and many have slipped away.');
+    },
+  },
+  {
+    // After enough raids, the villages stop waiting to be robbed: they keep a watch, and send word.
+    id: 'valley-watch',
+    scope: 'world',
+    when: ({ w }) => !w.flags.watch && Number(w.flags.raids ?? 0) >= 12,
+    fire({ w }) {
+      w.flags.watch = w.day;
+      for (const v of villages(w)) news(w, v.id, `After so many raids, the villages of the valley have agreed to keep a watch on the roads, and to ride to each other's aid.`);
+      record(w, 'The villages of the valley banded together to keep a watch against the Hollow.');
+    },
+  },
+  {
+    // Pushed too far, the valley pushes back: the captain (or the elders) call out every able hand.
+    id: 'valley-musters',
+    scope: 'world',
+    cooldown: 25,
+    chance: 0.07,
+    when: ({ w }) => w.threats.bandits > (w.flags.watch ? 45 : 60),
+    fire({ w, rng }) {
+      const captain = living(w).find((n) => n.role === 'captain');
+      const leader = captain ?? living(w).find((n) => n.role === 'elder' && w.locations[n.home]?.kind === 'village');
+      if (!leader) return;
+      w.threats.bandits = clamp(w.threats.bandits - rng.int(15, 25));
+      if (rng.chance(0.3)) tag(leader, 'injured');
+      news(w, leader.home, `${leader.name} called out every able hand in the valley and drove the outlaws deep into the woods.`);
+    },
+  },
+  {
+    // With no one to lay the dead, Millbrook does what it can: stones across the barrow mouth.
+    id: 'barrow-sealed-up',
+    scope: 'world',
+    cooldown: 40,
+    chance: 0.05,
+    when: ({ w }) => w.threats.barrow >= 80 && !w.flags.barrowCleared && residents(w, 'millbrook').length >= 2,
+    fire({ w }) {
+      w.threats.barrow = clamp(w.threats.barrow - 20);
+      news(w, 'millbrook', 'The men of Millbrook hauled stones across the mouth of the Old Barrow. The nights are quieter, for now.');
     },
   },
   {

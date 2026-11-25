@@ -77,7 +77,8 @@ export const populationRules: Rule[] = [
       if (!s?.alive || n.id > s.id || n.location !== n.home || s.location !== n.home) return false;
       if (n.age < 18 || n.age > 45 || s.age < 18 || s.age > 45) return false;
       const kids = living(w).filter((k) => hasTrait(k, 'child') && k.kin.includes(n.id)).length;
-      return kids < 3 && w.locations[n.home]?.kind === 'village' && w.locations[n.home].food > 40;
+      const home = w.locations[n.home];
+      return kids < 3 && home?.kind === 'village' && home.food > 50 && residents(w, n.home).length < 9; // room, and bread, to spare
     },
     fire({ w, rng, npc }) {
       const a = npc!;

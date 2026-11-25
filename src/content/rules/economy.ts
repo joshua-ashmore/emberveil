@@ -13,8 +13,10 @@ export const economyRules: Rule[] = [
       const eaters = residents(w, l.id).length * 0.6 + 2 + cold; // named folk + the unnamed townsfolk
       const grown = l.production * (0.6 + l.safety / 250) * growth(w); // fear keeps people out of the fields
       l.food = clamp(l.food + grown - eaters);
-      if (l.food > 60 && l.safety > 60) l.prosperity = clamp(l.prosperity + 0.3);
-      else if (l.food < 25 || l.safety < 35) l.prosperity = clamp(l.prosperity - 0.5);
+      // Prosperity follows full stores and safe roads — slowly, both ways: a bad winter dents it,
+      // a few good seasons mend it.
+      const target = clamp(l.food * 0.6 + l.safety * 0.6 - 10);
+      l.prosperity = clamp(l.prosperity + (target - l.prosperity) * 0.03);
     },
   },
   {
@@ -68,8 +70,11 @@ export const economyRules: Rule[] = [
     scope: 'location',
     when: ({ w, loc }) => typeof w.flags[`flockLost:${loc!.id}`] === 'number' && w.day - (w.flags[`flockLost:${loc!.id}`] as number) >= 30,
     fire({ w, loc }) {
-      loc!.production += 2;
+      // Every flock lost is restocked in time (not just the last one).
+      const lost = Number(w.flags[`flocksLost:${loc!.id}`] ?? 1);
+      loc!.production += 2 * lost;
       delete w.flags[`flockLost:${loc!.id}`];
+      delete w.flags[`flocksLost:${loc!.id}`];
       news(w, loc!.id, `New lambs graze the fields of ${loc!.name} again.`);
     },
   },

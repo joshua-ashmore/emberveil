@@ -24,6 +24,7 @@ export const requests: Record<string, RequestDef> = {
       const home = w.locations[npc.home];
       home.production -= 2;
       w.flags[`flockLost:${home.id}`] = w.day;
+      w.flags[`flocksLost:${home.id}`] = Number(w.flags[`flocksLost:${home.id}`] ?? 0) + 1;
       npc.mood = clamp(npc.mood - 30);
       const text = `you left ${npc.name}'s flock to the wolves`;
       remember(w, npc, { weight: -15, text, id: `wolvesFail:${npc.id}:${w.day}` });

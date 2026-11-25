@@ -7,7 +7,7 @@ export const healthRules: Rule[] = [
     id: 'fall-sick',
     scope: 'npc',
     cooldown: 40,
-    chance: ({ w, npc }) => (0.002 + ((w.locations[npc!.home]?.food ?? 50) < 30 ? 0.012 : 0)) * (seasonOf(w.day) === 'winter' ? 1.5 : 1),
+    chance: ({ w, npc }) => (0.002 + ((w.locations[npc!.home]?.food ?? 50) < 30 ? 0.007 : 0)) * (seasonOf(w.day) === 'winter' ? 1.5 : 1),
     when: ({ npc }) => !is(npc!, 'sick') && !is(npc!, 'bandit'),
     fire({ w, npc }) {
       const n = npc!;
@@ -23,7 +23,7 @@ export const healthRules: Rule[] = [
   {
     id: 'fever-death',
     scope: 'npc',
-    chance: 0.1,
+    chance: 0.06,
     when: ({ w, npc }) => is(npc!, 'sick') && w.day - (npc!.sickSince ?? w.day) >= 8,
     fire({ w, npc }) {
       kill(w, npc!, 'taken by fever');
@@ -33,7 +33,13 @@ export const healthRules: Rule[] = [
   {
     id: 'fever-recover',
     scope: 'npc',
-    chance: ({ w, npc }) => ((w.locations[npc!.home]?.food ?? 50) > 50 ? 0.07 : 0.025),
+    // Food and a healer's care both help; most who are fed and tended pull through.
+    chance: ({ w, npc }) => {
+      const n = npc!;
+      const fed = (w.locations[n.home]?.food ?? 50) > 50;
+      const tended = living(w).some((h) => h.role === 'healer' && h !== n && h.location === n.location && !is(h, 'sick'));
+      return 0.04 + (fed ? 0.04 : 0) + (tended ? 0.04 : 0);
+    },
     when: ({ npc }) => is(npc!, 'sick'),
     fire({ w, npc }) {
       const n = npc!;

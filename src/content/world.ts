@@ -106,7 +106,7 @@ export function createWorld(seed: number): WorldState {
   for (const n of NPCS) {
     npcs[n.id] = {
       ...structuredClone(n),
-      kin: n.kin ?? [],
+      kin: [...(n.kin ?? [])],
       location: n.home,
       alive: true,
       status: [],

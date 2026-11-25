@@ -53,7 +53,7 @@ export const socialRules: Rule[] = [
     // Hunger drives people out. Who they become depends on how they feel about the world — and you.
     id: 'famine-leave',
     scope: 'npc',
-    chance: ({ npc }) => (hasTrait(npc!, 'desperate') ? 0.15 : 0.05),
+    chance: ({ npc }) => (hasTrait(npc!, 'desperate') ? 0.08 : 0.02),
     when: ({ w, npc }) => {
       const n = npc!;
       return (
@@ -114,8 +114,15 @@ export const socialRules: Rule[] = [
   {
     id: 'bandit-defect',
     scope: 'npc',
-    chance: 0.04,
-    when: ({ w, npc }) => is(npc!, 'bandit') && !is(npc!, 'leader') && npc!.home !== 'hollow' && (npc!.opinion >= 25 || w.threats.bandits < 15),
+    // Someone who believes in you, or a camp gone quiet, brings them home quickly; a full larder at
+    // home tempts them back more slowly.
+    chance: ({ w, npc }) => (npc!.opinion >= 25 || w.threats.bandits < 15 ? 0.04 : 0.012),
+    when: ({ w, npc }) => {
+      const n = npc!;
+      if (!is(n, 'bandit') || is(n, 'leader') || n.home === 'hollow' || n.role === 'fence') return false;
+      const home = w.locations[n.home];
+      return n.opinion >= 25 || w.threats.bandits < 15 || (home?.kind === 'village' && home.food > 50 && home.safety > 35);
+    },
     fire({ w, npc }) {
       const n = npc!;
       untag(n, 'bandit');

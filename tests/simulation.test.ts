@@ -35,6 +35,7 @@ test('left alone, the Emberveil eventually burns the valley', () => {
 
 test('the same seed always makes the same history', () => {
   const a = idle(77, 120);
+  idle(5, 200); // another world in between must leave no trace
   const b = idle(77, 120);
   assert.deepEqual(a.news.map((n) => n.text), b.news.map((n) => n.text));
 });
@@ -47,4 +48,22 @@ test('saves stay small over a long life: the long dead let go of their memories'
   for (const n of Object.values(w.npcs)) {
     if (!n.alive && w.day - (buried.get(n.id) ?? w.day) > 60) assert.equal(n.memories.length, 0, `${n.name} still remembers`);
   }
+});
+
+test('after the ending, the valley lives on: hard years, but villages recover', () => {
+  const homes = (w: ReturnType<typeof idle>) => ['ashford', 'millbrook', 'thornwick'].reduce((a, id) => a + Object.values(w.npcs).filter((n) => n.alive && n.home === id && n.location === id).length, 0);
+  const samples: number[] = [];
+  for (let seed = 1; seed <= 6; seed++) {
+    const w = content.createWorld(seed);
+    w.player.location = 'nowhere-in-particular';
+    w.flags.veilSealed = true;
+    w.threats.veil = 0;
+    for (let d = 1; d <= 800; d++) {
+      runDay(w, content);
+      if (d >= 300 && d % 50 === 0) samples.push(homes(w));
+    }
+  }
+  const avg = samples.reduce((a, b) => a + b, 0) / samples.length;
+  assert.ok(avg >= 15, `villagers at home averaged ${avg.toFixed(1)}`);
+  assert.ok(Math.min(...samples) >= 5, `a valley fell to ${Math.min(...samples)}`);
 });
