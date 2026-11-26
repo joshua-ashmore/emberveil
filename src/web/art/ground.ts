@@ -743,6 +743,91 @@ function againstWall(kind: string, wall: Dir, lit: boolean): HTMLCanvasElement {
   });
 }
 
+type Hanging = 'herbs' | 'pans' | 'onions' | 'picture' | 'tools' | 'rope' | 'shield' | 'spears' | 'wool' | 'pelt' | 'antlers' | 'fish' | 'sconce' | 'sun' | 'horseshoes' | 'jars' | 'banner';
+const HANGINGS: Partial<Record<string, Hanging[]>> = {
+  cottage: ['pans', 'onions', 'picture', 'herbs'],
+  farmhouse: ['pans', 'onions', 'tools', 'picture'],
+  longhouse: ['pans', 'pelt', 'antlers', 'onions', 'shield'],
+  healer: ['herbs', 'herbs', 'jars', 'onions'],
+  weaver: ['wool', 'wool', 'picture', 'herbs'],
+  hunter: ['pelt', 'antlers', 'tools', 'pelt'],
+  barn: ['tools', 'rope', 'tools', 'onions'],
+  mill: ['tools', 'rope', 'pans'],
+  inn: ['pans', 'antlers', 'picture', 'onions', 'sconce'],
+  forge: ['horseshoes', 'tools', 'horseshoes', 'shield'],
+  chapel: ['sconce', 'sun', 'sconce'],
+  hall: ['banner', 'shield', 'picture', 'sconce'],
+  guardhouse: ['spears', 'shield', 'banner'],
+  smokehouse: ['fish', 'fish', 'rope', 'pans'],
+};
+
+/** Something hung on a wall seen face-on: herbs drying, pans on hooks, a picture, tools on pegs. */
+function wallHanging(kind: Hanging, v: number): HTMLCanvasElement {
+  return sprite(`hang:${kind}:${v % 3}`, (p) => {
+    const peg = (x: number) => p.px(x, 4, C.wood0);
+    switch (kind) {
+      case 'herbs':
+        for (const x of [4, 8, 12]) (peg(x), p.rect(x - 1, 5, 3, 4, [C.moss2, C.olive, C.moss3][(x + v) % 3]), p.px(x, 9, C.moss1), p.px(x - 1, 5, C.wheat));
+        break;
+      case 'pans':
+        p.oval(5, 7, 2.5, 2.5, C.stone0), p.px(5, 4, C.stone0), p.rect(5, 4, 1, 1, C.stone0);
+        p.oval(11, 8, 3, 3, C.wood0), p.oval(11, 8, 2, 2, C.stone1), p.rect(11, 3, 1, 2, C.wood0);
+        break;
+      case 'onions':
+        p.rect(7, 4, 1, 1, C.wood0);
+        for (let k = 0; k < 4; k++) p.oval(7 + (k % 2 ? 1.5 : -0.5), 6 + k * 1.6, 1.3, 1.1, v % 2 ? C.cream : C.wheat);
+        break;
+      case 'picture':
+        p.rect(4, 4, 8, 6, C.wood1), p.rect(5, 5, 6, 4, [C.sky, C.moss3, C.rose][v % 3]), p.rect(5, 7, 6, 2, C.moss2), p.px(9, 5, C.white);
+        break;
+      case 'tools':
+        p.rect(4, 3, 1, 9, C.wood2), p.rect(3, 3, 3, 1, C.stone3); // rake
+        p.rect(8, 3, 1, 9, C.wood2), p.rect(7, 2, 1, 3, C.stone3), p.rect(9, 2, 1, 3, C.stone3); // fork
+        p.rect(12, 3, 1, 8, C.wood2), p.rect(10, 3, 3, 1, C.stone4); // scythe
+        break;
+      case 'rope':
+        peg(8), p.oval(8, 7.5, 3, 3, C.straw), p.oval(8, 7.5, 1.5, 1.5, C.plaster);
+        break;
+      case 'shield':
+        p.rect(5, 4, 6, 5, v % 2 ? C.red : C.navy), p.rect(6, 9, 4, 1, v % 2 ? C.red : C.navy), p.px(7, 10, v % 2 ? C.red : C.navy), p.rect(7, 4, 2, 5, C.gold);
+        break;
+      case 'spears':
+        for (const x of [4, 8, 12]) (p.rect(x, 3, 1, 9, C.wood2), p.px(x, 2, C.stone4), p.px(x, 1, C.stone3));
+        break;
+      case 'wool':
+        for (const [x, c] of [[4, C.mauve], [8, C.rose], [12, C.teal]] as const) (peg(x), p.oval(x, 7, 1.6, 2.4, c), p.px(x, 9, mix(c, C.ink, 0.3)));
+        break;
+      case 'pelt':
+        p.oval(8, 7, 4, 3.5, v % 2 ? C.soil3 : C.stone2), p.rect(4, 4, 2, 2, v % 2 ? C.soil3 : C.stone2), p.rect(10, 4, 2, 2, v % 2 ? C.soil3 : C.stone2);
+        break;
+      case 'antlers':
+        p.rect(7, 6, 2, 3, C.wood1);
+        for (const [x, y] of [[5, 5], [4, 4], [3, 3], [10, 5], [11, 4], [12, 3], [5, 3], [11, 2]]) p.px(x, y, C.cream);
+        break;
+      case 'fish':
+        for (const x of [5, 10]) (peg(x), p.rect(x - 1, 5, 2, 5, C.stone3), p.px(x - 1, 10, C.stone2), p.px(x, 10, C.stone2), p.px(x - 1, 6, C.ink));
+        break;
+      case 'sconce':
+        p.rect(7, 6, 2, 4, C.stone2), p.rect(7, 4, 2, 2, C.cream), p.px(7, 3, C.flame), p.px(8, 3, C.glow);
+        break;
+      case 'sun':
+        p.oval(8, 7, 2.5, 2.5, C.gold);
+        for (const [x, y] of [[8, 3], [8, 11], [4, 7], [12, 7], [5, 4], [11, 4], [5, 10], [11, 10]]) p.px(x, y, C.gold);
+        break;
+      case 'horseshoes':
+        for (const x of [4, 9]) (p.rect(x, 4, 4, 1, C.stone1), p.rect(x, 4, 1, 5, C.stone1), p.rect(x + 3, 4, 1, 5, C.stone1));
+        break;
+      case 'jars':
+        p.rect(2, 9, 12, 1, C.wood1);
+        for (const [x, c] of [[3, C.moss3], [6, C.ember], [9, C.sky], [12, C.wheat]] as const) (p.rect(x, 6, 2, 3, c), p.px(x, 5, C.wood0));
+        break;
+      case 'banner':
+        p.rect(5, 2, 6, 9, v % 2 ? C.red : C.navy), p.rect(5, 11, 2, 1, v % 2 ? C.red : C.navy), p.rect(9, 11, 2, 1, v % 2 ? C.red : C.navy), p.rect(7, 4, 2, 4, C.gold);
+        break;
+    }
+  });
+}
+
 const barrel = () => sprite('barrel', (p) => (p.ctx.drawImage(boards(5), 0, 0), p.oval(8, 8, 6, 6, C.wood1), p.oval(8, 8, 5, 5, C.wood2), p.oval(8, 8, 2, 2, C.wood1), p.rect(2, 7, 12, 1, C.stone1)));
 const candle = (lit: boolean) => sprite(`candle:${lit}`, (p) => (p.ctx.drawImage(boards(6), 0, 0), p.rect(6, 9, 4, 2, C.stone2), p.rect(7, 5, 2, 4, C.cream), lit && (p.px(7, 3, C.flame), p.px(8, 3, C.glow), p.px(7, 4, C.orange))));
 const counter = (m: string) =>
@@ -929,9 +1014,14 @@ function interiorCell(scene: Scene, x: number, y: number, c: Cell, raw: string, 
   switch (raw) {
     case ' ':
       return out;
-    case '#':
-      base(innerWall(walkable(at(0, 1))));
+    case '#': {
+      const face = walkable(at(0, 1));
+      base(innerWall(face));
+      // Things hung on the wall, by what the building is.
+      const hang = face && scene.plan ? HANGINGS[scene.plan.kind] : undefined;
+      if (hang && noise(x, y, 31) < 0.42) base(wallHanging(hang[Math.floor(noise(x, y, 32) * hang.length)], v));
       return out;
+    }
     case 'W':
       base(windowPane(outside(), !scene.night));
       return out;
@@ -1057,6 +1147,14 @@ export function groundSprites(): Array<{ group: string; name: string; img: HTMLC
   add('Indoors', 'boards', boards(1));
   add('Indoors', 'wall', innerWall(false));
   add('Indoors', 'wall face', innerWall(true));
+  for (const k of ['herbs', 'pans', 'onions', 'picture', 'tools', 'rope', 'shield', 'spears', 'wool', 'pelt', 'antlers', 'fish', 'sconce', 'sun', 'horseshoes', 'jars', 'banner'] as Hanging[]) add('On the walls', k, (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 16;
+    const x = c.getContext('2d')!;
+    x.drawImage(innerWall(true), 0, 0);
+    x.drawImage(wallHanging(k, 1), 0, 0);
+    return c;
+  })());
   for (const m of ['0000', '1111', '0110']) add('Indoors', `rug ${m}`, rug(m, C.red));
   const dirs: Dir[] = ['n', 'e', 's', 'w'];
   for (const d of dirs) add('Indoors', `window ${d}`, windowPane(d, true));

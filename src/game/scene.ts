@@ -246,7 +246,12 @@ export class Scene {
       this.grid = this.layout.grid;
       this.exits = this.layout.exits;
       this.loadSeen();
+      props.decorate(this);
       this.placePlayer(saved, from, this.layout.spawn);
+      if (!this.passable(this.px, this.py)) {
+        const p = this.nearestFree({ x: this.px, y: this.py }, true);
+        [this.px, this.py] = [p.x, p.y];
+      }
       this.populate();
     } else {
       this.kind = 'dungeon';

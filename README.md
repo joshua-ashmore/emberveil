@@ -263,7 +263,11 @@ longhouse and smokehouse…), the same every visit.
   and tables at the inn, an anvil and quenching trough at the forge, a haycart at the barn, herb beds at
   the healer's, nets and fish racks at the smokehouse, woodpiles and washing lines at the cottages — plus
   bushes, stumps, stones, wildflowers and a scarecrow in every field. They're placed from the world seed,
-  the same each visit; the solid ones block the way, but never so as to cut anywhere off. **See every picture at
+  the same each visit; the solid ones block the way, but never so as to cut anywhere off. The wilds are
+  dressed too: bracken, mushrooms, brambles and mossy fallen logs in the Whisperwood, heather, boulders and
+  a standing stone or two on the moor and at the Old Stones, old fire rings round the Hollow. Indoors,
+  the walls carry what each house would: herbs drying at the healer's, pans and strings of onions in a
+  cottage, tools in the barn, horseshoes at the forge, shields and spears in the guardhouse. **See every picture at
   `/gallery.html`** (zoom, filter, three backgrounds) while `npm run web` runs.
 - **Sound and music** (off by default; Settings): wind, rain, fire, bells, blows; footsteps that change
   with the ground (grass, road, boards, stone, snow, a splash); birds by day — busy in spring, few in

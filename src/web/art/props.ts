@@ -328,6 +328,75 @@ const DRAW: Record<PropKind, (p: Pix, v: number, s: Season, lit: boolean) => voi
     p.rect(4 + (v % 3), T + 9, 6, 1, C.ink), p.rect(6, T + 11, 5, 1, C.wood0);
     p.px(5, T + 10, C.stone2), p.px(10, T + 9, C.stone2), p.px(8, T + 11, C.ember);
   },
+  fern: (p, v, s) => {
+    const c = s === 'autumn' ? C.orange : s === 'winter' ? C.olive : C.moss3;
+    const d = s === 'autumn' ? C.ember : C.moss1;
+    for (let k = 0; k < 4; k++) {
+      const x = 3 + ((k * 4 + v) % 10);
+      const y = T + 6 + (k % 2) * 3;
+      for (let j = 0; j < 5; j++) (p.px(x - j, y + j, d), p.px(x + j, y + j, c), p.px(x, y + j, d));
+    }
+    if (s === 'winter') p.rect(4, T + 6, 8, 1, C.snow);
+  },
+  mushrooms: (p, v, s) => {
+    if (s === 'winter') return void p.px(8, T + 11, C.stone3);
+    const cap = v % 2 ? C.red : C.wheat;
+    for (const [x, y, r] of [[5, 10, 2], [9, 12, 1.5], [11, 9, 1.5], [7, 13, 1]] as const) {
+      p.rect(x, T + y, 1, 2, C.cream);
+      p.oval(x + 0.5, T + y, r, r * 0.7, cap);
+      if (cap === C.red) p.px(x, T + y - 1, C.white);
+    }
+  },
+  log: (p, v, s) => {
+    shadow(p, 8, 7);
+    p.rect(0, T + 7, 15, 5, C.wood1);
+    p.rect(0, T + 7, 15, 1, C.wood2);
+    p.rect(0, T + 11, 15, 1, C.wood0);
+    p.oval(14, T + 9.5, 2, 2.6, C.wood3), p.oval(14, T + 9.5, 1, 1.4, C.wood2);
+    for (let x = 2; x < 13; x += 4) p.px(x + (v % 2), T + 8, s === 'winter' ? C.snow : C.moss2);
+    if (s !== 'winter') p.rect(3, T + 7, 4, 1, C.moss2);
+    else p.rect(0, T + 7, 14, 1, C.snow);
+    if (v % 3 === 0 && s === 'autumn') (p.px(6, T + 6, C.red), p.px(7, T + 6, C.red), p.px(6, T + 5, C.white));
+  },
+  berries: (p, v, s) => {
+    shadow(p, 8, 6);
+    p.oval(8, T + 8, 6.5, 5, s === 'winter' ? C.wood0 : C.moss1);
+    p.oval(7.5, T + 7, 5.5, 4, s === 'winter' ? C.wood1 : C.moss0);
+    for (let i = 0; i < 6; i++) p.px(3 + ((i * 5 + v) % 10), T + 5 + ((i * 3) % 6), C.wood0); // thorns
+    if (s === 'summer' || s === 'autumn') for (const [x, y] of [[4, 7], [7, 5], [10, 8], [6, 10], [11, 6], [9, 11]]) p.px(x, T + y, s === 'autumn' ? C.plum : C.red);
+    if (s === 'winter') p.rect(3, T + 4, 9, 1, C.snow);
+  },
+  heather: (p, v, s) => {
+    for (let i = 0; i < 12; i++) {
+      const x = 1 + ((i * 5 + v) % 14);
+      const y = T + 4 + ((i * 7) % 10);
+      p.px(x, y + 1, s === 'winter' ? C.stone2 : C.moss1);
+      p.px(x, y, s === 'winter' ? C.snow : s === 'autumn' ? C.mauve : s === 'summer' ? C.rose : C.moss2);
+    }
+  },
+  boulder: (p, v, s) => {
+    shadow(p, 8, 7);
+    p.oval(8, T + 8, 6.5, 5, C.stone1);
+    p.oval(7, T + 7, 5, 3.8, C.stone2);
+    p.oval(6, T + 5.5, 2.5, 1.5, C.stone3);
+    p.px(10, T + 9, C.stone0), p.px(11, T + 10, C.stone0);
+    if (v % 2) (p.px(4, T + 8, C.olive), p.px(5, T + 9, C.olive));
+    if (s === 'winter') p.oval(7, T + 4.5, 4, 1.4, C.snow);
+  },
+  menhir: (p, _v, s) => {
+    shadow(p, 8, 4);
+    p.rect(5, T - 7, 6, 20, C.stone1);
+    p.rect(6, T - 8, 4, 1, C.stone1);
+    p.rect(5, T - 7, 2, 20, C.stone2);
+    p.rect(7, T - 3, 2, 1, C.stone0), p.rect(7, T + 1, 1, 3, C.stone0), p.px(8, T + 2, C.stone0); // worn carving
+    if (s !== 'winter') (p.px(5, T + 10, C.olive), p.px(9, T + 6, C.olive));
+    else p.rect(6, T - 8, 4, 1, C.snow);
+  },
+  firering: (p) => {
+    for (const [x, y] of [[4, 9], [7, 12], [11, 11], [12, 8], [8, 6], [4, 6]]) (p.rect(x, T + y, 2, 2, C.stone2), p.px(x, T + y, C.stone3));
+    p.oval(8, T + 9, 2.5, 2, C.stone0);
+    p.px(8, T + 9, C.ink), p.px(7, T + 10, C.wood0);
+  },
   birdbath: (p, _v, s) => {
     shadow(p, 8, 4);
     p.rect(7, T + 5, 2, 7, C.stone2);
@@ -347,6 +416,6 @@ export function propSprites(): Array<{ group: string; name: string; img: HTMLCan
   const out: Array<{ group: string; name: string; img: HTMLCanvasElement }> = [];
   for (const k of Object.keys(DRAW) as PropKind[]) out.push({ group: 'Props', name: k, img: propArt(k, 1, 'summer', false) });
   out.push({ group: 'Props', name: 'lamp lit', img: propArt('lamp', 1, 'summer', true) });
-  for (const s of ['spring', 'autumn', 'winter'] as Season[]) for (const k of ['bush', 'flowerbed', 'haystack'] as PropKind[]) out.push({ group: 'Props by season', name: `${k} ${s}`, img: propArt(k, 2, s, false) });
+  for (const s of ['spring', 'autumn', 'winter'] as Season[]) for (const k of ['bush', 'flowerbed', 'haystack', 'fern', 'heather', 'berries'] as PropKind[]) out.push({ group: 'Props by season', name: `${k} ${s}`, img: propArt(k, 2, s, false) });
   return out;
 }

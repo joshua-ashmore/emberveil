@@ -60,8 +60,8 @@ test('a companion follows you, fights beside you, and you can swap places with t
   g.w.player.hp = g.w.player.maxHp = 500;
   g.w.player.attack = 2;
   const lines: string[] = [];
-  for (let i = 0; i < 300 && s.actors.some((a) => a.kind === 'monster'); i++) {
-    const m = s.actors.find((a) => a.kind === 'monster')!;
+  for (let i = 0; i < 300 && s.actors.some((a) => a.kind === 'monster') && !lines.some((l) => l.startsWith('Tomas strikes')); i++) {
+    const m = s.actors.find((a) => a.kind === 'monster' && !a.fled) ?? s.actors.find((a) => a.kind === 'monster')!; // don't chase the ones running away
     const f = distanceField(s.grid, m, (x, y) => s.passable(x, y) || (x === m.x && y === m.y));
     const d = f[s.grid.idx(s.px, s.py)];
     const st = DIRS.find(([p, q]) => f[s.grid.idx(s.px + p, s.py + q)] === d - 1);

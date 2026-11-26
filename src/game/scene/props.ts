@@ -16,7 +16,8 @@ export type PropKind =
   | 'lamp' | 'signpost' | 'bench' | 'noticeboard' | 'barrel' | 'crates' | 'sacks' | 'woodpile' | 'chopblock'
   | 'haystack' | 'cart' | 'trough' | 'flowerbed' | 'pots' | 'herbs' | 'washing' | 'loomframe' | 'hides'
   | 'anvil' | 'quench' | 'nets' | 'fishrack' | 'dummy' | 'weapons' | 'banner' | 'keg' | 'table' | 'millsacks'
-  | 'bush' | 'flowers' | 'stump' | 'stones' | 'scarecrow' | 'birdbath' | 'ash';
+  | 'bush' | 'flowers' | 'stump' | 'stones' | 'scarecrow' | 'birdbath' | 'ash'
+  | 'fern' | 'mushrooms' | 'log' | 'berries' | 'heather' | 'boulder' | 'menhir' | 'firering';
 
 export interface Prop {
   kind: PropKind;
@@ -24,7 +25,7 @@ export interface Prop {
 }
 
 /** Walk over these; everything else is in the way. */
-const FLAT = new Set<PropKind>(['flowers', 'flowerbed', 'herbs', 'ash']);
+const FLAT = new Set<PropKind>(['flowers', 'flowerbed', 'herbs', 'ash', 'fern', 'mushrooms', 'heather', 'firering']);
 export const solidProp = (p: Prop | undefined) => !!p && !FLAT.has(p.kind);
 
 /** What each trade leaves about its door. */
@@ -81,6 +82,14 @@ const NAMES: Record<PropKind, string> = {
   scarecrow: 'A scarecrow in an old coat.',
   birdbath: 'A stone birdbath.',
   ash: 'Ash and charred wood. Something burned here.',
+  fern: 'Bracken, waist high.',
+  mushrooms: 'A ring of mushrooms. Best not to eat them.',
+  log: 'A fallen tree, furred with moss.',
+  berries: 'A bramble heavy with berries — or thorns, out of season.',
+  heather: 'Heather, purple and wiry.',
+  boulder: 'A boulder, grey and lichened.',
+  menhir: 'A standing stone, older than anyone knows. Something is carved on it, worn almost smooth.',
+  firering: 'An old fire ring, long cold. Someone camped here once.',
 };
 export const propWords = (p: Prop, scene: Scene) => {
   if (p.kind === 'lamp') return scene.lit.has(lampIndex(scene, p)) ? 'A street lamp, burning. (Walk into it to put it out.)' : 'A street lamp, unlit. (Walk into it to light it.)';
@@ -93,10 +102,65 @@ export const PROP_GLYPH: Record<PropKind, string> = {
   haystack: '⌂', cart: 'ö', trough: '▬', flowerbed: '*', pots: '◦', herbs: '"', washing: '╥', loomframe: '╥', hides: '╥',
   anvil: '▼', quench: '▬', nets: '#', fishrack: '╥', dummy: '¥', weapons: '¦', banner: '¶', keg: '◘', table: '┬', millsacks: '▪',
   bush: '♣', flowers: '*', stump: '°', stones: '°', scarecrow: '¥', birdbath: 'Ŷ', ash: ',',
+  fern: '"', mushrooms: '∙', log: '═', berries: '♣', heather: ',', boulder: '●', menhir: '▮', firering: '∘',
 };
+
+/** Would a solid thing at (x, y) cut a way off? Its walkable neighbours must stay joined round the ring. */
+function keepsJoined(scene: Scene, x: number, y: number): boolean {
+  const ring = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]].map(([dx, dy]) => scene.passable(x + dx, y + dy));
+  const orth = [1, 3, 5, 7].filter((k) => ring[k]);
+  if (orth.length === 0) return false;
+  const seen = new Set<number>([orth[0]]);
+  const queue = [orth[0]];
+  while (queue.length) {
+    const k = queue.pop()!;
+    for (const j of [(k + 1) % 8, (k + 7) % 8]) {
+      if (!ring[j] || seen.has(j)) continue;
+      seen.add(j);
+      queue.push(j);
+    }
+  }
+  return orth.every((k) => seen.has(k));
+}
+
+/** What grows and lies about in each wild place. */
+const WILD: Record<string, { edge: PropKind[]; open: PropKind[]; density: number }> = {
+  whisperwood: { edge: ['fern', 'fern', 'mushrooms', 'log', 'stump', 'berries'], open: ['fern', 'flowers', 'bush', 'mushrooms', 'stones'], density: 0.09 },
+  hollow: { edge: ['fern', 'log', 'stump', 'bush'], open: ['stones', 'firering', 'stump', 'fern'], density: 0.06 },
+  stones: { edge: ['heather', 'boulder', 'fern'], open: ['heather', 'heather', 'flowers', 'stones', 'menhir'], density: 0.07 },
+  pass: { edge: ['boulder', 'heather', 'stones'], open: ['heather', 'stones', 'boulder', 'bush'], density: 0.07 },
+};
+
+/** The wilds, dressed: bracken and fallen logs under the trees, heather and boulders on the moor. */
+function decorateWild(scene: Scene) {
+  const g = scene.grid;
+  const kit = WILD[scene.loc] ?? WILD.whisperwood;
+  const rng = new Rng({ rngState: (scene.g.w.seed ^ 0x77d1 ^ Array.from(scene.loc).reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0), 7)) >>> 0 });
+  const keep = new Set<number>();
+  const near = (p: Point, r: number) => {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) keep.add(g.idx(p.x + dx, p.y + dy));
+  };
+  for (const e of scene.exits) near(e, 2);
+  near(scene.layout!.spawn, 2);
+  for (const p of Object.values(scene.layout!.features)) near(p, 2);
+  for (let y = 1; y < g.h - 1; y++) {
+    for (let x = 1; x < g.w - 1; x++) {
+      if (g.get(x, y) !== ' ' || keep.has(g.idx(x, y))) continue;
+      const byTrail = DIRS.some(([dx, dy]) => [':', '=', 'A', 'x', '|'].includes(g.get(x + dx, y + dy)));
+      if (byTrail) continue;
+      const edge = DIRS.some(([dx, dy]) => ['T', '^'].includes(g.get(x + dx, y + dy)));
+      if (!rng.chance(edge ? kit.density * 1.6 : kit.density)) continue;
+      const kind = rng.pick(edge ? kit.edge : kit.open)!;
+      const prop: Prop = { kind, v: rng.int(0, 7) };
+      if (solidProp(prop) && !keepsJoined(scene, x, y)) continue;
+      scene.props.set(g.idx(x, y), prop);
+    }
+  }
+}
 
 export function decorate(scene: Scene) {
   scene.props = new Map();
+  if (scene.kind === 'wild' && scene.layout) return decorateWild(scene);
   if (scene.kind !== 'town' || !scene.town) return;
   const g = scene.grid;
   const plan = scene.floorPlan!;
