@@ -89,6 +89,7 @@ export interface Player {
   thief?: number; // lockpicking and pickpocketing skill, grows with practice
   outlaw?: number; // standing among the outlaws: crimes and mercies raise it, killing bandits lowers it
   companion?: string; // npc id of whoever is travelling with you
+  spouse?: string; // whom you married
   inside?: string; // the building (town spot) you're inside, if any
   visited?: string[]; // places you've been
   stash?: Record<string, { gold: number; items: Item[]; food?: number }>; // kept safe in your house, by town

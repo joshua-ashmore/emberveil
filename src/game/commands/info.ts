@@ -1,5 +1,6 @@
 // Looking about, help, the journal, news, your status, the chronicle and retiring.
 
+import { threadLine } from '../bonds.ts';
 import { nextStep } from '../guide.ts';
 import { chronicleText, writeChronicle } from '../../content/chronicle.ts';
 import { living, npcsAt, record, reputation, villages } from '../../engine/world.ts';
@@ -107,6 +108,8 @@ export const infoCommands: Command[] = [
       }
       const leads = openLeads(w).filter((l) => leadKnown(w, l));
       if (leads.length) g.say('— Rumours worth chasing —', ...leads.map((l) => `  ${leadHint(w, l)} (heard in ${w.locations[l.town].name})`));
+      const close = Object.keys(w.flags).filter((k) => k.startsWith('thread:')).map((k) => threadLine(w, k.slice(7))).filter(Boolean) as string[];
+      if (close.length) g.say('— Those close to you —', ...close.map((l) => `  ${l}`));
       g.say('— Reputation —');
       for (const v of villages(w)) g.say(`  ${v.name}: ${repWord(reputation(w, v.id))}`);
       const life: string[] = [];

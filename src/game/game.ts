@@ -1,6 +1,7 @@
 // The Game wraps a WorldState and turns text commands into output lines.
 // It never touches the console or filesystem — front-ends (CLI, browser) handle I/O.
 
+import { tendThreads } from './bonds.ts';
 import { morningBrief } from './brief.ts';
 import { Rng } from '../engine/rng.ts';
 import { completeRequest, runDay } from '../engine/sim.ts';
@@ -114,6 +115,7 @@ export class Game {
     const day = this.w.day;
     const before = new Map(Object.values(this.w.npcs).map((n) => [n.id, n.opinion]));
     fn();
+    tendThreads(this);
     if (this.w.day === day) this.noteOpinions(before);
     else this.collectDigest(day);
     const titles = this.content.checkTitles?.(this.w) ?? [];

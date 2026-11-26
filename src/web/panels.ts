@@ -1,6 +1,7 @@
 // The panels that open over the map: conversations, shops, the journal, your bag, the world map,
 // help, and the "while time passed" summary. Each reads the world fresh every time it draws.
 
+import { threadLine } from '../game/bonds.ts';
 import type { NewsItem, NPC } from '../engine/types.ts';
 import { feudsOf, otherSide, partnerIn, reputation, romanceOf, villages } from '../engine/world.ts';
 import { choose, feelingWord, startConversation } from '../game/conversation.ts';
@@ -167,6 +168,10 @@ export function showJournal(ctx: Ctx, tab: Tab = 'tasks') {
             }),
           )
         : h('p', { class: 'j-empty', text: 'Nothing yet. People with something to ask are marked "wants a word".' }),
+      ...(() => {
+        const lines = Object.keys(w.flags).filter((k) => k.startsWith('thread:')).map((k) => threadLine(w, k.slice(7))).filter((x): x is string => !!x);
+        return lines.length ? [h('h3', { text: 'Those close to you' }), h('ul', { class: 'j-list' }, ...lines.map((l) => h('li', { text: l })))] : [];
+      })(),
       h('h3', { text: 'Reputation' }),
       h(
         'ul',

@@ -2,6 +2,7 @@
 // right now — their request, their feud, what you're carrying, what they think of you.
 // UI-agnostic: a front-end shows `lines` and `choices`, and calls choose() with a choice's key.
 
+import { canPropose, marry } from './bonds.ts';
 import { leadFor } from '../content/leads.ts';
 import { HOUSE, HOUSE_PRICE, buyHouse, owns } from './home.ts';
 import type { NPC } from '../engine/types.ts';
@@ -101,6 +102,7 @@ function choicesFor(g: Game, npc: NPC): Choice[] {
   // Companions.
   if (npc.role === 'hermit' && !w.flags[`taught:${npc.id}`]) add('learn', '"They say you know the old ways. Would you teach me?"', npc.opinion >= -10);
   if (p.companion === npc.id) add('dismiss', '"Go home. I\'ll manage from here."');
+  if (canPropose(g, npc)) add('propose', `"Marry me, ${npc.name}."`);
   if (p.companion === npc.id && p.home && owns(w, p.home) && !w.flags[`housemate:${p.home}`] && npc.opinion >= 50) {
     add('move-in', `"Come and live with me — in my house in ${w.locations[p.home].name}."`);
   }
@@ -244,6 +246,11 @@ export function choose(g: Game, id: string, key: string): Conversation {
         p.herbs += 2;
         record(w, `${npc.name}, the hermit of the Old Stones, taught you the herbs of the wood.`);
         return g.say(`${npc.name} walks you round the stones, naming every leaf. "Feverwort grows where the light comes slant. Look there." (+2 feverwort; you'll find more when you forage)`);
+      }
+      case 'propose': {
+        marry(g, npc);
+        ended = true;
+        return g.say(`${npc.name} laughs, and then doesn't, and then says yes. By evening half the town knows; by the next, the whole valley.`);
       }
       case 'move-in': {
         const home = p.home!;

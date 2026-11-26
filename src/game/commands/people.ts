@@ -2,6 +2,7 @@
 
 import { bond, clamp, endFeud, feudsOf, hasTrait, is, kill, living, news, npcsAt, otherSide, record, remember, residents, shiftBond, tag, untag, villages } from '../../engine/world.ts';
 import { commitCrime } from '../crime.ts';
+import { companionApproves, companionOf, companionSays } from '../companion.ts';
 import type { Command } from './shared.ts';
 import { talkTo, promise, breakCamp } from './shared.ts';
 
@@ -46,6 +47,7 @@ export const peopleCommands: Command[] = [
         const home = g.w.locations[npc.home];
         if (home?.kind === 'village') home.food = clamp(home.food + n);
         g.say(`You hand ${n} food to ${npc.name}.`);
+        companionApproves(g, g.getScene(), `you shared your food with ${npc.name}`);
         const def = npc.request ? g.content.requests[npc.request.kind] : undefined;
         if (npc.request && def?.accepts === 'food') {
           npc.request.progress += n;
@@ -108,6 +110,7 @@ export const peopleCommands: Command[] = [
         tag(npc, 'injured');
         remember(w, npc, { weight: -20, text: 'you beat me bloody and let me live', id: `spared:${npc.id}:${w.day}` });
         g.say(`You step back. ${npc.name} scrambles away, bleeding.`);
+        companionApproves(g, g.getScene(), `you showed ${npc.name} mercy`);
         return;
       }
       if (!pend || pend.kind !== 'mercy') return g.say('There is no one at your mercy.');
@@ -125,6 +128,11 @@ export const peopleCommands: Command[] = [
         news(w, 'hollow', `${npc.name}, chief of the Hollow, is dead.`);
         for (const v of villages(w)) for (const r of npcsAt(w, v.id)) remember(w, r, { weight: 8, text: `you ended ${npc.name} and the Hollow's raids`, id: `chief:${npc.id}`, source: 'hale' });
         g.say(`You end it. ${npc.name} will raid no more.`);
+        const c = companionOf(g);
+        if (c?.traits.includes('kind')) {
+          remember(w, c, { weight: -6, text: `you killed ${npc.name} when they'd yielded`, id: `chiefkill:${npc.id}` });
+          companionSays(g, g.getScene(), '"They\'d given up. You didn\'t have to."');
+        } else if (c) companionSays(g, g.getScene(), '"Good riddance."');
       } else {
         const id = `spared:${npc.id}`;
         npc.opinion = 0;

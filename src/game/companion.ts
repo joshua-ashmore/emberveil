@@ -6,6 +6,7 @@ import type { NPC } from '../engine/types.ts';
 import { clamp, record, remember, tag, untag } from '../engine/world.ts';
 import type { CrimeKind } from './crime.ts';
 import type { Game } from './game.ts';
+import { assignThread } from './bonds.ts';
 import type { Scene } from './scene.ts';
 
 const KEEPS_TOWN_RUNNING = ['elder', 'priest', 'captain', 'healer', 'innkeeper', 'smith', 'peddler'];
@@ -34,6 +35,7 @@ export function recruit(g: Game, n: NPC) {
   g.w.player.companion = n.id;
   n.location = g.w.player.location;
   record(g.w, `${n.name} left ${g.w.locations[n.home]?.name ?? 'home'} to travel with you.`);
+  assignThread(g.w, n);
 }
 
 export function dismiss(g: Game, why: string) {
