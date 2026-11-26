@@ -59,6 +59,12 @@ export function gain(g: Game, it: Item, how: string) {
   g.say(`${how} ${/^[aeiou]/i.test(it.name) ? 'an' : 'a'} ${lc(it.name)} (${itemStats(it)}).`);
 }
 
+/** Highmoor's ore reaches the valley's forges while the pass is open and there are miners to dig it. */
+export function oreFlowing(w: WorldState): boolean {
+  if (!w.locations.highmoor || (w.threats.pass ?? 0) >= 50) return false;
+  return Object.values(w.npcs).some((n) => n.alive && n.role === 'miner' && n.home === 'highmoor' && n.location === 'highmoor');
+}
+
 /** What the smith has on the rack this week — generated, and the same all week. */
 export function smithStock(w: WorldState): Item[] {
   const week = Math.floor(w.day / 7);
@@ -67,6 +73,8 @@ export function smithStock(w: WorldState): Item[] {
   if (typeof cached === 'string') return JSON.parse(cached) as Item[];
   const rng = new Rng({ rngState: (w.seed ^ Math.imul(week + 1, 2654435761)) >>> 0 });
   const stock = [makeItem(w, rng, 1, 'weapon'), makeItem(w, rng, 2, 'weapon'), makeItem(w, rng, 1, 'armor'), makeItem(w, rng, 2, 'armor'), makeItem(w, rng, 2, 'trinket')];
+  // Highmoor iron, when the carts get over the pass: better blades on the rack.
+  if (oreFlowing(w)) stock.push(makeItem(w, rng, 3, 'weapon'), makeItem(w, rng, 3, 'armor'));
   for (const k of Object.keys(w.flags)) if (k.startsWith('stock:')) delete w.flags[k];
   w.flags[key] = JSON.stringify(stock);
   return stock;

@@ -6,7 +6,7 @@ import { Rng } from '../engine/rng.ts';
 import { living } from '../engine/world.ts';
 import { foodPriceAt, priceAt, standing } from './standing.ts';
 import { lawOf } from './crime.ts';
-import { buyFromSmith, gain, sell, smithStock } from './gear.ts';
+import { buyFromSmith, gain, oreFlowing, sell, smithStock } from './gear.ts';
 import type { ShopKind } from './conversation.ts';
 import type { Game } from './game.ts';
 
@@ -80,7 +80,7 @@ export function openShop(g: Game, kind: ShopKind): Shop | undefined {
     return {
       kind,
       title: `${smith.name}'s forge`,
-      blurb: `${discount ? `${smith.name} likes you, and knocks a quarter off.` : `${smith.name} wipes their hands on a leather apron.`} New stock comes in each week.`,
+      blurb: `${discount ? `${smith.name} likes you, and knocks a quarter off.` : `${smith.name} wipes their hands on a leather apron.`} New stock comes in each week.${oreFlowing(w) ? ' "Good Highmoor iron this week — the carts are getting over the pass."' : w.locations.highmoor ? ' "No iron from Highmoor while the brigands hold the pass. Clear the road and I\'ll forge you something worth having."' : ''}`,
       items: items.length ? items : [{ label: 'Nothing on the rack', detail: 'Come back next week', price: 0, enabled: false, why: 'Sold out' }],
       sells,
     };

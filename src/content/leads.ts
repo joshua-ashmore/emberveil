@@ -9,11 +9,26 @@ import { news, record, remember, residents, villages } from '../engine/world.ts'
 interface LeadKind {
   kind: Lead['kind'];
   loc: string;
+  from?: string; // only told in this town
   texts: string[]; // {place}
   hint: string; // what the journal says to do
 }
 
 const KINDS: LeadKind[] = [
+  {
+    kind: 'cache',
+    loc: 'whisperwood',
+    from: 'highmoor',
+    texts: ["A Highmoor miner swears his brother buried a purse of silver in {place}, down in the valley, before he ran off to the Hollow. He never came back for it."],
+    hint: 'search {place} for a Highmoor miner\'s buried silver',
+  },
+  {
+    kind: 'cache',
+    loc: 'pass',
+    from: 'millbrook',
+    texts: ['A carter lost his strongbox on {place} when the brigands jumped him. He says they never found where it rolled.'],
+    hint: 'search {place} for a carter\'s lost strongbox',
+  },
   {
     kind: 'cache',
     loc: 'whisperwood',
@@ -47,7 +62,7 @@ export function leadKnown(w: WorldState, l: Lead): boolean {
 export const openLeads = (w: WorldState) => (w.leads ?? []).filter((l) => !l.done);
 
 export function leadHint(w: WorldState, l: Lead): string {
-  const k = KINDS.find((x) => x.kind === l.kind && x.loc === l.loc) ?? KINDS[0];
+  const k = KINDS.find((x) => x.kind === l.kind && x.loc === l.loc && (!x.from || x.from === l.town)) ?? KINDS.find((x) => x.kind === l.kind && x.loc === l.loc) ?? KINDS[0];
   return k.hint.replace('{place}', w.locations[l.loc]?.name ?? 'the wilds');
 }
 
@@ -79,9 +94,9 @@ export const leadRules: Rule[] = [
     when: ({ w }) => openLeads(w).length < 2,
     fire({ w, rng }) {
       const open = openLeads(w);
-      const choices = KINDS.filter((k) => w.locations[k.loc] && !open.some((l) => l.kind === k.kind && l.loc === k.loc));
+      const choices = KINDS.filter((k) => w.locations[k.loc] && (!k.from || w.locations[k.from]) && !open.some((l) => l.kind === k.kind && l.loc === k.loc));
       const k = rng.pick(choices);
-      const town = rng.pick(villages(w));
+      const town = k?.from ? w.locations[k.from] : rng.pick(villages(w));
       if (!k || !town) return;
       const text = rng.pick(k.texts)!.replace('{place}', w.locations[k.loc].name);
       const id = (w.flags.leadSeq = Number(w.flags.leadSeq ?? 0) + 1) as number;

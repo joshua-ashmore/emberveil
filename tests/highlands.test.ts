@@ -40,3 +40,19 @@ test('an old save gains the Greyfells', () => {
   content.upgrade!(w);
   assert.ok(w.locations.highmoor && w.locations.millbrook.exits.some((e) => e.to === 'pass'));
 });
+
+test('the valleys are bound together: Highmoor iron at the forge while the pass is open, the drake strays if ignored', async () => {
+  const { oreFlowing, smithStock } = await import('../src/game/gear.ts');
+  const { runDay } = await import('../src/engine/sim.ts');
+  const g = newGame(8);
+  g.w.threats.pass = 10;
+  assert.ok(oreFlowing(g.w));
+  const open = smithStock(g.w).length;
+  g.w.threats.pass = 80;
+  for (const k of Object.keys(g.w.flags)) if (k.startsWith('stock:')) delete g.w.flags[k];
+  assert.ok(!oreFlowing(g.w));
+  assert.ok(smithStock(g.w).length < open, 'fewer, plainer blades with the pass closed');
+  g.w.threats.drake = 95;
+  for (let d = 0; d < 60; d++) runDay(g.w, content);
+  assert.ok(g.w.news.some((n) => /over the hills from the Greyfells/.test(n.text)), 'the drake came over the pass');
+});

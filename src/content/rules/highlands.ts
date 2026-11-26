@@ -32,6 +32,21 @@ export const highlandRules: Rule[] = [
     },
   },
   {
+    // Left alone long enough, the drake goes further afield: over the pass, to the valley's flocks.
+    id: 'drake-over-the-pass',
+    scope: 'world',
+    cooldown: 12,
+    chance: 0.25,
+    when: ({ w }) => !!w.locations.highmoor && !w.flags.drakeSlain && (w.threats.drake ?? 0) >= 75,
+    fire({ w, rng }) {
+      const target = rng.pick(['millbrook', 'ashford'].filter((id) => w.locations[id]))!;
+      const l = w.locations[target];
+      l.food = clamp(l.food - rng.int(4, 9));
+      l.safety = clamp(l.safety - 5);
+      news(w, target, `A drake came over the hills from the Greyfells in the night and took sheep from the ${target === 'ashford' ? 'high fields' : 'water meadows'}. They say it's Highmoor's drake, grown bold.`);
+    },
+  },
+  {
     // Brigands drift back onto a road nobody walks with a sword.
     id: 'pass-brigands',
     scope: 'world',
@@ -41,9 +56,14 @@ export const highlandRules: Rule[] = [
       if ((w.threats.pass ?? 0) > 30) delete w.flags.passCleared;
       const h = w.locations.highmoor;
       if (!h) return;
-      // The road is Highmoor's lifeline: ore out, grain in.
-      if ((w.threats.pass ?? 0) < 50) (h.food = clamp(h.food + 0.4), (h.prosperity = clamp(h.prosperity + 0.05)));
-      else h.prosperity = clamp(h.prosperity - 0.1);
+      // The road is Highmoor's lifeline: ore out, grain in. Millbrook's market does well from it too.
+      const mb = w.locations.millbrook;
+      if ((w.threats.pass ?? 0) < 50) {
+        h.food = clamp(h.food + 0.4);
+        h.prosperity = clamp(h.prosperity + 0.05);
+        if (mb && mb.food > 40) mb.food = clamp(mb.food - 0.2);
+        if (mb) mb.prosperity = clamp(mb.prosperity + 0.04);
+      } else h.prosperity = clamp(h.prosperity - 0.1);
     },
   },
   {
