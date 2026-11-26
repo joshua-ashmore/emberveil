@@ -347,6 +347,81 @@ export class MapView {
     return { x: p.fx + (p.x - p.fx) * e, y: p.fy + (p.y - p.fy) * e };
   }
 
+  /** How bright a flame burns this instant: lamps waver, fires leap, each in its own time. */
+  private flicker(l: { x: number; y: number; kind?: string }, t: number): number {
+    if (this.still) return 1;
+    const k = l.x * 1.7 + l.y * 2.3;
+    if (l.kind === 'fire') return 0.9 + 0.06 * Math.sin(t / 90 + k) + 0.04 * Math.sin(t / 37 + k * 3);
+    if (l.kind === 'lamp' || l.kind === 'lantern') return 0.95 + 0.03 * Math.sin(t / 210 + k) + 0.02 * Math.sin(t / 71 + k * 2);
+    return 0.94 + 0.06 * Math.sin(t / 140 + l.x);
+  }
+
+  /** Where the flame itself sits, in pixels: a street lamp's is up on its post, a lantern's on its hook. */
+  private flameAt(l: { kind?: string }, x: number, y: number, cw: number, ch: number): [number, number] {
+    if (l.kind === 'lamp') return [x, y - ch * 0.75];
+    if (l.kind === 'lantern') return [x + cw * 0.16, y - ch * 0.25];
+    return [x, y];
+  }
+
+  /**
+   * Warm light over the darkness: an amber pool on the ground round each lamp, lantern and fire, a bright
+   * halo round the flame, wet cobbles shining under the lamps in the rain, and moths about the lamps.
+   */
+  private drawGlows(ctx: CanvasRenderingContext2D, t: number, darkness: number, cx: (x: number) => number, cy: (y: number) => number, cw: number, ch: number) {
+    if (!this.art) return;
+    const strength = Math.min(1, darkness / 0.55);
+    const wet = this.weather === 'rain' || this.weather === 'storm';
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (const l of this.air.lights) {
+      if (!l.kind) continue;
+      const f = this.flicker(l, t);
+      const x = cx(l.x);
+      const y = cy(l.y);
+      const [fx, fy] = this.flameAt(l, x, y, cw, ch);
+      const fire = l.kind === 'fire';
+      // The pool on the ground.
+      const r = l.r * cw * 1.05 * f;
+      const pool = ctx.createRadialGradient(fx, (fy + y) / 2, 0, x, y, r);
+      pool.addColorStop(0, `rgba(255, ${fire ? 140 : 176}, ${fire ? 60 : 92}, ${0.42 * strength * f})`);
+      pool.addColorStop(0.5, `rgba(255, ${fire ? 110 : 150}, 70, ${0.18 * strength * f})`);
+      pool.addColorStop(1, 'rgba(255, 140, 60, 0)');
+      ctx.fillStyle = pool;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      // The halo round the flame.
+      if (!fire) {
+        const h = cw * (l.kind === 'lamp' ? 0.85 : 0.6) * f;
+        const halo = ctx.createRadialGradient(fx, fy, 0, fx, fy, h);
+        halo.addColorStop(0, `rgba(255, 236, 170, ${0.85 * strength})`);
+        halo.addColorStop(0.35, `rgba(255, 196, 110, ${0.35 * strength})`);
+        halo.addColorStop(1, 'rgba(255, 170, 80, 0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(fx - h, fy - h, h * 2, h * 2);
+      }
+      // In the rain, a long smear of light on the wet ground below the lamp.
+      if (wet && l.kind === 'lamp') {
+        ctx.fillStyle = `rgba(255, 190, 110, ${0.32 * strength * f})`;
+        for (let k = 0; k < 4; k++) {
+          const w = cw * (0.5 - k * 0.1);
+          ctx.fillRect(x - w / 2 + Math.sin(t / 160 + k) * 1.5, y + ch * 0.35 + k * ch * 0.18, w, Math.max(1, ch * 0.08));
+        }
+      }
+    }
+    ctx.restore();
+    // Moths, round the street lamps on dry nights.
+    if (this.still || wet || this.weather === 'snow' || seasonOfDay(this.scene?.g.w.day ?? 0) === 'winter') return;
+    ctx.fillStyle = `rgba(255, 244, 214, ${0.8 * strength})`;
+    for (const l of this.air.lights) {
+      if (l.kind !== 'lamp') continue;
+      const [fx, fy] = this.flameAt(l, cx(l.x), cy(l.y), cw, ch);
+      for (let i = 0; i < 3; i++) {
+        const a = t / (260 + i * 70) + i * 2.1 + l.x;
+        const rr = cw * (0.32 + 0.12 * Math.sin(t / 400 + i));
+        ctx.fillRect(Math.round(fx + Math.cos(a) * rr), Math.round(fy + Math.sin(a * 1.3) * rr * 0.7), 1.5, 1.5);
+      }
+    }
+  }
+
   private frame(t: number) {
     this.raf = 0;
     if (!this.scene) return;
@@ -480,9 +555,10 @@ export class MapView {
       dctx.globalAlpha = 1;
       dctx.globalCompositeOperation = 'destination-out';
       for (const l of this.air.lights) {
-        const flicker = this.still ? 1 : 0.94 + 0.06 * Math.sin(t / 140 + l.x);
+        const flicker = this.flicker(l, t);
         const r = l.r * cw * 1.25 * flicker;
-        const g = dctx.createRadialGradient(cx(l.x), cy(l.y), 0, cx(l.x), cy(l.y), r);
+        const [lx, ly] = this.flameAt(l, cx(l.x), cy(l.y), cw, ch);
+        const g = dctx.createRadialGradient(lx, ly, 0, cx(l.x), cy(l.y), r);
         g.addColorStop(0, 'rgba(0,0,0,1)');
         g.addColorStop(0.55, 'rgba(0,0,0,0.75)');
         g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -501,6 +577,7 @@ export class MapView {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(this.dark, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.drawGlows(ctx, t, darkness, cx, cy, cw, ch);
     }
 
     // Weather.

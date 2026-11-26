@@ -245,8 +245,8 @@ export function decorate(scene: Scene) {
 }
 
 /** Lamps lit from dusk to dawn. */
-export function lampLights(scene: Scene): Array<Point & { r: number }> {
-  const out: Array<Point & { r: number }> = [];
-  for (const [i, p] of scene.props) if (p.kind === 'lamp') out.push({ x: i % scene.grid.w, y: Math.floor(i / scene.grid.w), r: 3.2 });
+export function lampLights(scene: Scene): Array<Point & { r: number; kind: 'lamp' }> {
+  const out: Array<Point & { r: number; kind: 'lamp' }> = [];
+  for (const [i, p] of scene.props) if (p.kind === 'lamp') out.push({ x: i % scene.grid.w, y: Math.floor(i / scene.grid.w), r: 3.4, kind: 'lamp' });
   return out;
 }

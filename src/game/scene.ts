@@ -93,7 +93,8 @@ export interface Ambient {
   smoke: Point[];
   sparks: Point[];
   embers: Point[];
-  lights: Array<Point & { r: number }>;
+  /** Pools of light; `kind` warms them and says where the flame sits (a lamp's is up on its post). */
+  lights: Array<Point & { r: number; kind?: 'lamp' | 'lantern' | 'fire' }>;
   /** Indoors: how dark it is away from the lights (0 = broad day). */
   darkness?: number;
 }

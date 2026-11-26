@@ -311,20 +311,20 @@ export function ambient(scene: Scene): Ambient {
       if (hearth) out.smoke.push({ x: top.x, y: top.y - 1 });
       if (occupied && outdoorsDark && h < 23) {
         const door = [...scene.buildings[pt]].map((i) => ({ x: i % scene.grid.w, y: Math.floor(i / scene.grid.w) })).find((p) => scene.grid.get(p.x, p.y) === '+');
-        if (door) out.lights.push({ ...door, r: 2.5 });
+        if (door) out.lights.push({ ...door, r: 2.5, kind: 'fire' });
       }
     }
     if (scene.forgeLit() && scene.chimneys.g && scene.doors.g) {
       out.sparks.push({ x: scene.chimneys.g.x, y: scene.chimneys.g.y - 1 });
-      out.lights.push({ ...scene.doors.g, r: 3.5 }); // the glow of the forge through its open door
+      out.lights.push({ ...scene.doors.g, r: 3.5, kind: 'fire' }); // the glow of the forge through its open door
     }
-    if (scene.festive && scene.points[scene.town!.social]) out.lights.push({ ...scene.points[scene.town!.social], r: 5 });
+    if (scene.festive && scene.points[scene.town!.social]) out.lights.push({ ...scene.points[scene.town!.social], r: 5, kind: 'fire' });
     // Lanterns by the well and the market stalls.
     if (outdoorsDark)
       scene.grid.cells.forEach((c, i) => {
         const x = i % scene.grid.w;
         const y = Math.floor(i / scene.grid.w);
-        if (c === 'o' || (c === 'S' && (x + y) % 2 === 0)) out.lights.push({ x, y, r: 2.6 });
+        if (c === 'o' || (c === 'S' && (x + y) % 2 === 0)) out.lights.push({ x, y, r: 2.6, kind: 'lantern' });
       });
     if (outdoorsDark) out.lights.push(...lampLights(scene));
   }
@@ -333,7 +333,7 @@ export function ambient(scene: Scene): Ambient {
       if (c !== 'x') return;
       const p = { x: i % scene.grid.w, y: Math.floor(i / scene.grid.w) };
       out.smoke.push(p);
-      out.lights.push({ ...p, r: 5 });
+      out.lights.push({ ...p, r: 5, kind: 'fire' });
       out.sparks.push(p);
     });
   }

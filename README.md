@@ -233,7 +233,9 @@ longhouse and smokehouse…), the same every visit.
   layers — skin, build, hair, beard, clothes, and whatever their work puts on them. People face the way
   they walk (front, back and side) with a two-step stride; a blow lunges and the struck flash white.
   Pixel rain splashes, snow drifts, smoke rises in puffs, rings spread on the water; at night windows glow
-  where someone's home, and street lamps along the roads and lanterns by the well and stalls light the way.
+  where someone's home, and street lamps along the roads and lanterns by the well and stalls light the way:
+  warm, gently wavering pools of amber light, a halo round each flame, moths about the lamps on summer
+  nights, and the wet ground shining under them in the rain.
 - **Towns full of things** (`src/game/scene/props.ts`): street lamps, a signpost at each road out,
   benches and a notice board in the square, and round every building what its trade leaves about — kegs
   and tables at the inn, an anvil and quenching trough at the forge, a haycart at the barn, herb beds at
