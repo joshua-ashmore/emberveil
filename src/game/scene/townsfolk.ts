@@ -11,6 +11,7 @@ import { initial, manhattan, WORK } from './util.ts';
 import { beingRebuilt, emergeAll, goIn, roofOver, wantBuilding } from './buildings.ts';
 import type { Scene, Actor } from '../scene.ts';
 import { nextLamp, onRounds, tendLamp } from './lamps.ts';
+import { bonfireLit } from './look.ts';
 import { firefight, onFireDuty } from './fire.ts';
 
 export function homeOf(scene: Scene, n: NPC): string {
@@ -77,6 +78,7 @@ export function activity(scene: Scene, n: NPC): { spot: string; label: string } 
   if (h < 6 + late || h >= 22.5 - (n.age > 60 ? 1.5 : 0) + late) return { spot: home, label: 'asleep' };
   if (h < 7 + late) return { spot: home, label: 'having breakfast' };
   if (scene.funeral && h >= 10 && h < 12 && has('y')) return { spot: 'y', label: 'at the funeral' };
+  if (bonfireLit(scene) && h < 22.5 + late && (n.age < 70 || h < 21)) return { spot: outdoors(scene), label: n.traits.includes('child') ? 'running round the bonfire' : 'at the bonfire' };
   if (w.flags[`wedding:${scene.loc}`] === w.day && h >= 11 && h < 15) return { spot: t.social, label: 'at the wedding feast' };
   if (scene.feudScene && scene.turnNo < scene.feudScene.until) return { spot: t.social, label: 'watching the quarrel' };
   const out = outdoors(scene);

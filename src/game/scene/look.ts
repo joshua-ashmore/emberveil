@@ -3,13 +3,13 @@
 import type { PickupKind } from '../../engine/map.ts';
 import { feudsOf, is, living, otherSide, partnerIn, romanceOf } from '../../engine/world.ts';
 import { foodPriceAt } from '../standing.ts';
-import { dayOfSeason, seasonOf } from '../../content/rules/calendar.ts';
+import { darkOut, dayOfSeason, isBonfireDay, seasonOf } from '../../content/rules/calendar.ts';
 import { feelingWord } from '../conversation.ts';
 import { cap, hash, NEIGHBOURS8, WALLS, bar, CRITTER_NAMES } from './util.ts';
 import { whoInside } from './buildings.ts';
 import { ambientInside, describeInside, terrainInside } from './interior.ts';
 import type { Scene, Actor, Cell, Drawable, Ambient, Tone } from '../scene.ts';
-import { PROP_GLYPH, lampLights, propWords } from './props.ts';
+import { PROP_GLYPH, bonfireAt, festoons, lampLights, propWords } from './props.ts';
 import { burningAt, flames } from './fire.ts';
 
 /** Words for whatever is at (x, y) — and, where the simulation explains it, why it is that way. */
@@ -300,7 +300,7 @@ export function ambient(scene: Scene): Ambient {
   const out: Ambient = { smoke: [], sparks: [], embers: [], lights: [] };
   const h = scene.hour;
   if (scene.kind === 'interior') return ambientInside(scene);
-  const outdoorsDark = scene.kind !== 'dungeon' && (scene.night || h < 7 || h >= 19);
+  const outdoorsDark = scene.kind !== 'dungeon' && (scene.night || darkOut(w.day, w.minute));
   if (scene.kind === 'town') {
     for (const [pt, top] of Object.entries(scene.chimneys)) {
       const burned = w.flags[`burned:${scene.loc}:${pt}`];
@@ -336,8 +336,18 @@ export function ambient(scene: Scene): Ambient {
         if (c === 'o' || (c === 'S' && (x + y) % 2 === 0)) out.lights.push({ x, y, r: 2.6, kind: 'lantern' });
       });
     if (outdoorsDark) out.lights.push(...lampLights(scene));
+    // Fair-day lanterns strung across the green.
+    if (outdoorsDark) for (const i of festoons(scene)) if (i % 2 === 0) out.lights.push({ x: i % scene.grid.w, y: Math.floor(i / scene.grid.w), r: 1.6, kind: 'lantern' });
+    // Bonfire night.
+    const fire = bonfireLit(scene) ? bonfireAt(scene) : undefined;
+    if (fire) {
+      (out.flames ??= []).push({ ...fire, heat: 90 }, { x: fire.x, y: fire.y, heat: 70 });
+      out.smoke.push({ x: fire.x, y: fire.y - 1 });
+      out.sparks.push(fire, fire);
+      out.lights.push({ ...fire, r: 7, kind: 'fire' });
+    }
     if (scene.blazes.size) {
-      out.flames = flames(scene);
+      out.flames = [...(out.flames ?? []), ...flames(scene)];
       for (const f of out.flames) {
         if (hash(f.x, f.y) % 2 === 0) out.smoke.push({ x: f.x, y: f.y - 1 });
         if (f.heat > 30) out.sparks.push(f);
@@ -356,6 +366,13 @@ export function ambient(scene: Scene): Ambient {
   }
   if (outdoorsDark) out.lights.push({ x: scene.px, y: scene.py, r: scene.kind === 'town' ? 4.5 : 3.5 });
   return out;
+}
+
+/** Bonfire night, after dark until late. */
+export function bonfireLit(scene: Scene): boolean {
+  const w = scene.g.w;
+  const h = w.minute / 60;
+  return scene.kind === 'town' && isBonfireDay(w.day) && h >= 18 && h < 23.5 && !['rain', 'storm', 'snow'].includes(w.weather);
 }
 
 /** Text-only rendering, for tools and tests. */

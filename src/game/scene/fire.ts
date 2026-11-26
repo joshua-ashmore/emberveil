@@ -9,7 +9,7 @@ import type { Point } from '../../engine/map.ts';
 import { DIRS } from '../../engine/map.ts';
 import type { NPC } from '../../engine/types.ts';
 import { clamp, is, living, news, record, remember } from '../../engine/world.ts';
-import { seasonOf } from '../../content/rules/calendar.ts';
+import { dayOfSeason, seasonOf } from '../../content/rules/calendar.ts';
 import { commitCrime, lawOf } from '../crime.ts';
 import { blameSomeone } from '../../content/arson.ts';
 import { roofOver } from './buildings.ts';
@@ -38,7 +38,14 @@ const WORDS: Partial<Record<PropKind, string>> = {
 
 const keyOf = (b: { cell?: number; pt?: string }) => (b.pt ? `b:${b.pt}` : `c:${b.cell}`);
 const wet = (scene: Scene) => ['rain', 'storm', 'snow'].includes(scene.g.w.weather);
-const fieldsBurn = (scene: Scene) => seasonOf(scene.g.w.day) !== 'winter' && !wet(scene);
+/** Late summer and autumn, the fields stand dry and ready to go up; spring's green shoots won't catch. */
+const fieldsBurn = (scene: Scene) => ['summer', 'autumn'].includes(seasonOf(scene.g.w.day)) && !wet(scene);
+/** How readily things burn this time of year: tinder-dry by late summer, damp in spring, cold in winter. */
+export function dryness(day: number): number {
+  const s = seasonOf(day);
+  if (s === 'summer') return dayOfSeason(day) > 14 ? 1.45 : 1.15;
+  return { spring: 0.65, autumn: 1, winter: 0.6 }[s];
+}
 
 /** What would burn at (x, y), if anything. */
 export function burnable(scene: Scene, x: number, y: number): (Omit<Blaze, 'heat'> & { name: string }) | undefined {
@@ -239,8 +246,9 @@ export function fireTurn(scene: Scene) {
   if ([...scene.blazes.values()].some((b) => b.set)) scene.fireSetByYou = true;
   const rng = scene.g.rng;
   const damp = wet(scene) ? 7 : 0;
+  const dry = dryness(scene.g.w.day);
   for (const b of [...scene.blazes.values()]) {
-    b.heat += (b.pt ? 2.5 : 6) - damp;
+    b.heat += (b.pt ? 2.5 : 6) * dry - damp;
     if (b.heat <= 0) {
       out(scene, b);
       continue;
@@ -253,7 +261,7 @@ export function fireTurn(scene: Scene) {
         if (!t || burningAt(scene, q.x, q.y)) continue;
         const crop = t.cell !== undefined && !scene.props.has(t.cell);
         const chance = t.pt ? 0.025 : crop ? (b.pt ? 0.02 : 0.1) : b.pt ? 0.03 : 0.05;
-        if (rng.chance(chance)) ignite(scene, { x: t.x, y: t.y, cell: t.cell, pt: t.pt, set: b.set, seen: b.seen });
+        if (rng.chance(chance * dry)) ignite(scene, { x: t.x, y: t.y, cell: t.cell, pt: t.pt, set: b.set, seen: b.seen });
       }
     }
     if (b.heat >= 100) burnOut(scene, b);

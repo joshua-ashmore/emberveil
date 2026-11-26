@@ -317,3 +317,43 @@ export function lampLights(scene: Scene): Array<Point & { r: number; kind: 'lamp
   for (const [i, p] of scene.props) if (p.kind === 'lamp' && scene.lit.has(i)) out.push({ x: i % scene.grid.w, y: Math.floor(i / scene.grid.w), r: 3.4, kind: 'lamp' });
   return out;
 }
+
+const strings = new WeakMap<Scene, { key: string; cells: Set<number> }>();
+/** On fair days and wedding days: strings of lanterns across the gathering place. */
+export function festoons(scene: Scene): Set<number> {
+  if (scene.kind !== 'town' || !scene.festive) return new Set();
+  const key = `${scene.g.w.day}`;
+  const had = strings.get(scene);
+  if (had?.key === key) return had.cells;
+  const g = scene.grid;
+  const t = scene.town!;
+  const spot = scene.points[t.buildings[t.social] ? (scene.points.s && !t.buildings.s ? 's' : 'w') : t.social] ?? scene.points.w;
+  const cells = new Set<number>();
+  if (spot) {
+    for (let dy = -4; dy <= 4; dy++) {
+      for (let dx = -6; dx <= 6; dx++) {
+        const x = spot.x + dx;
+        const y = spot.y + dy;
+        if (!g.inside(x, y) || scene.cellBuilding.has(g.idx(x, y)) || !scene.passable(x, y)) continue;
+        if ((dy === -3 || dy === 1) && Math.abs(dx) <= 5) cells.add(g.idx(x, y)); // two strings, across and across
+      }
+    }
+  }
+  strings.set(scene, { key, cells });
+  return cells;
+}
+
+/** Bonfire night: where the fire is built, on the green or by the well. */
+export function bonfireAt(scene: Scene): Point | undefined {
+  const g = scene.g.w;
+  const t = scene.town;
+  if (!t) return undefined;
+  const spot = scene.points[t.buildings[t.social] ? (scene.points.s && !t.buildings.s ? 's' : 'w') : t.social] ?? scene.points.w;
+  if (!spot) return undefined;
+  void g;
+  for (const [dx, dy] of [[3, 2], [-3, 2], [3, -2], [-3, -2], [0, 3], [4, 0], [-4, 0]]) {
+    const p = { x: spot.x + dx, y: spot.y + dy };
+    if (scene.passable(p.x, p.y) && !scene.cellBuilding.has(scene.grid.idx(p.x, p.y)) && !scene.isExit(p.x, p.y)) return p;
+  }
+  return undefined;
+}

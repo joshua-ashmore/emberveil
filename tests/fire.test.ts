@@ -28,7 +28,7 @@ test('street lamps are lit at night and out by day, and you can light or snuff o
 });
 
 test('the lamplighter goes round at dusk lighting the lamps', () => {
-  const g = newGame(52, 'ashford', 18 * 60 + 40);
+  const g = newGame(52, 'ashford', 19 * 60 + 10);
   const s = g.getScene()!;
   assert.equal(s.lit.size, 0);
   const keeper = lamplighter(s)!;
@@ -38,7 +38,7 @@ test('the lamplighter goes round at dusk lighting the lamps', () => {
 });
 
 test('waiting through the evening, the lamplighter still gets round every lamp', () => {
-  const g = newGame(56, 'ashford', 18 * 60 + 30);
+  const g = newGame(56, 'ashford', 19 * 60);
   const s = g.getScene()!;
   const all = lampCells(s).length;
   for (let i = 0; i < 18 && s.lit.size < all; i++) g.perform(() => s.wait()); // ten minutes a go: three hours

@@ -4,7 +4,7 @@
 
 import type { NPC } from '../engine/types.ts';
 import { clamp, remember } from '../engine/world.ts';
-import { seasonOf } from '../content/rules/calendar.ts';
+import { duskHour, seasonOf } from '../content/rules/calendar.ts';
 import type { Game } from './game.ts';
 import { lampCells, lamplighter } from './scene/lamps.ts';
 
@@ -61,7 +61,7 @@ export function jobsFor(g: Game, n: NPC): Array<{ key: string; label: string; en
   }
   // The lamp rounds, at dusk.
   const scene = g.mapMode ? g.getScene() : undefined;
-  if (scene?.kind === 'town' && lamplighter(scene)?.id === n.id && h >= 17.5 && h < 21 && !g.w.flags[`lampjob:${scene.loc}`] && lampCells(scene).some((i) => !scene.lit.has(i))) {
+  if (scene?.kind === 'town' && lamplighter(scene)?.id === n.id && h >= duskHour(g.w.day) - 1.5 && h < 21 && !g.w.flags[`lampjob:${scene.loc}`] && lampCells(scene).some((i) => !scene.lit.has(i))) {
     out.push({ key: 'job:lamps', label: `"Let me do the lamp rounds tonight." [Light every street lamp before eleven: 4 gold]`, enabled: n.opinion >= -20 });
   }
   return out;
@@ -108,5 +108,5 @@ export function lampJobCheck(g: Game) {
 /** Past eleven (or morning already): the night's rounds are over. */
 export const lampJobLapsed = (g: Game) => {
   const h = g.w.minute / 60;
-  return h >= 23 || h < 17;
+  return h >= 23 || h < duskHour(g.w.day) - 1.5;
 };

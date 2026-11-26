@@ -5,6 +5,7 @@ import { nextStep } from '../game/guide.ts';
 import { whyNot } from '../game/companion.ts';
 import { content } from '../content/index.ts';
 import { Game } from '../game/game.ts';
+import { dawnHour, duskHour } from '../content/rules/calendar.ts';
 import type { Scene } from '../game/scene.ts';
 import { bar, h } from './dom.ts';
 import { closeModal, modalKey, modalOpen, openModal } from './modal.ts';
@@ -341,12 +342,89 @@ function showSaves() {
           },
         }, 'Save to a file'),
         h('button', { class: 'act', onclick: () => file.click() }, 'Load from a file…'),
+        h('button', { class: 'act', disabled: !readNotes().length, onclick: () => (closeModal(), showNote()) }, `Notes (${readNotes().length})…`),
         file,
         h('button', { class: 'act', onclick: closeModal }, 'Close'),
       ),
     ],
     { label: 'Saves' },
   );
+}
+
+// ---------- Playtest notes ----------
+
+const NOTES = 'emberveil:notes';
+interface Note { at: number; text: string; day: number; clock: string; place: string; pos?: { x: number; y: number; inside?: string }; save?: string }
+const readNotes = (): Note[] => {
+  try {
+    return JSON.parse(store.get(NOTES) ?? '[]') as Note[];
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * N: jot down what you think, right now. The note keeps the moment with it — the day, the hour, where you
+ * stand, and the whole game as it is — so whoever reads it can load that exact world and see for themselves.
+ */
+function showNote() {
+  const box = h('textarea', { rows: 5, placeholder: 'What did you notice? (Something odd, dull, confusing, lovely…)', style: 'width:100%;font:inherit;padding:8px;box-sizing:border-box' }) as HTMLTextAreaElement;
+  const notes = readNotes();
+  const keep = () => {
+    const text = box.value.trim();
+    if (!text) return closeModal();
+    const scene = game.getScene();
+    const note: Note = {
+      at: Date.now(), text, day: game.w.day, clock: game.clock, place: game.here.name,
+      pos: scene ? { x: scene.px, y: scene.py, inside: game.w.player.inside } : undefined,
+      save: game.toJSON(),
+    };
+    const all = [...readNotes(), note].slice(-30);
+    // Saves are big: if storage is full, keep the words and drop the oldest saves.
+    let ok = store.set(NOTES, JSON.stringify(all));
+    for (let i = 0; !ok && i < all.length - 1; i++) {
+      delete all[i].save;
+      ok = store.set(NOTES, JSON.stringify(all));
+    }
+    if (!ok) (delete note.save, (ok = store.set(NOTES, JSON.stringify(all))));
+    closeModal();
+    log([ok ? `Noted (${all.length} so far). Thank you — Saves → "Download notes" sends them all.` : 'Could not keep the note — browser storage is unavailable.']);
+  };
+  const download = () => {
+    const blob = new Blob([JSON.stringify(readNotes(), null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `emberveil-notes-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+  };
+  openModal(
+    [
+      h('h2', { text: 'A note for the maker' }),
+      h('p', { class: 'p-sub', text: `Day ${game.w.day}, ${game.clock} · ${game.here.name}. The note keeps this exact moment (and the whole game) with it.` }),
+      box,
+      h(
+        'div',
+        { class: 'p-actions' },
+        h('button', { class: 'act', 'data-choice': true, onclick: keep }, 'Keep this note'),
+        h('button', { class: 'act', disabled: !notes.length, onclick: download }, `Download notes (${notes.length})`),
+        h('button', {
+          class: 'act',
+          disabled: !notes.length,
+          onclick: () => {
+            if (!window.confirm(`Delete all ${notes.length} notes?`)) return;
+            store.remove(NOTES);
+            closeModal();
+            log(['Notes cleared.']);
+          },
+        }, 'Clear notes'),
+        h('button', { class: 'act', onclick: closeModal }, 'Close'),
+      ),
+    ],
+    { label: 'A note for the maker' },
+  );
+  setTimeout(() => box.focus(), 0);
 }
 
 function checkHints(scene?: Scene) {
@@ -413,9 +491,11 @@ function timeWords(minute: number) {
   if (hr < 21) return 'Evening';
   return 'Night';
 }
-function phase(minute: number) {
-  const hr = Math.floor(minute / 60);
-  return hr < 5 || hr >= 21 ? 'night' : hr < 7 ? 'dawn' : hr >= 18 ? 'dusk' : 'day';
+function phase(minute: number, day = game.w.day) {
+  const hr = minute / 60;
+  const dusk = duskHour(day);
+  const dawn = dawnHour(day);
+  return hr < dawn - 0.5 || hr >= dusk + 2.5 ? 'night' : hr < dawn + 1 ? 'dawn' : hr >= dusk ? 'dusk' : 'day';
 }
 
 function button(label: string, title: string, onClick: () => void) {
@@ -690,7 +770,7 @@ document.addEventListener('keydown', (e) => {
     scene.prompt = undefined;
     return log(['You stay where you are.']);
   }
-  const panels: Record<string, () => void> = { g: showGoTo, j: () => showJournal(ctx), i: () => showBag(ctx), m: () => showWorldMap(ctx), '?': showHelp, o: showSettings, '`': () => showDev(ctx) };
+  const panels: Record<string, () => void> = { n: showNote, g: showGoTo, j: () => showJournal(ctx), i: () => showBag(ctx), m: () => showWorldMap(ctx), '?': showHelp, o: showSettings, '`': () => showDev(ctx) };
   if (panels[key]) {
     e.preventDefault();
     return panels[key]();
@@ -706,6 +786,7 @@ document.addEventListener('keydown', (e) => {
       [sound.enabled ? 'Turn sound off' : 'Turn sound on', toggleSound],
       [view.look === 'art' ? 'Switch to ink glyphs' : 'Switch to pictures', toggleLook],
       ['Go to a place in town… (G)', showGoTo],
+      ['Write a note for the maker… (N)', showNote],
     ]);
   }
   if (!scene) return;

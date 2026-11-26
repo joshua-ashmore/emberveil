@@ -400,6 +400,7 @@ export function showHelp() {
       ['F', 'Strike a flint: set fire to what’s beside you (asks first)'],
       ['Enter', 'Actions: talk, trade, pick a pocket, or worse'],
       ['/', 'Type a command (try “help” there)'],
+      ['N', 'Write a note for the maker — it keeps this moment and the whole game with it'],
       ['Y / N', 'Answer a prompt'],
     ]],
     ['Panels', [

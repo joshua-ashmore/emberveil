@@ -10,6 +10,7 @@ import { living, remember } from '../../engine/world.ts';
 import { witnesses } from '../crime.ts';
 import type { Scene, Actor } from '../scene.ts';
 import { manhattan } from './util.ts';
+import { dawnHour, duskHour } from '../../content/rules/calendar.ts';
 import { lampJobCheck, lampJobLapsed } from '../jobs.ts';
 
 const WHO = ['labourer', 'apprentice', 'guard', 'farmhand', 'carter', 'netmaker', 'peddler', 'miner', 'shepherd', 'woodcutter', 'fisher', 'hunter'];
@@ -33,8 +34,9 @@ const hourOf = (scene: Scene) => scene.g.w.minute / 60;
 /** Which way the lamps should be going right now: lit at dusk, out at dawn, otherwise left alone. */
 export function lampDuty(scene: Scene): 'light' | 'snuff' | undefined {
   const h = hourOf(scene);
-  if (h >= 18.5 && h < 23) return 'light';
-  if (h >= 6 && h < 9) return 'snuff';
+  const day = scene.g.w.day;
+  if (h >= duskHour(day) - 0.5 && h < 23) return 'light';
+  if (h >= dawnHour(day) + 0.5 && h < dawnHour(day) + 3) return 'snuff';
   return undefined;
 }
 
@@ -47,8 +49,8 @@ export function settleLamps(scene: Scene) {
   const now = w.day * 1440 + w.minute;
   const all = lampCells(scene);
   const h = hourOf(scene);
-  const night = h >= 19.5 || h < 6;
-  const day = h >= 9 && h < 18;
+  const night = h >= duskHour(w.day) + 1 || h < dawnHour(w.day);
+  const day = h >= dawnHour(w.day) + 3 && h < duskHour(w.day) - 0.5;
   const keeper = lamplighter(scene);
   let lit: number[];
   if (mem.lamps === undefined) lit = night && keeper ? all : [];
@@ -78,7 +80,7 @@ export function playerToggle(scene: Scene, i: number) {
   const on = !scene.lit.has(i);
   setLamp(scene, i, on);
   if (on) lampJobCheck(scene.g);
-  const dark = scene.night || hourOf(scene) >= 18.5 || hourOf(scene) < 6;
+  const dark = scene.night || hourOf(scene) >= duskHour(scene.g.w.day) || hourOf(scene) < dawnHour(scene.g.w.day);
   if (on) return scene.g.say(dark ? 'You open the little glass door and light the lamp. Warm light spills over the street.' : 'You light the lamp. It looks pale and small in the daylight.');
   scene.g.say(dark ? 'You pinch out the wick. The street goes dark around you.' : 'You put out the lamp.');
   if (!dark) return;

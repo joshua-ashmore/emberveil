@@ -3,10 +3,11 @@
 // floorboards, rugs, and every piece of furniture drawn facing the way it stands.
 
 import type { Cell, Scene } from '../../game/scene.ts';
-import { seasonOf } from '../../content/rules/calendar.ts';
+import { darkOut, seasonOf } from '../../content/rules/calendar.ts';
 import { kindOf, rebuildStage } from '../../game/scene/buildings.ts';
 import { C, Pix, mix, noise, sprite } from './pixels.ts';
 import { propArt } from './props.ts';
+import { festoons } from '../../game/scene/props.ts';
 
 export interface Layer {
   img: HTMLCanvasElement;
@@ -978,9 +979,10 @@ export function artCell(scene: Scene, x: number, y: number, c: Cell, frame: numb
     const cobble = scene.kind === 'town' && [-1, 0, 1].every((dy) => [-1, 0, 1].every((dx) => PATHISH.has(at(dx, dy)) || at(dx, dy) === ' '));
     base(path(m, cobble && noise(x, y, 4) < 0.9 && m === '1111', s));
     if (underEave(scene, x, y)) base(eaveShadow());
-    const dark = scene.hour < 7 || scene.hour >= 18;
+    const dark = darkOut(scene.g.w.day, scene.g.w.minute);
     if (raw === 'o') (base(well()), base(lantern(dark)));
     if (raw === 'S') (base(stall(c.ch === '■')), (x + y) % 2 === 0 && base(lantern(dark)));
+    if (festoons(scene).has(i)) out.push({ img: festoon(i % 3, dark), dy: -8 });
     return out;
   }
   base(grass(s, v));
@@ -997,8 +999,22 @@ function underEave(scene: Scene, x: number, y: number): boolean {
   return !!pt && !scene.burned(pt) && scene.grid.inside(x, y - 1);
 }
 
+/** A string of paper lanterns, sagging between poles. */
+const festoon = (v: number, lit: boolean) =>
+  sprite(`festoon:${v}:${lit}`, (p) => {
+    for (let x = 0; x < 16; x++) p.px(x, 2 + Math.round(Math.sin((x / 16) * Math.PI) * 2), C.ink);
+    const colours = [C.red, C.gold, C.teal, C.rose];
+    for (const [k, x] of [[0, 3], [1, 8], [2, 13]] as const) {
+      const y = 3 + Math.round(Math.sin((x / 16) * Math.PI) * 2);
+      const c = colours[(k + v) % 4];
+      p.rect(x - 1, y + 1, 3, 3, lit ? mix(c, C.glow, 0.45) : c);
+      p.px(x, y + 4, C.ink);
+    }
+  }, 16, 24);
+
 /** Whatever stands on this cell: a lamp, a barrel, a bush. */
 function propOn(scene: Scene, i: number, s: Season, out: Layer[]) {
+  if (festoons(scene).has(i)) out.push({ img: festoon(i % 3, darkOut(scene.g.w.day, scene.g.w.minute)), dy: -8 });
   const prop = scene.props.get(i);
   if (!prop) return;
   out.push({ img: propArt(prop.kind, prop.v, s, prop.kind === 'lamp' && scene.lit.has(i)), dy: -8 });

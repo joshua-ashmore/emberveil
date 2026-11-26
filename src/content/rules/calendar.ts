@@ -13,6 +13,17 @@ const START_OFFSET = SEASON_LENGTH + 10; // day 1 = summer, day 11
 export const seasonOf = (day: number): Season => SEASONS[Math.floor((day - 1 + START_OFFSET) / SEASON_LENGTH) % 4];
 export const dayOfSeason = (day: number) => ((day - 1 + START_OFFSET) % SEASON_LENGTH) + 1;
 
+/** When the light goes and comes back: short winter days, long summer evenings (hours, fractional). */
+export const duskHour = (day: number) => ({ winter: 16.5, autumn: 17.5, spring: 18.5, summer: 19.5 })[seasonOf(day)];
+export const dawnHour = (day: number) => ({ winter: 7.5, autumn: 6.5, spring: 6, summer: 5 })[seasonOf(day)];
+/** Dark enough outdoors for lamps and lanterns to matter. */
+export const darkOut = (day: number, minute: number) => {
+  const h = minute / 60;
+  return h >= duskHour(day) || h < dawnHour(day) + 1;
+};
+/** Mid-autumn, when the harvest is in: bonfire night in every village. */
+export const isBonfireDay = (day: number) => seasonOf(day) === 'autumn' && dayOfSeason(day) === 14;
+
 /** How well crops grow today. Autumn is the harvest; winter is lean. */
 export function growth(w: WorldState): number {
   const season = { spring: 0.95, summer: 1.05, autumn: 1.25, winter: 0.8 }[seasonOf(w.day)];
@@ -54,6 +65,7 @@ export const calendarRules: Rule[] = [
         }
       }
       if (dayOfSeason(w.day) === 1) for (const v of villages(w)) news(w, v.id, SEASON_NEWS[season]);
+      if (isBonfireDay(w.day)) for (const v of villages(w)) news(w, v.id, `The harvest is in. Bonfire night in ${v.name} tonight — everyone on the green after dark.`);
     },
   },
 ];
