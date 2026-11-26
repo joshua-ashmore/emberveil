@@ -148,7 +148,8 @@ longhouse and smokehouse…), the same every visit.
 
 - People walk to their door and go in. Inside they sleep in their beds, eat at the table, sit by the fire,
   work the forge or the counter or kneel at the altar — and come out again when their day moves on.
-  Millbrook's evenings (and any foul weather) fill the inn.
+  On fair evenings the town gathers out of doors — round the well, on the green, chatting over the fence,
+  the old sitting out on the bench; foul weather (and late drinkers) fill the inn.
 - Firelight, candlelight, and daylight through the windows; walls hide the rooms you haven't looked into.
 - The town carries on while you're inside: people come and go, raids happen without you.
 - Homes keep their strongbox inside. At night, a house that isn't yours is someone's bedroom: sleepers
@@ -183,7 +184,9 @@ longhouse and smokehouse…), the same every visit.
 
 ### People, crime and companions
 - **Daily routines**: breakfast, work, lunch at the inn or home, an afternoon market run (more often when
-  food is scarce), evenings with friends, bed. Hover anyone to see what they're doing.
+  food is scarce) or chores in the yard, evenings with friends, bed. Field hands spread across the whole
+  field and shift about; healers, weavers, smiths and millers step outside now and then to dry herbs,
+  hang cloth or cool a blade. Hover anyone to see what they're doing.
 - **Rumours are real information.** People who were there know what happened; they tell their friends;
   the peddler carries news between villages. You hear what the people around you know — by asking, on
   arrival, or by **overhearing** two people chatting near you.
@@ -224,12 +227,19 @@ longhouse and smokehouse…), the same every visit.
   respects reduced-motion settings.
 - **Two looks**: colour pixel art (the default) or ink glyphs. Every picture is drawn by the game itself, in
   code (`src/web/art/`): seasonal grass, paths and shores and fences that join their neighbours, trees
-  that stand over the row behind, roofs with front walls and doors, trade signs over the inn, forge,
-  healer and the rest, floorboards, rugs and furniture drawn facing the way it stands, and people built in
+  that stand over the row behind, roofs with dormers and weathering, timber-framed or stone front walls
+  with braces, shutters, window boxes and a stone footing, trade signs over the inn, forge, healer and the
+  rest, floorboards, rugs and furniture drawn facing the way it stands, and people built in
   layers — skin, build, hair, beard, clothes, and whatever their work puts on them. People face the way
   they walk (front, back and side) with a two-step stride; a blow lunges and the struck flash white.
   Pixel rain splashes, snow drifts, smoke rises in puffs, rings spread on the water; at night windows glow
-  where someone's home and lanterns hang by the well and stalls. **See every picture at
+  where someone's home, and street lamps along the roads and lanterns by the well and stalls light the way.
+- **Towns full of things** (`src/game/scene/props.ts`): street lamps, a signpost at each road out,
+  benches and a notice board in the square, and round every building what its trade leaves about — kegs
+  and tables at the inn, an anvil and quenching trough at the forge, a haycart at the barn, herb beds at
+  the healer's, nets and fish racks at the smokehouse, woodpiles and washing lines at the cottages — plus
+  bushes, stumps, stones, wildflowers and a scarecrow in every field. They're placed from the world seed,
+  the same each visit; the solid ones block the way, but never so as to cut anywhere off. **See every picture at
   `/gallery.html`** (zoom, filter, three backgrounds) while `npm run web` runs.
 - **Sound and music** (off by default; Settings): wind, rain, fire, bells, blows; footsteps that change
   with the ground (grass, road, boards, stone, snow, a splash); birds by day — busy in spring, few in

@@ -19,6 +19,28 @@ export function homeOf(scene: Scene, n: NPC): string {
   return candidates.find((pt) => pt && !scene.burned(pt)) ?? t.lodging;
 }
 
+/** Where people gather out of doors: the town's social spot if it's open ground, else the green or the well. */
+export function outdoors(scene: Scene): string {
+  const t = scene.town!;
+  if (!indoorSpot(scene, t.social)) return t.social;
+  return scene.points.s && !indoorSpot(scene, 's') ? 's' : 'w';
+}
+
+/** A building, or a spot inside one (the inn's counter). */
+function indoorSpot(scene: Scene, pt: string): boolean {
+  const p = scene.points[pt];
+  return !!scene.town!.buildings[pt] || (!!p && scene.cellBuilding.has(scene.grid.idx(p.x, p.y)));
+}
+
+/** What indoor trades come outside to do for a while. */
+const STEP_OUT: Record<string, string> = {
+  healer: 'drying herbs in the sun', weaver: 'hanging cloth out to dry', smith: 'cooling a blade by the door', innkeeper: 'rolling barrels in',
+  priest: 'sweeping the chapel step', miller: 'loading flour sacks', woodcutter: 'stacking logs', hunter: 'scraping a hide',
+  apprentice: 'hanging fish on the rack', netmaker: 'spreading nets out', elder: 'taking the air', captain: 'watching the road',
+  baker: 'cooling loaves on the sill',
+};
+const CHORES = ['splitting kindling', 'beating a rug', 'sweeping the step', 'fetching water', 'mending the fence', 'pegging out washing', 'shelling peas on the step'];
+
 export function baseTarget(scene: Scene, n: NPC): string {
   return scene.activity(n).spot;
 }
@@ -51,9 +73,18 @@ export function activity(scene: Scene, n: NPC): { spot: string; label: string } 
   if (scene.funeral && h >= 10 && h < 12 && has('y')) return { spot: 'y', label: 'at the funeral' };
   if (w.flags[`wedding:${scene.loc}`] === w.day && h >= 11 && h < 15) return { spot: t.social, label: 'at the wedding feast' };
   if (scene.feudScene && scene.turnNo < scene.feudScene.until) return { spot: t.social, label: 'watching the quarrel' };
-  if (child) return h < 19 ? { spot: seed % 2 ? t.social : home, label: 'playing' } : { spot: home, label: 'being called in for supper' };
+  const out = outdoors(scene);
+  const foul = ['rain', 'storm', 'snow'].includes(w.weather);
+  if (child) return h < 19 ? { spot: seed % 3 === 0 || foul ? home : seed % 3 === 1 ? out : `yard:${home}`, label: 'playing' } : { spot: home, label: 'being called in for supper' };
   const work = t.work[n.role];
-  const working = { spot: work && !scene.burned(work) ? work : t.social, label: WORK[n.role] ?? 'about their work' };
+  let working = { spot: work && !scene.burned(work) ? work : out, label: WORK[n.role] ?? 'about their work' };
+  // Indoor trades step outside now and then: a breath of air, a job that wants the daylight.
+  const slot = Math.floor(w.minute / 40);
+  if (indoorSpot(scene, working.spot) && n.role !== 'innkeeper' && !foul && h >= 8 && h < 18 && (seed + slot * 7) % 4 === 0) {
+    const wp = scene.points[working.spot];
+    const b = (wp && scene.cellBuilding.get(scene.grid.idx(wp.x, wp.y))) ?? working.spot;
+    working = { spot: `yard:${b}`, label: STEP_OUT[n.role] ?? 'taking a breather outside' };
+  }
   if (n.role === 'innkeeper') return h < 23 ? working : { spot: home, label: 'asleep' };
   if (h >= 12 + late && h < 13 + late) {
     const inn = has('i') && seed % 2 === 0 && living(w).some((x) => x.role === 'innkeeper' && x.location === scene.loc);
@@ -62,13 +93,14 @@ export function activity(scene: Scene, n: NPC): { spot: string; label: string } 
   if (h >= 16 + late && h < 17 + late) {
     const scarce = scene.g.here.food < 50;
     if (has('m') && (scarce || seed % 3 === 0)) return { spot: 'm', label: scarce ? 'queueing for bread at the market' : 'buying food at the market' };
+    if (!foul && seed % 3 === 1) return { spot: `yard:${home}`, label: CHORES[seed % CHORES.length] };
     return { spot: home, label: 'doing chores at home' };
   }
   if (h >= 18 + late) {
-    if (n.age > 60 && h >= 20) return { spot: home, label: 'by the fire at home' };
-    const foul = ['rain', 'storm', 'snow'].includes(w.weather);
-    if (has('i') && (foul || (h >= 20 && seed % 2 === 0))) return { spot: 'i', label: 'drinking at the inn' };
-    return { spot: t.social, label: n.traits.includes('gossip') ? 'catching up on gossip' : 'passing the evening with friends' };
+    if (n.age > 60 && h >= 20) return foul || seed % 2 ? { spot: home, label: 'by the fire at home' } : { spot: `yard:${home}`, label: 'sitting out on the bench' };
+    if (has('i') && (foul || (h >= 20 && seed % 3 === 0))) return { spot: 'i', label: 'drinking at the inn' };
+    if (!foul && h < 21 && seed % 4 === 1) return { spot: `yard:${home}`, label: 'chatting over the fence' };
+    return { spot: out, label: n.traits.includes('gossip') ? 'catching up on gossip' : 'passing the evening with friends' };
   }
   return working;
 }
@@ -106,7 +138,83 @@ export function targetFor(scene: Scene, n: NPC): Point {
       if (o?.alive && o.location === scene.loc && n.id > o.id && scene.baseTarget(o) === pt && !feud) pt = scene.homeOf(n);
     }
   }
-  return scene.points[pt] ?? scene.points[scene.town!.spawn];
+  return spotFor(scene, pt, n);
+}
+
+const areas = new WeakMap<Scene, Map<string, Point[]>>();
+/**
+ * The cell this person heads for at a spot. Buildings: the door. Open ground — a field, the green, the
+ * well — is spread out among everyone there, each with their own place, and they shift about now and then.
+ * `yard:x` is the ground just outside building x.
+ */
+export function spotFor(scene: Scene, pt: string, n: NPC): Point {
+  const t = scene.town!;
+  const fallback = scene.points[t.spawn];
+  if (indoorSpot(scene, pt)) return scene.points[pt] ?? fallback;
+  let cache = areas.get(scene);
+  if (!cache) areas.set(scene, (cache = new Map()));
+  let cells = cache.get(pt);
+  if (!cells) {
+    cells = pt.startsWith('yard:') ? yardCells(scene, pt.slice(5)) : openCells(scene, pt);
+    cache.set(pt, cells);
+  }
+  if (!cells.length) return scene.points[pt] ?? fallback;
+  const w = scene.g.w;
+  const k = (Array.from(n.id + pt).reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0), 11) + Math.floor(w.minute / 50) * 2654435761) >>> 0;
+  return cells[k % cells.length];
+}
+
+/** The walkable ground of a spot: the whole field if it's fenced, else a few steps round the point. */
+function openCells(scene: Scene, pt: string): Point[] {
+  const p = scene.points[pt];
+  if (!p) return [];
+  const g = scene.grid;
+  const plan = scene.floorPlan ?? g;
+  const fenced: Point[] = [];
+  const seen = new Set([g.idx(p.x, p.y)]);
+  const queue = [p];
+  let open = false;
+  while (queue.length && !open) {
+    const c = queue.shift()!;
+    fenced.push(c);
+    if (fenced.length > 120) open = true;
+    for (const [dx, dy] of DIRS) {
+      const q = { x: c.x + dx, y: c.y + dy };
+      const i = g.idx(q.x, q.y);
+      if (seen.has(i) || !g.inside(q.x, q.y)) continue;
+      const ch = plan.get(q.x, q.y);
+      if (['-', '|', '+', ':', '#', 'T', '~', '='].includes(ch) || scene.cellBuilding.has(i)) continue;
+      seen.add(i);
+      queue.push(q);
+    }
+  }
+  const inField = !open && plan.get(p.x, p.y) === '"';
+  const cells: Point[] = [];
+  if (inField) cells.push(...fenced.filter((c) => scene.passable(c.x, c.y)));
+  else {
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -4; dx <= 4; dx++) {
+        const q = { x: p.x + dx, y: p.y + dy };
+        if (Math.abs(dx) + Math.abs(dy) <= 5 && scene.passable(q.x, q.y) && !scene.cellBuilding.has(g.idx(q.x, q.y)) && !scene.isExit(q.x, q.y)) cells.push(q);
+      }
+    }
+  }
+  return cells;
+}
+
+/** The ground just outside a building's front: a few cells either side of the step. */
+function yardCells(scene: Scene, pt: string): Point[] {
+  const front = scene.doorFronts[pt];
+  if (!front) return [];
+  const g = scene.grid;
+  const cells: Point[] = [];
+  for (let dy = -2; dy <= 2; dy++) {
+    for (let dx = -3; dx <= 3; dx++) {
+      const q = { x: front.x + dx, y: front.y + dy };
+      if ((dx || dy) && scene.passable(q.x, q.y) && !scene.cellBuilding.has(g.idx(q.x, q.y)) && !scene.isExit(q.x, q.y)) cells.push(q);
+    }
+  }
+  return cells;
 }
 
 /** Bring the cast in line with the simulation: arrivals, departures, the dead. */

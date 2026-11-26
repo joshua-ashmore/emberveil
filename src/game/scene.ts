@@ -30,6 +30,7 @@ import * as fighting from './scene/fighting.ts';
 import * as look from './scene/look.ts';
 import * as buildings from './scene/buildings.ts';
 import * as interior from './scene/interior.ts';
+import * as props from './scene/props.ts';
 
 export type Tone = 'ink' | 'mid' | 'faint' | 'bold' | 'dim' | 'ember';
 export interface Cell {
@@ -131,6 +132,8 @@ export class Scene {
   popKey = '';
   buildings: Record<string, Set<number>> = {};
   chimneys: Record<string, Point> = {};
+  /** Lamps, barrels, woodpiles, bushes: what stands about the town, by cell. */
+  props = new Map<number, props.Prop>();
   churchyard: Point[] = [];
   up?: Point;
   down?: Point;
@@ -205,6 +208,7 @@ export class Scene {
       Object.assign(this.floorPlan, { w: this.grid.w, h: this.grid.h, cells: [...this.grid.cells] });
       buildings.findDoors(this);
       buildings.roofOver(this);
+      props.decorate(this);
       const n = this.grid.w * this.grid.h;
       this.visible = new Uint8Array(n);
       this.seen = new Uint8Array(n).fill(1); // you know your way around a town
@@ -307,7 +311,7 @@ export class Scene {
   }
 
   passable(x: number, y: number) {
-    return (this.kind === 'interior' ? INSIDE_WALK : PASSABLE).has(this.grid.get(x, y));
+    return (this.kind === 'interior' ? INSIDE_WALK : PASSABLE).has(this.grid.get(x, y)) && !props.solidProp(this.props.get(this.grid.idx(x, y)));
   }
   actorAt(x: number, y: number) {
     return this.actors.find((a) => a.x === x && a.y === y);
@@ -506,6 +510,8 @@ export class Scene {
       return;
     }
     if (!this.passable(nx, ny)) {
+      const prop = this.grid.inside(nx, ny) ? this.props.get(this.grid.idx(nx, ny)) : undefined;
+      if (prop) return void this.g.say(props.propWords(prop, this));
       this.bump(this.grid.get(nx, ny));
       return;
     }

@@ -4,6 +4,7 @@
 
 import { figureSprites } from './art/figures.ts';
 import { groundSprites } from './art/ground.ts';
+import { propSprites } from './art/props.ts';
 import { ITEM_TILES, itemArt } from './art/items.ts';
 
 const root = document.getElementById('gallery')!;
@@ -11,7 +12,7 @@ const zoomEl = document.getElementById('zoom') as HTMLSelectElement;
 const filterEl = document.getElementById('filter') as HTMLInputElement;
 const bgEl = document.getElementById('bg') as HTMLSelectElement;
 
-const all = [...figureSprites(), ...groundSprites(), ...ITEM_TILES.map((t) => ({ group: 'Items', name: String(t), img: itemArt(t) }))];
+const all = [...figureSprites(), ...groundSprites(), ...propSprites(), ...ITEM_TILES.map((t) => ({ group: 'Items', name: String(t), img: itemArt(t) }))];
 
 function draw() {
   const k = Number(zoomEl.value);

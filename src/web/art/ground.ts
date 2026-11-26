@@ -6,6 +6,7 @@ import type { Cell, Scene } from '../../game/scene.ts';
 import { seasonOf } from '../../content/rules/calendar.ts';
 import { kindOf } from '../../game/scene/buildings.ts';
 import { C, Pix, mix, noise, sprite } from './pixels.ts';
+import { propArt } from './props.ts';
 
 export interface Layer {
   img: HTMLCanvasElement;
@@ -201,8 +202,8 @@ const ROOFS = [
  * A pitched roof seen from above and a little in front: the far slope catches the light, the near slope
  * is in shade, a ridge runs along the middle. `part` says which band this cell sits in.
  */
-function roof(style: number, part: 'far' | 'ridge' | 'near', top: boolean, left: boolean, right: boolean, s: Season): HTMLCanvasElement {
-  return sprite(`roof:${style}:${part}:${top}:${left}:${right}:${s}`, (p) => {
+function roof(style: number, part: 'far' | 'ridge' | 'near', top: boolean, left: boolean, right: boolean, s: Season, v = 0): HTMLCanvasElement {
+  return sprite(`roof:${style}:${part}:${top}:${left}:${right}:${s}:${v % 4}`, (p) => {
     const [a, b] = ROOFS[style];
     const lit = mix(a, C.white, 0.18);
     const body = part === 'far' ? lit : part === 'near' ? a : a;
@@ -218,6 +219,11 @@ function roof(style: number, part: 'far' | 'ridge' | 'near', top: boolean, left:
       p.rect(0, 6, 16, 1, mix(a, C.white, 0.4));
       for (let x = 1; x < 16; x += 4) p.rect(x, 2, 2, 1, a);
     }
+    // Weathering: moss in the thatch, a slipped slate, a newer tile.
+    const k = v % 4;
+    if (k === 1) (p.rect(3 + k, 5, 3, 2, style === 0 ? C.moss1 : mix(a, C.ink, 0.25)), p.px(4 + k, 4, style === 0 ? C.moss2 : b));
+    if (k === 2 && part !== 'ridge') (p.rect(10, 11, 3, 2, style === 0 ? mix(a, C.wheat, 0.4) : mix(a, C.white, 0.25)), p.px(11, 13, b));
+    if (k === 3 && part === 'far' && style === 0) p.rect(6, 9, 2, 1, C.moss2);
     if (top) p.rect(0, 0, 16, 1, mix(a, C.white, 0.35));
     if (left) p.rect(0, 0, 1, 16, mix(a, C.ink, 0.3));
     if (right) p.rect(15, 0, 1, 16, mix(a, C.ink, 0.45));
@@ -242,36 +248,84 @@ function rows(scene: Scene, pt: string): { top: number; bottom: number } {
   return b;
 }
 
-function facade(style: number, door: boolean, window: boolean, left: boolean, right: boolean, s: Season, lit = false): HTMLCanvasElement {
-  return sprite(`facade:${style}:${door}:${window}:${left}:${right}:${s}:${lit}`, (p) => {
+const SHUTTERS = [C.moss1, C.navy, C.red, C.teal, C.soil2, C.mauve];
+
+/**
+ * A front wall, facing you: the eave above, timber framing or coursed stone, a stone footing, and a door
+ * or a window — shuttered, with a box of flowers in the warm months. `v` is the house's own variant (its
+ * shutter colour, its door), `odd` alternates the timber braces along the wall.
+ */
+function facade(style: number, door: boolean, window: boolean, left: boolean, right: boolean, s: Season, lit = false, v = 0, odd = false): HTMLCanvasElement {
+  return sprite(`facade:${style}:${door}:${window}:${left}:${right}:${s}:${lit}:${v}:${odd}`, (p) => {
     const [a, b] = ROOFS[style];
-    // The eave: the roof's lower edge overhangs the wall.
+    const shutter = SHUTTERS[v % SHUTTERS.length];
+    // The eave: the roof's lower edge overhangs the wall, and throws a shadow on it.
     p.rect(0, 0, 16, 3, s === 'winter' ? C.snow : a);
     p.rect(0, 3, 16, 1, b);
-    p.rect(0, 4, 16, 12, style === 1 ? C.stone3 : C.plaster);
+    if (s === 'winter') for (const x of [2, 7, 12]) p.px(x + (v % 3), 4, C.ice); // icicles
+    p.rect(0, 4, 16, 10, style === 1 ? C.stone3 : C.plaster);
+    p.rect(0, 4, 16, 1, style === 1 ? C.stone2 : C.plaster2);
     if (style !== 1) {
-      // Timber frame.
+      // Timber frame, braced on the plain stretches.
       p.rect(0, 4, 16, 1, C.timber);
-      p.rect(0, 15, 16, 1, C.timber);
-      if (left) p.rect(0, 4, 2, 12, C.timber);
-      if (right) p.rect(14, 4, 2, 12, C.timber);
+      p.rect(0, 13, 16, 1, C.timber);
+      if (left) p.rect(0, 4, 2, 10, C.timber);
+      if (right) p.rect(14, 4, 2, 10, C.timber);
+      if (!door && !window) {
+        for (let k = 0; k < 8; k++) p.px(odd ? 3 + k : 12 - k, 5 + k, C.timber);
+        p.rect(odd ? 2 : 13, 5, 1, 8, C.timber);
+        p.px(odd ? 10 : 5, 6, C.plaster2), p.px(odd ? 6 : 9, 11, C.plaster2); // weathering
+      }
     } else {
-      for (let y = 6; y < 16; y += 3) for (let x = y % 2 ? 0 : 2; x < 16; x += 4) p.rect(x, y, 3, 1, C.stone2);
+      for (let y = 6; y < 14; y += 3) for (let x = y % 2 ? 0 : 2; x < 16; x += 4) p.rect(x, y, 3, 1, C.stone2);
+      if (!door && !window) p.rect(odd ? 4 : 9, 8, 3, 2, C.stone4);
     }
+    // The footing: a course of rough stone.
+    p.rect(0, 14, 16, 2, C.stone1);
+    for (let x = (odd ? 1 : 3); x < 16; x += 5) p.rect(x, 14, 3, 1, C.stone2);
     if (door) {
-      p.rect(5, 6, 6, 10, C.wood1);
-      p.rect(6, 7, 4, 9, C.wood2);
-      p.rect(5, 6, 6, 1, C.timber);
+      p.rect(4, 5, 8, 1, style === 1 ? C.stone4 : C.timber); // the lintel
+      p.rect(5, 6, 6, 9, C.wood1);
+      const leaf = v % 3 === 0 ? mix(shutter, C.wood2, 0.4) : C.wood2;
+      p.rect(6, 7, 4, 8, leaf);
+      p.rect(6, 10, 4, 1, mix(leaf, C.ink, 0.3));
       p.px(9, 11, C.gold);
+      p.rect(4, 15, 8, 1, C.stone3); // the step
     } else if (window) {
-      p.rect(5, 7, 6, 5, C.timber);
-      p.rect(6, 8, 4, 3, lit ? C.flame : C.sky);
-      p.px(7, 8, lit ? C.glow : C.white);
-      p.rect(8, 8, 1, 3, C.timber);
-      p.rect(5, 12, 6, 1, C.wood3);
+      p.rect(3, 6, 2, 6, shutter), p.rect(11, 6, 2, 6, shutter);
+      p.px(3, 8, mix(shutter, C.ink, 0.3)), p.px(12, 8, mix(shutter, C.ink, 0.3));
+      p.rect(5, 6, 6, 6, C.timber);
+      p.rect(6, 7, 4, 4, lit ? C.flame : C.sky);
+      p.px(6, 7, lit ? C.glow : C.white);
+      if (!lit) p.px(7, 8, mix(C.sky, C.white, 0.5));
+      p.rect(8, 7, 1, 4, C.timber), p.rect(6, 9, 4, 1, C.timber);
+      // A window box.
+      p.rect(4, 12, 8, 2, C.wood1);
+      p.rect(4, 12, 8, 1, C.wood3);
+      if (s === 'spring' || s === 'summer') {
+        const bloom = [C.red, C.pink, C.gold, C.white][v % 4];
+        for (const x of [5, 7, 9, 10]) (p.px(x, 11, C.moss2), p.px(x - 1 + (x % 2), 10, bloom));
+      } else if (s === 'autumn') for (const x of [5, 8, 10]) p.px(x, 11, C.olive);
+      else p.rect(4, 11, 8, 1, C.snow);
     }
   });
 }
+
+/** A dormer window poking out of the near slope of a big roof. */
+const dormer = (style: number, s: Season, lit: boolean) =>
+  sprite(`dormer:${style}:${s}:${lit}`, (p) => {
+    const [a, b] = ROOFS[style];
+    for (let k = 0; k < 4; k++) p.rect(4 - k + 1, 3 + k, 6 + k * 2 - 2, 1, k === 0 ? mix(a, C.white, 0.3) : a);
+    p.rect(4, 7, 8, 7, C.plaster);
+    p.rect(4, 7, 8, 1, b);
+    p.rect(6, 8, 4, 4, C.timber);
+    p.rect(7, 9, 2, 2, lit ? C.flame : C.sky);
+    p.rect(4, 13, 8, 1, mix(a, C.ink, 0.4));
+    if (s === 'winter') p.rect(3, 3, 10, 2, C.snow);
+  });
+
+/** The shadow the eaves throw on the ground in front of a building. */
+const eaveShadow = () => sprite('eaveshadow', (p) => (p.rect(0, 0, 16, 3, 'rgba(20,12,30,0.22)'), p.rect(0, 3, 16, 2, 'rgba(20,12,30,0.1)')));
 
 const chimney = (s: Season) =>
   sprite(`chimney:${s}`, (p) => {
@@ -657,7 +711,8 @@ export function artCell(scene: Scene, x: number, y: number, c: Cell, frame: numb
     if (!inB(0, 1)) {
       // The front wall, facing you.
       const door = raw === '+';
-      base(facade(style, door, frontWindow(x, y, door, left, right), left, right, s, lamplit(scene, pt)));
+      const hv = Array.from(pt + scene.loc).reduce((a, ch) => a * 7 + ch.charCodeAt(0), 3);
+      base(facade(style, door, frontWindow(x, y, door, left, right), left, right, s, lamplit(scene, pt), hv, x % 2 === 0));
       // A sign beside the front door, for the trades.
       if (!door && at(-1, 0) === '+' && !right && SIGNS[kindOf(scene, pt)]) base(sign(kindOf(scene, pt)));
       return out;
@@ -665,7 +720,9 @@ export function artCell(scene: Scene, x: number, y: number, c: Cell, frame: numb
     // Roof: far slope, ridge, near slope down to the eaves over the front wall.
     const { top, bottom } = rows(scene, pt);
     const ridgeY = Math.floor((top + bottom - 1) / 2);
-    base(roof(style, y < ridgeY ? 'far' : y === ridgeY ? 'ridge' : 'near', !inB(0, -1), left, right, s));
+    base(roof(style, y < ridgeY ? 'far' : y === ridgeY ? 'ridge' : 'near', !inB(0, -1), left, right, s, v));
+    const wide = scene.buildings[pt].size > 40;
+    if (wide && y === bottom - 1 && y > ridgeY + 1 && x % 5 === 2 && !left && !right && inB(-2, 0) && inB(2, 0)) base(dormer(style, s, lamplit(scene, pt)));
     const chim = scene.chimneys[pt];
     if (chim && chim.x === x && y === top) out.push({ img: chimney(s), dy: -6 });
     if (raw === '+') {
@@ -701,6 +758,7 @@ export function artCell(scene: Scene, x: number, y: number, c: Cell, frame: numb
       return out;
     case '"':
       base(crops(s, scene.g.here.food >= 35, v % 3));
+      propOn(scene, i, s, out);
       return out;
     case '-':
     case '|':
@@ -724,14 +782,32 @@ export function artCell(scene: Scene, x: number, y: number, c: Cell, frame: numb
     const m = mask((dx, dy) => PATHISH.has(at(dx, dy)) || /[0-9]/.test(at(dx, dy)) || !g.inside(x + dx, y + dy));
     const cobble = scene.kind === 'town' && [-1, 0, 1].every((dy) => [-1, 0, 1].every((dx) => PATHISH.has(at(dx, dy)) || at(dx, dy) === ' '));
     base(path(m, cobble && noise(x, y, 4) < 0.9 && m === '1111', s));
+    if (underEave(scene, x, y)) base(eaveShadow());
     const dark = scene.hour < 7 || scene.hour >= 18;
     if (raw === 'o') (base(well()), base(lantern(dark)));
     if (raw === 'S') (base(stall(c.ch === '■')), (x + y) % 2 === 0 && base(lantern(dark)));
     return out;
   }
   base(grass(s, v));
+  if (underEave(scene, x, y)) base(eaveShadow());
   if (c.ch === '†') base(grave());
+  propOn(scene, i, s, out);
   return out;
+}
+
+/** Is this cell just in front of a standing building's wall? */
+function underEave(scene: Scene, x: number, y: number): boolean {
+  if (scene.kind !== 'town') return false;
+  const pt = scene.cellBuilding.get(scene.grid.idx(x, y - 1));
+  return !!pt && !scene.burned(pt) && scene.grid.inside(x, y - 1);
+}
+
+/** Whatever stands on this cell: a lamp, a barrel, a bush. */
+function propOn(scene: Scene, i: number, s: Season, out: Layer[]) {
+  const prop = scene.props.get(i);
+  if (!prop) return;
+  const dark = scene.hour < 7 || scene.hour >= 18;
+  out.push({ img: propArt(prop.kind, prop.v, s, prop.kind === 'lamp' && dark), dy: -8 });
 }
 
 function interiorCell(scene: Scene, x: number, y: number, c: Cell, raw: string, v: number, out: Layer[]): Layer[] {

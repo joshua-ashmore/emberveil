@@ -9,6 +9,7 @@ import { cap, hash, NEIGHBOURS8, WALLS, bar, CRITTER_NAMES } from './util.ts';
 import { whoInside } from './buildings.ts';
 import { ambientInside, describeInside, terrainInside } from './interior.ts';
 import type { Scene, Actor, Cell, Drawable, Ambient, Tone } from '../scene.ts';
+import { PROP_GLYPH, lampLights, propWords } from './props.ts';
 
 /** Words for whatever is at (x, y) — and, where the simulation explains it, why it is that way. */
 export function describe(scene: Scene, x: number, y: number, tileOverride?: string): string | undefined {
@@ -38,6 +39,8 @@ export function describe(scene: Scene, x: number, y: number, tileOverride?: stri
       const n = w.npcs[grave.npc];
       return `Here lies ${n.name}, ${n.role} — ${n.causeOfDeath}. Day ${grave.day}.`;
     }
+    const prop = scene.props.get(scene.grid.idx(x, y));
+    if (prop) return propWords(prop, scene);
     if (scene.churchyard.some((p) => p.x === x && p.y === y)) return 'The churchyard.';
     if (scene.grid.get(x, y) === '+' && scene.isLocked(x, y)) return 'A door, locked for the night.';
     const exit = scene.exits.find((e) => e.x === x && e.y === y);
@@ -201,6 +204,12 @@ export function terrain(scene: Scene, x: number, y: number): Cell {
     return { ch: h % 3 ? '▒' : '░', tone: 'faint' };
   }
   if (scene.graveAt(x, y)) return { ch: '†', tone: 'ink' };
+  const prop = scene.props.get(scene.grid.idx(x, y));
+  if (prop) {
+    if (prop.kind === 'lamp') return { ch: PROP_GLYPH.lamp, tone: scene.hour >= 18 || scene.hour < 7 ? 'ember' : 'ink' };
+    if ((prop.kind === 'flowers' || prop.kind === 'flowerbed') && season === 'winter') return { ch: '·', tone: 'faint' };
+    return { ch: PROP_GLYPH[prop.kind], tone: prop.kind === 'flowers' || prop.kind === 'flowerbed' ? 'ember' : prop.kind === 'bush' ? 'mid' : 'ink' };
+  }
   if (scene.festive && (c === ' ' || c === ':')) {
     const s = scene.points[scene.town!.social];
     if (s && Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) <= 4 && h % 4 === 0) return { ch: '*', tone: 'mid' };
@@ -317,6 +326,7 @@ export function ambient(scene: Scene): Ambient {
         const y = Math.floor(i / scene.grid.w);
         if (c === 'o' || (c === 'S' && (x + y) % 2 === 0)) out.lights.push({ x, y, r: 2.6 });
       });
+    if (outdoorsDark) out.lights.push(...lampLights(scene));
   }
   if (scene.kind === 'wild' && scene.hostiles.length) {
     scene.grid.cells.forEach((c, i) => {
