@@ -1,5 +1,6 @@
 // How the scene looks: tiles, describing what you point at, and what the renderer draws.
 
+import type { NPC } from '../../engine/types.ts';
 import type { PickupKind } from '../../engine/map.ts';
 import { feudsOf, is, living, otherSide, partnerIn, romanceOf } from '../../engine/world.ts';
 import { foodPriceAt } from '../standing.ts';
@@ -11,6 +12,7 @@ import { ambientInside, describeInside, terrainInside } from './interior.ts';
 import type { Scene, Actor, Cell, Drawable, Ambient, Tone } from '../scene.ts';
 import { PROP_GLYPH, bonfireAt, festoons, lampLights, propWords } from './props.ts';
 import { burningAt, flames } from './fire.ts';
+import { torchLit } from '../torch.ts';
 
 /** Words for whatever is at (x, y) — and, where the simulation explains it, why it is that way. */
 export function describe(scene: Scene, x: number, y: number, tileOverride?: string): string | undefined {
@@ -20,7 +22,7 @@ export function describe(scene: Scene, x: number, y: number, tileOverride?: stri
   if (!tileOverride) {
     if (!scene.grid.inside(x, y) || !scene.seen[scene.grid.idx(x, y)]) return undefined;
     if (x === scene.px && y === scene.py) return `You. ${w.player.hp}/${w.player.maxHp} HP ${bar(w.player.hp, w.player.maxHp)}`;
-    const lit = scene.visible[scene.grid.idx(x, y)];
+    const lit = scene.sees(x, y);
     const a = lit ? scene.actorAt(x, y) : undefined;
     if (a) return scene.describeActor(a);
     const critter = lit ? scene.critters.find((c) => c.x === x && c.y === y && !scene.critterHidden(c)) : undefined;
@@ -280,7 +282,7 @@ export function ground(scene: Scene, x: number, y: number): Cell {
 /** Everything that stands on the ground and can be seen: you, people, foes, animals, things to gather. */
 export function drawables(scene: Scene): Drawable[] {
   const out: Drawable[] = [];
-  const lit = (x: number, y: number) => scene.visible[scene.grid.idx(x, y)] === 1;
+  const lit = (x: number, y: number) => scene.sees(x, y);
   const PICK: Record<PickupKind, [string, Tone]> = { herb: ['*', 'bold'], chest: ['¤', 'bold'], heirloom: ['♦', 'bold'], shard: ['◆', 'ember'], box: ['¤', 'mid'] };
   for (const p of scene.pickups) if (lit(p.x, p.y)) out.push({ id: p.id, x: p.x, y: p.y, ch: PICK[p.kind][0], tone: PICK[p.kind][1], kind: 'pickup' });
   scene.critters.forEach((c, i) => {
@@ -288,9 +290,11 @@ export function drawables(scene: Scene): Drawable[] {
   });
   for (const a of scene.actors) {
     if (!lit(a.x, a.y)) continue;
-    out.push({ id: a.id, x: a.x, y: a.y, ch: a.glyph, tone: a.kind === 'monster' && a.awake && !a.fled ? 'ember' : 'bold', kind: a.kind, bucket: a.bucket || undefined });
+    const n = a.kind === 'npc' ? scene.g.w.npcs[a.id] : undefined;
+    const torch = n && carriesTorch(scene, n);
+    out.push({ id: a.id, x: a.x, y: a.y, ch: a.glyph, tone: a.kind === 'monster' && a.awake && !a.fled ? 'ember' : 'bold', kind: a.kind, bucket: a.bucket || undefined, holding: torch ? 'torch' : undefined });
   }
-  out.push({ id: '@', x: scene.px, y: scene.py, ch: '@', tone: 'bold', kind: 'player', bucket: scene.playerBucket || undefined });
+  out.push({ id: '@', x: scene.px, y: scene.py, ch: '@', tone: 'bold', kind: 'player', bucket: scene.playerBucket || undefined, holding: torchLit(scene.g.w) ? 'torch' : undefined });
   return out;
 }
 
@@ -364,7 +368,15 @@ export function ambient(scene: Scene): Ambient {
       out.sparks.push(p);
     });
   }
-  if (outdoorsDark) out.lights.push({ x: scene.px, y: scene.py, r: scene.kind === 'town' ? 4.5 : 3.5 });
+  // Those out after dark with a torch light their way.
+  if (scene.kind === 'town' && outdoorsDark) {
+    for (const a of scene.actors) {
+      const n = a.kind === 'npc' ? w.npcs[a.id] : undefined;
+      if (n && carriesTorch(scene, n)) out.lights.push({ x: a.x, y: a.y, r: 3.5, kind: 'torch' });
+    }
+  }
+  // No glow about you unless you're carrying a flame.
+  if (torchLit(w)) out.lights.push({ x: scene.px, y: scene.py, r: 5.5, kind: 'torch' });
   return out;
 }
 
@@ -373,6 +385,11 @@ export function bonfireLit(scene: Scene): boolean {
   const w = scene.g.w;
   const h = w.minute / 60;
   return scene.kind === 'town' && isBonfireDay(w.day) && h >= 18 && h < 23.5 && !['rain', 'storm', 'snow'].includes(w.weather);
+}
+
+/** The lamplighter on their rounds, the watch on patrol: out after dark with a flame in hand. */
+export function carriesTorch(scene: Scene, n: NPC): boolean {
+  return scene.peopled && darkOut(scene.g.w.day, scene.g.w.minute) && /street lamps|on patrol|night watch/.test(scene.activity(n).label);
 }
 
 /** Text-only rendering, for tools and tests. */

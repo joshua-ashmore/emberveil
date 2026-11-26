@@ -816,6 +816,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (key === 'e') return act(() => scene.interact());
   if (key === 'f') return confirmBurn(ctx);
+  if (key === 't') return act(() => game.exec('torch'));
   if (key === ' ' || key === '.') {
     e.preventDefault();
     act(() => scene.wait());

@@ -102,6 +102,8 @@ export const EMBER_DEEP: Location = {
 
 /** Bring any world (new, or an older save) up to date: Thornwick, the Ember Deep, the Old Stones, the fence. */
 export function upgradeWorld(w: WorldState) {
+  // Saves from before torches: everyone starts with three.
+  if (w.player.goods.torch === undefined && !w.player.torch) w.player.goods.torch = 3;
   addThornwick(w);
   addTownsfolk(w);
   addHighlands(w);

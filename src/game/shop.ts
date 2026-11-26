@@ -62,7 +62,15 @@ export function openShop(g: Game, kind: ShopKind): Shop | undefined {
       kind,
       title: `${loc.name} market`,
       blurb: `The stores are ${stores}. Food is ${price}g — prices climb as the stores fall.${standing(w, loc.id).why ? ` (${cap(standing(w, loc.id).why!)}.)` : ''}`,
-      items: [item(1), item(5), draught],
+      items: [item(1), item(5), draught, {
+        label: 'Torches ×3', detail: 'four hours\' light each — T to light one', price: 5, enabled: p.gold >= 5, why: p.gold >= 5 ? undefined : 'Not enough gold',
+        act: (g) => {
+          g.w.player.gold -= 5;
+          g.w.player.goods.torch = (g.w.player.goods.torch ?? 0) + 3;
+          if (g.mapMode) g.getScene()?.gestureNow('stow');
+          g.say(`You buy three torches. (${g.w.player.goods.torch} in your pack.)`);
+        },
+      }],
     };
   }
 

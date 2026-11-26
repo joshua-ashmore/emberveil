@@ -82,6 +82,10 @@ export class MapView {
   private windows: Array<{ x: number; y: number }> = [];
   /** What E would use: a little key over it. */
   private useAt?: { x: number; y: number; many: boolean };
+  private fog = document.createElement('canvas'); // how much each cell is out of view, one pixel a cell, drawn soft
+  private heard: Array<{ x: number; y: number; kind: string; strength: number; id: string }> = [];
+  private gesture?: { kind: string; t0: number };
+  private gestureTurn = -1;
   private dim = 0; // the darkness as shown, easing toward what it should be
   private dimAt = 0;
   private waters: Array<{ x: number; y: number }> = [];
@@ -136,6 +140,12 @@ export class MapView {
     const u = scene.useTarget();
     this.useAt = u ? { x: u.x, y: u.y, many: u.options.length > 1 } : undefined;
     this.windows = this.art && scene.kind === 'town' ? litWindows(scene) : [];
+    this.heard = scene.heard;
+    if (scene.gesture && scene.gesture.turn !== this.gestureTurn) {
+      this.gestureTurn = scene.gesture.turn;
+      if (now - (this.gesture?.t0 ?? -1e9) > 50) this.gesture = { kind: scene.gesture.kind, t0: now };
+    }
+    this.buildFog(scene);
     this.speech = [...scene.barks.entries()].filter(([, b]) => b.until >= scene.turnNo).map(([id, b]) => ({ id, text: b.text }));
     this.drawGround(Math.floor(now / 900));
     if (!this.raf) this.raf = requestAnimationFrame((t) => this.frame(t));
@@ -281,18 +291,14 @@ export class MapView {
         // Hatched shadow falling south-east of buildings: a woodcut touch.
         const raw = scene.grid.get(x, y);
         if (this.art) {
-          if (!scene.seen[scene.grid.idx(x, y)]) continue; // unknown: leave it dark
+          // Unknown ground is drawn too, under fully opaque fog — so the edge of what you know fades, not steps.
           if (raw === '~' && scene.kind !== 'dungeon' && scene.kind !== 'interior') this.waters.push({ x, y });
           const layers = artCell(scene, x, y, c, tick);
           if (layers) {
             ctx.imageSmoothingEnabled = false;
             const k = cw / ART;
             for (const l of layers) ctx.drawImage(l.img, X, Y + (l.dy ?? 0) * k, l.img.width * k, l.img.height * k);
-            if (c.tone === 'dim') {
-              ctx.fillStyle = 'rgba(16, 12, 30, 0.5)'; // remembered, not seen
-              ctx.fillRect(X, Y, cw, ch);
-            }
-            continue;
+            continue; // what's out of view is dimmed softly, by the fog (see buildFog)
           }
         }
         if (!this.art && scene.kind === 'town' && (raw === ' ' || raw === ':') && c.tone !== 'dim') {
@@ -353,11 +359,138 @@ export class MapView {
     return { x: p.fx + (p.x - p.fx) * e, y: p.fy + (p.y - p.fy) * e };
   }
 
+  /** The fog of what you can't see: opaque where you've never looked, dim where you aren't looking now. */
+  private buildFog(scene: Scene) {
+    const { ox, oy, cols, rows } = this.metrics;
+    const W = cols + 2;
+    const H = rows + 2;
+    if (this.fog.width !== W || this.fog.height !== H) (this.fog.width = W), (this.fog.height = H);
+    const f = this.fog.getContext('2d')!;
+    const img = f.createImageData(W, H);
+    const g = scene.grid;
+    const day = !this.indoors && this.phase === 'day';
+    const most = scene.kind === 'dungeon' ? 0.86 : scene.kind === 'interior' ? 0.62 : day ? 0.42 : 0.6;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const gx = ox - 1 + x;
+        const gy = oy - 1 + y;
+        const o = (y * W + x) * 4;
+        const inside = g.inside(gx, gy);
+        const i = inside ? g.idx(gx, gy) : -1;
+        const a = !inside || !scene.seen[i] ? 1 : (1 - Math.min(1, scene.view[i] / 0.8)) * most;
+        img.data[o] = 11;
+        img.data[o + 1] = 9;
+        img.data[o + 2] = 32;
+        img.data[o + 3] = Math.round(a * 255);
+      }
+    }
+    f.putImageData(img, 0, 0);
+  }
+
+  /** A light carried by someone moves with them as they glide between cells. */
+  private followed(l: { x: number; y: number; kind?: string }, t: number): { x: number; y: number } {
+    if (l.kind !== 'torch') return l;
+    for (const [id, p] of this.pos) if (p.x === l.x && p.y === l.y && (id === '@' || this.things.some((d) => d.id === id && d.holding === 'torch'))) return this.current(p, t);
+    return l;
+  }
+
+  /** Which hand a held thing is in: the side away from the way you're facing, a little forward. */
+  private handOf(id: string): [number, number] {
+    const face = this.poses.get(id)?.face ?? 'down';
+    return face === 'left' ? [-0.32, 0.05] : face === 'right' ? [0.32, 0.05] : face === 'up' ? [-0.3, -0.05] : [0.3, 0.05];
+  }
+
+  /** A torch in hand: a stick, and a flame that never quite holds still. */
+  private drawTorch(ctx: CanvasRenderingContext2D, id: string, X: number, Y: number, k: number, t: number) {
+    const [hx, hy] = this.handOf(id);
+    const { cw, ch } = this.metrics;
+    const bx = Math.round(X + hx * cw);
+    const by = Math.round(Y + hy * ch);
+    ctx.fillStyle = '#4a2e1c';
+    ctx.fillRect(bx - k, by - 6 * k, 2 * k, 7 * k);
+    const flick = this.still ? 0 : Math.sin(t / 60 + bx) * 0.5 + Math.sin(t / 23) * 0.5;
+    const h = Math.round(4 + flick);
+    for (let j = 0; j < h; j++) {
+      const u = j / h;
+      ctx.fillStyle = u < 0.35 ? '#e2673c' : u < 0.7 ? '#f7c25c' : '#fff1b8';
+      const w = u < 0.5 ? 3 : u < 0.8 ? 2 : 1;
+      const sway = this.still ? 0 : Math.round(Math.sin(t / 90 + j) * u);
+      ctx.fillRect(bx + (sway - Math.floor(w / 2)) * k, by - (7 + j) * k, w * k, k);
+    }
+  }
+
+  /** Hands at work: a bite of bread, something tucked into your pack, a flint struck. */
+  private drawGesture(ctx: CanvasRenderingContext2D, X: number, Y: number, k: number, t: number) {
+    const g = this.gesture!;
+    const p = (t - g.t0) / 900;
+    if (p >= 1 || this.still) return void (this.gesture = undefined);
+    const { cw, ch } = this.metrics;
+    const cx = X;
+    if (g.kind === 'eat') {
+      // Hand to mouth, and a few crumbs.
+      const lift = Math.sin(Math.min(1, p * 1.6) * Math.PI / 2);
+      const fx = Math.round(cx + (0.28 - 0.22 * lift) * cw);
+      const fy = Math.round(Y + (0.1 - 0.42 * lift) * ch);
+      if (p < 0.75) {
+        ctx.fillStyle = '#b5824f';
+        ctx.fillRect(fx - 2 * k, fy - k, 4 * k, 3 * k);
+        ctx.fillStyle = '#e4c46a';
+        ctx.fillRect(fx - 2 * k, fy - k, 4 * k, k);
+      }
+      if (p > 0.45) {
+        ctx.fillStyle = '#e4c46a';
+        for (let i = 0; i < 3; i++) ctx.fillRect(Math.round(cx + (i - 1) * 2 * k), Math.round(Y - 0.2 * ch + (p - 0.45) * 0.8 * ch + i * k), k, k);
+      }
+    } else if (g.kind === 'stow') {
+      // The pack, open for a moment, and something dropping into it.
+      const px = Math.round(cx - 0.05 * cw);
+      const py = Math.round(Y - 0.95 * ch - Math.sin(p * Math.PI) * 2 * k);
+      ctx.globalAlpha = Math.min(1, (1 - p) * 2.5);
+      ctx.fillStyle = '#6b4329';
+      ctx.fillRect(px - 3 * k, py, 6 * k, 5 * k);
+      ctx.fillStyle = '#8e5e3a';
+      ctx.fillRect(px - 3 * k, py, 6 * k, 2 * k);
+      ctx.fillStyle = '#f2d16b';
+      ctx.fillRect(px - k, py - Math.round((1 - Math.min(1, p * 2)) * 4) * k - 2 * k, 2 * k, 2 * k);
+      ctx.globalAlpha = 1;
+    } else if (g.kind === 'light') {
+      ctx.fillStyle = '#f7c25c';
+      for (let i = 0; i < 4; i++) ctx.fillRect(Math.round(cx + (0.3 + Math.random() * 0.2) * cw), Math.round(Y - (0.3 + Math.random() * 0.4) * ch), k, k);
+    }
+  }
+
+  /** What you hear but can't see: a ripple where the sound comes from, and a sign of what it is. */
+  private drawHearing(ctx: CanvasRenderingContext2D, t: number, cx: (x: number) => number, cy: (y: number) => number) {
+    if (!this.art || !this.heard.length) return;
+    const { cw } = this.metrics;
+    const k = cw / ART;
+    for (const [i, h] of this.heard.entries()) {
+      const x = cx(h.x);
+      const y = cy(h.y);
+      const colour = h.kind === 'beast' || h.kind === 'fight' ? '226, 103, 60' : '242, 230, 200';
+      for (let ring = 0; ring < 2; ring++) {
+        const ph = this.still ? 0.5 : ((t / 1500 + i * 0.37 + ring * 0.5) % 1);
+        ctx.strokeStyle = `rgba(${colour}, ${(1 - ph) * 0.55 * h.strength})`;
+        ctx.lineWidth = Math.max(1, k);
+        ctx.beginPath();
+        ctx.arc(x, y, cw * (0.25 + ph * 0.9), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(${colour}, ${0.5 + 0.5 * h.strength})`;
+      const px = (dx: number, dy: number, w = 1, hh = 1) => ctx.fillRect(Math.round(x + dx * k), Math.round(y + dy * k), w * k, hh * k);
+      if (h.kind === 'beast') (px(-2, 0, 4, 3), px(-3, -2), px(-1, -3), px(1, -3), px(2, -2)); // a paw print
+      else if (h.kind === 'steps') (px(-3, -2, 2, 3), px(1, 0, 2, 3)); // two footprints
+      else if (h.kind === 'voices') (px(-3, 0), px(-1, 0), px(1, 0)); // …
+      else if (h.kind === 'fight') (px(-2, -2), px(-1, -1), px(0, 0), px(1, 1), px(1, -2), px(0, -1), px(-1, 0), px(-2, 1)); // ×
+      else px(0, -3, 1, 4), px(0, 2); // !
+    }
+  }
+
   /** How bright a flame burns this instant: lamps waver, fires leap, each in its own time. */
   private flicker(l: { x: number; y: number; kind?: string }, t: number): number {
     if (this.still) return 1;
     const k = l.x * 1.7 + l.y * 2.3;
-    if (l.kind === 'fire') return 0.9 + 0.06 * Math.sin(t / 90 + k) + 0.04 * Math.sin(t / 37 + k * 3);
+    if (l.kind === 'fire' || l.kind === 'torch') return 0.9 + 0.06 * Math.sin(t / 90 + k) + 0.04 * Math.sin(t / 37 + k * 3);
     if (l.kind === 'lamp' || l.kind === 'lantern') return 0.95 + 0.03 * Math.sin(t / 210 + k) + 0.02 * Math.sin(t / 71 + k * 2);
     return 0.94 + 0.06 * Math.sin(t / 140 + l.x);
   }
@@ -366,6 +499,7 @@ export class MapView {
   private flameAt(l: { kind?: string }, x: number, y: number, cw: number, ch: number): [number, number] {
     if (l.kind === 'lamp') return [x, y - ch * 0.75];
     if (l.kind === 'lantern') return [x + cw * 0.16, y - ch * 0.25];
+    if (l.kind === 'torch') return [x + cw * 0.3, y - ch * 0.45];
     return [x, y];
   }
 
@@ -382,8 +516,9 @@ export class MapView {
     for (const l of this.air.lights) {
       if (!l.kind) continue;
       const f = this.flicker(l, t);
-      const x = cx(l.x);
-      const y = cy(l.y);
+      const at = this.followed(l, t);
+      const x = cx(at.x);
+      const y = cy(at.y);
       const [fx, fy] = this.flameAt(l, x, y, cw, ch);
       const fire = l.kind === 'fire';
       // The pool on the ground.
@@ -479,6 +614,14 @@ export class MapView {
     }
     ctx.globalAlpha = 1;
 
+    // What you can't see right now, dimmed softly: one pixel a cell, smoothed as it's drawn larger.
+    if (this.art) {
+      const { ox, oy } = this.metrics;
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(this.fog, this.sx(ox - 1), this.sy(oy - 1), (this.metrics.cols + 2) * cw, (this.metrics.rows + 2) * ch);
+      ctx.imageSmoothingEnabled = false;
+    }
+
     // People, foes, animals — gliding between cells.
     for (const d of this.things) {
       const p = this.pos.get(d.id);
@@ -499,6 +642,8 @@ export class MapView {
         const px = Math.round(X - cw / 2 + art.dx * k);
         const py = Math.round(Y - ch / 2 + art.dy * k);
         ctx.drawImage(art.img, px, py, art.w * k, art.h * k);
+        if (d.holding === 'torch') this.drawTorch(ctx, d.id, X, Y, k, t);
+        if (d.kind === 'player' && this.gesture) this.drawGesture(ctx, X, Y, k, t);
         if (d.bucket) {
           // A pail of water, swinging at their side.
           const bx = Math.round(X + cw * 0.22);
@@ -600,13 +745,14 @@ export class MapView {
       for (const l of this.air.lights) {
         const flicker = this.flicker(l, t);
         const r = l.r * cw * 1.25 * flicker;
-        const [lx, ly] = this.flameAt(l, cx(l.x), cy(l.y), cw, ch);
-        const g = dctx.createRadialGradient(lx, ly, 0, cx(l.x), cy(l.y), r);
+        const at = this.followed(l, t);
+        const [lx, ly] = this.flameAt(l, cx(at.x), cy(at.y), cw, ch);
+        const g = dctx.createRadialGradient(lx, ly, 0, cx(at.x), cy(at.y), r);
         g.addColorStop(0, 'rgba(0,0,0,1)');
         g.addColorStop(0.55, 'rgba(0,0,0,0.75)');
         g.addColorStop(1, 'rgba(0,0,0,0)');
         dctx.fillStyle = g;
-        dctx.fillRect(cx(l.x) - r, cy(l.y) - r, r * 2, r * 2);
+        dctx.fillRect(cx(at.x) - r, cy(at.y) - r, r * 2, r * 2);
       }
       // Lamplit windows: a small warm square of light each.
       for (const p of this.windows) {
@@ -622,6 +768,7 @@ export class MapView {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.drawGlows(ctx, t, darkness, cx, cy, cw, ch);
     }
+    this.drawHearing(ctx, t, cx, cy);
 
     // Weather.
     if (!this.indoors) this.drawWeather(ctx, t, W, H);

@@ -56,6 +56,7 @@ export function drink(g: Game, id: string) {
 /** Loot: put an item in your pack and say so. */
 export function gain(g: Game, it: Item, how: string) {
   g.w.player.bag.push(it);
+  if (g.mapMode) g.getScene()?.gestureNow('stow');
   g.say(`${how} ${/^[aeiou]/i.test(it.name) ? 'an' : 'a'} ${lc(it.name)} (${itemStats(it)}).`);
 }
 

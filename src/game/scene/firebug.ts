@@ -53,7 +53,7 @@ export function prowl(scene: Scene, a: Actor, n: NPC): boolean {
   ignite(scene, { x: at.x, y: at.y, cell: i }, 14);
   const w = scene.g.w;
   const f = fireNight(w)!;
-  const seen = scene.visible[scene.grid.idx(a.x, a.y)] === 1 && manhattan(a, { x: scene.px, y: scene.py }) <= 9 && !scene.away;
+  const seen = scene.sees(a.x, a.y) && manhattan(a, { x: scene.px, y: scene.py }) <= 9 && !scene.away;
   firebugFire(w, f, what.name, true);
   if (seen) {
     f.seen = true;

@@ -298,6 +298,17 @@ longhouse and smokehouse…), the same every visit.
   scatter in the Whisperwood, rats underground; chimney smoke, forge sparks, smouldering ruins,
   shimmering water, hatched shadows. An ember accent marks fire and danger. Motion is smoothed and
   respects reduced-motion settings.
+- **Seeing and hearing** (`src/game/scene/sight.ts`): you see what's in line, in light, and in the
+  direction you're facing — clearly ahead, less to the sides, only what's beside you behind your back.
+  By day the sky lights everything; at night only lamps, windows, fires and your torch, with a little
+  starlight; underground only what you carry. What's out of view fades softly rather than in blocks.
+  What you can't see you may hear: a ripple marks the sound and a sign says what it is (a paw print for a
+  beast, footprints, voices, a fight, a dog), and growls and fights are told in the log ("You hear a grey
+  wolf growling, somewhere to the west"). Loud things carry further; far sounds are vaguer.
+- **Torches** (`src/game/torch.ts`): no glow about you unless you carry a flame. **T** lights one (or puts
+  it out); it burns four hours, lights a warm pool round you and shows in your hand. You start with three;
+  the market sells three for 5 gold. The lamplighter and the night watch carry them too. Your hands show
+  what you do — a bite of bread to the mouth, something tucked into your pack, a light struck.
 - **Two looks**: colour pixel art (the default) or ink glyphs. Every picture is drawn by the game itself, in
   code (`src/web/art/`): seasonal grass, paths and shores and fences that join their neighbours, trees
   that stand over the row behind, roofs with dormers and weathering, two-storey timber-framed or stone

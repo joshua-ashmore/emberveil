@@ -15,6 +15,7 @@ import { commands } from './commands.ts';
 import { Scene } from './scene.ts';
 import { comeOut } from './scene/buildings.ts';
 import { careerDay } from './careers.ts';
+import { burnTorch } from './torch.ts';
 import { companionApproves, companionOf } from './companion.ts';
 
 export class Game {
@@ -239,6 +240,8 @@ export class Game {
 
   /** Move the clock on. Crossing midnight runs a day of the simulation. */
   tick(minutes: number) {
+    const out = burnTorch(this.w, minutes);
+    if (out) this.say(out);
     this.w.minute += minutes;
     while (this.w.minute >= 24 * 60) {
       this.w.minute -= 24 * 60;
@@ -277,6 +280,7 @@ export class Game {
   advance(days: number) {
     // Raids play out on the map only if you're standing in the town to see them.
     this.w.flags.liveRaids = this.mapMode && !this.travelling;
+    if (this.w.player.torch) this.w.player.torch.lit = false; // nobody sleeps (or travels for days) with a torch burning
     for (let i = 0; i < days; i++) {
       runDay(this.w, this.content);
       const ally = companionOf(this);

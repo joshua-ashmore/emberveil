@@ -1,6 +1,7 @@
 // Inside a building: its rooms and furniture, who's home and what they're doing (asleep in bed, at the
 // table, at work), lamplight and firelight, and what happens if you're somewhere you shouldn't be at night.
 
+import { torchLit } from '../torch.ts';
 import { dawnHour, duskHour } from '../../content/rules/calendar.ts';
 import { generateInterior, INSIDE_WALK, turnPlan } from '../../engine/interior.ts';
 import type { Point } from '../../engine/map.ts';
@@ -250,7 +251,7 @@ export function ambientInside(scene: Scene): Ambient {
       out.sparks.push({ x: l.x, y: l.y });
     }
   }
-  out.lights.push({ x: scene.px, y: scene.py, r: 2.5 + day });
+  if (torchLit(scene.g.w)) out.lights.push({ x: scene.px, y: scene.py, r: 5, kind: 'torch' });
   void dark;
   return out;
 }

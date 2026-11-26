@@ -98,6 +98,8 @@ export interface Player {
   home?: string; // a village where you've settled
   titles: string[]; // what people have come to call you
   bounty?: Record<string, number>; // fines owed, by village
+  /** A torch in your hand: lit or not, and how many minutes it has left. Spares are goods.torch. */
+  torch?: { lit: boolean; left: number };
   /** What each person has already told you, by topic key — so they don't say it twice. */
   told?: Record<string, string[]>;
   /** Your trade, if someone's taken you on (see game/careers.ts). */

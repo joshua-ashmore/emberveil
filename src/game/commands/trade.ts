@@ -1,5 +1,6 @@
 // Eating, brewing feverwort and buying at the market and the forge.
 
+import { toggleTorch } from '../torch.ts';
 import { living } from '../../engine/world.ts';
 import { custom, foodPriceAt, standing } from '../standing.ts';
 import type { Command } from './shared.ts';
@@ -14,9 +15,20 @@ export const tradeCommands: Command[] = [
       if (p.food < 1) return g.say('You have no food.');
       if (p.hp >= p.maxHp) return g.say("You're not hungry, and not hurt.");
       p.food--;
+      if (g.mapMode) g.getScene()?.gestureNow('eat');
       const healed = Math.min(6, p.maxHp - p.hp);
       p.hp += healed;
       g.say(`You eat a hunk of bread and cheese. (+${healed} HP)`);
+    },
+  },
+  {
+    verbs: ['torch'],
+    usage: 'torch',
+    help: 'Light a torch (or put out the one you carry). Four hours of light each; the market sells them.',
+    run(g) {
+      toggleTorch(g);
+      const s = g.mapMode ? g.getScene() : undefined;
+      if (s) (s.gestureNow('light'), s.updateView());
     },
   },
   {

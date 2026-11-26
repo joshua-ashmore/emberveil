@@ -35,6 +35,8 @@ import * as lamps from './scene/lamps.ts';
 import * as fire from './scene/fire.ts';
 import * as firebug from './scene/firebug.ts';
 import * as use from './scene/use.ts';
+import * as sight from './scene/sight.ts';
+import { torchLit } from './torch.ts';
 
 export type Tone = 'ink' | 'mid' | 'faint' | 'bold' | 'dim' | 'ember';
 export interface Cell {
@@ -94,13 +96,14 @@ export interface Drawable {
   tone: Tone;
   kind: 'player' | 'npc' | 'monster' | 'critter' | 'pickup';
   bucket?: boolean; // carrying a pail of water
+  holding?: 'torch'; // something lit in hand
 }
 export interface Ambient {
   smoke: Point[];
   sparks: Point[];
   embers: Point[];
   /** Pools of light; `kind` warms them and says where the flame sits (a lamp's is up on its post). */
-  lights: Array<Point & { r: number; kind?: 'lamp' | 'lantern' | 'fire' }>;
+  lights: Array<Point & { r: number; kind?: 'lamp' | 'lantern' | 'fire' | 'torch' }>;
   /** Things burning: where, and how fiercely (0–100). */
   flames?: Array<Point & { heat: number }>;
   /** Indoors: how dark it is away from the lights (0 = broad day). */
@@ -153,6 +156,14 @@ export class Scene {
   playerBucket = false;
   fireHelp = 0;
   fireSetByYou = false;
+  /** How clearly you see each cell (0–1): line of sight, light, and which way you face. */
+  view = new Float32Array(1);
+  /** Something you just did with your hands (eat, stow, light), for the picture to show. */
+  gesture?: { kind: 'eat' | 'stow' | 'light'; turn: number };
+  /** What you can hear but not see. */
+  heard: sight.Heard[] = [];
+  /** When each loud thing was last mentioned in the log, by actor id. */
+  announced = new Map<string, number>();
   /** The way you last moved (or tried to): what E uses first. */
   facing?: [number, number];
   /** World time at the last turn on the map, to notice hours that passed without turns. */
@@ -267,6 +278,7 @@ export class Scene {
       this.kind = 'dungeon';
       const mem = (w.maps[this.loc] ??= {});
       this.enterLevel(saved ? (mem.level ?? 1) : 1, 'down', saved);
+      if (!torchLit(w)) g.say(w.player.goods.torch ? "It's pitch dark in here. (T to light a torch.)" : "It's pitch dark in here, and you've no torch. You'll be feeling your way.");
     }
     this.spawnCritters();
     this.addCompanion(true);
@@ -422,16 +434,22 @@ export class Scene {
 
   /** People and creatures you can currently see. */
   inSight(): Actor[] {
-    return this.actors.filter((a) => this.visible[this.grid.idx(a.x, a.y)]);
+    return this.actors.filter((a) => this.sees(a.x, a.y));
+  }
+
+  /** Can you make out what's at (x, y) — in line, in light, and in the direction you're looking? */
+  sees(x: number, y: number): boolean {
+    return this.grid.inside(x, y) && this.view[this.grid.idx(x, y)] >= sight.SEEN;
   }
 
   sightRadius(): number {
     const w = this.g.w;
     const fog = w.weather === 'fog' ? 3 : w.weather === 'storm' ? 1 : 0;
-    if (this.kind === 'dungeon') return DUNGEON_SIGHT;
+    // How far a line of sight runs; light and which way you face decide the rest (see scene/sight.ts).
+    if (this.kind === 'dungeon') return DUNGEON_SIGHT + 2;
     if (this.kind === 'interior') return 99; // walls are what stop you seeing
-    if (this.kind === 'town') return (this.night ? NIGHT_SIGHT : 99) - fog * (this.night ? 1 : 0) - (w.weather === 'fog' && !this.night ? 99 - 10 : 0);
-    return (this.night ? this.wild!.sight.night : this.wild!.sight.day) - fog;
+    if (this.kind === 'town') return w.weather === 'fog' ? 10 : 18;
+    return Math.max(this.wild!.sight.day, 10) - fog;
   }
 
   // ---------- Townsfolk ----------
@@ -597,6 +615,7 @@ export class Scene {
   /** Pick up what you've walked onto. */
   take(p: Scene['pickups'][number]) {
     const w = this.g.w;
+    this.gestureNow('stow');
     this.pickups = this.pickups.filter((x) => x !== p);
     (w.maps[this.memKey].killed ??= []).push(p.id);
     if (p.kind === 'herb') return void this.g.say(this.wild!.onPickup(w));
@@ -681,6 +700,11 @@ export class Scene {
   /** What E would use now, and the things you can do with it. */
   useTarget() { return use.useTarget(this); }
   usableAt(x: number, y: number) { return use.usableAt(this, x, y); }
+
+  /** Show a gesture: eating, stowing something, striking a light. */
+  gestureNow(kind: 'eat' | 'stow' | 'light') {
+    this.gesture = { kind, turn: (this.gesture?.turn ?? 0) + 1 };
+  }
 
   /** Strike a flint by whatever's beside you. */
   burn(at?: Point) { return fire.playerBurn(this, at); }
@@ -848,13 +872,15 @@ export class Scene {
           if (j >= 0 && j < cells.length && 'WE#'.includes(cells[j])) this.visible[j] = 1;
         }
       }
-      for (let i = 0; i < this.visible.length; i++) if (this.visible[i]) this.seen[i] = 1;
+      sight.computeView(this);
+      for (let i = 0; i < this.visible.length; i++) if (this.visible[i]) this.seen[i] = 1; // a room is taken in at a glance
       return;
     }
+    sight.computeView(this);
     if (this.kind !== 'town') {
       let changed = false;
       for (let i = 0; i < this.visible.length; i++) {
-        if (this.visible[i] && !this.seen[i]) {
+        if (this.view[i] >= 0.2 && !this.seen[i]) {
           this.seen[i] = 1;
           changed = true;
         }

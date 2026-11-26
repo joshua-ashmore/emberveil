@@ -123,7 +123,7 @@ export function createWorld(seed: number): WorldState {
     minute: 8 * 60,
     weather: 'clear',
     rngState: seed >>> 0,
-    player: { location: 'ashford', hp: 30, maxHp: 30, attack: 4, gold: 20, food: 0, herbs: 0, items: [], met: [], goods: {}, bag: [], gear: {}, titles: [] },
+    player: { location: 'ashford', hp: 30, maxHp: 30, attack: 4, gold: 20, food: 0, herbs: 0, items: [], met: [], goods: { torch: 3 }, bag: [], gear: {}, titles: [] },
     locations,
     npcs,
     threats: { bandits: 18, barrow: 10, veil: 5 },
