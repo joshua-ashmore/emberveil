@@ -565,10 +565,35 @@ export function outfitOf(role: string, outlaw: boolean): Outfit {
 }
 
 /** You, as you are: what you're wearing, what you carry, what you've become. */
+/** What a trade has you wearing, by rank. */
+export function tradeOutfit(trade: string, rank: number): Outfit {
+  switch (trade) {
+    case 'smithy': return { apron: C.soil1, ...(rank >= 1 ? { tool: 'hammer' as const } : {}) };
+    case 'inn': return { apron: C.white };
+    case 'watch': return { tool: 'spear', ...(rank >= 1 ? { hat: 'helm' as const } : {}), ...(rank >= 2 ? { mail: true, cape: C.navy } : {}) };
+    case 'farm': return { hat: 'straw' };
+    case 'mill': return { apron: C.cream, hat: 'cap', hatColour: C.cream };
+    case 'bakery': return { apron: C.white, ...(rank >= 1 ? { hat: 'cap' as const, hatColour: C.white } : {}) };
+    case 'healer': return rank >= 2 ? { robe: C.moss1 } : { apron: C.moss2 };
+    case 'weaving': return { hat: 'coif', hatColour: C.cream };
+    case 'fishing': return { hat: 'cap', hatColour: C.navy };
+    case 'mine': return { hat: 'cap', hatColour: C.stone1, ...(rank >= 1 ? { tool: 'pick' as const } : {}) };
+    case 'carting': return { hat: 'cap', hatColour: C.soil3 };
+    case 'woods': return { tool: 'axe' };
+    case 'flock': return { hat: 'straw', tool: 'staff' };
+    case 'chapel': return rank >= 1 ? { robe: C.white } : {};
+    case 'hall': return rank >= 2 ? { robe: C.mauve } : {};
+  }
+  return {};
+}
+
 export function playerOutfit(scene: Scene): Outfit {
   const w = scene.g.w;
   const p = w.player;
   const o: Outfit = {};
+  // Your trade's clothes: an apron at the forge, a helm in the watch, flour on your cap at the mill.
+  const c = p.career;
+  if (c) Object.assign(o, tradeOutfit(c.trade, c.rank));
   if (p.gear?.weapon || p.items.includes('sword')) o.tool = 'sword';
   if (p.gear?.armor || p.items.includes('mail')) o.mail = true;
   if ((p.outlaw ?? 0) >= 25) Object.assign(o, { hat: 'hood', hatColour: C.shade });

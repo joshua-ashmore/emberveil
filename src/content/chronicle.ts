@@ -33,6 +33,15 @@ export function writeChronicle(w: WorldState): Chronicle {
   if (w.chronicle.length) sections.push({ heading: 'What you did', lines: w.chronicle.map((c) => `Day ${c.day}. ${c.text}`) });
   if (p.titles.length) sections.push({ heading: 'What they called you', lines: [list(p.titles.map((t) => `“${t}”`)) + '.'] });
   if (p.home) sections.push({ lines: [`You made your home in ${w.locations[p.home].name}.`] });
+  // Your trade: the rank you reached, and where.
+  const work = w.chronicle.filter((c) => /^You (took work|were made|were put back|were let go|gave notice)/.test(c.text));
+  if (p.career || work.length) {
+    const c = p.career;
+    const last = [...work].reverse().find((x) => /^You (were made|took work|were put back)/.test(x.text))?.text ?? '';
+    const title = last.match(/(?:were made|put back to|, as) ([^.:]+?)(?: at |\.|:|$)/)?.[1];
+    const now = c ? `${c.shifts} shift${c.shifts === 1 ? '' : 's'} in, you were ${title ?? 'in work'} in ${w.locations[c.loc].name}${w.npcs[c.employer] ? `, working for ${w.npcs[c.employer].name}` : ''}.` : 'By the end you had no trade.';
+    sections.push({ heading: 'Your trade', lines: [now] });
+  }
 
   const met = p.met.map((id) => w.npcs[id]).filter(Boolean);
   const best = (n: NPC, sign: 1 | -1) => [...n.memories].filter((m) => Math.sign(m.weight) === sign).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))[0];
@@ -127,3 +136,4 @@ export function lifeOf(w: WorldState): { kind: Life; epithet: string; after: str
   }
   return { kind, epithet, after };
 }
+

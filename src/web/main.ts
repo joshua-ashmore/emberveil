@@ -5,6 +5,7 @@ import { nextStep } from '../game/guide.ts';
 import { whyNot } from '../game/companion.ts';
 import { content } from '../content/index.ts';
 import { Game } from '../game/game.ts';
+import { careerOf, shiftHere, titleOf, tradeOf } from '../game/careers.ts';
 import { dawnHour, duskHour } from '../content/rules/calendar.ts';
 import type { Scene } from '../game/scene.ts';
 import { bar, h } from './dom.ts';
@@ -518,7 +519,11 @@ function refresh() {
   );
   $('place').textContent = game.here.name.replace(/^the /, 'The ');
   const sky = scene?.kind === 'dungeon' ? `level ${scene.level}` : `${seasonOf(w.day)}${w.weather !== 'clear' ? `, ${w.weather}` : ''}`;
-  $('when').replaceChildren(`${timeWords(w.minute)} · ${sky}`, ...(scene?.raiding ? [h('b', { class: 'alarm', text: ' · raiders in the streets!' })] : []));
+  // Your trade, and whether a shift is due.
+  const job = careerOf(w);
+  const shift = job && shiftHere(game, undefined);
+  const work = job ? [h('div', { class: 'work', text: `${titleOf(job)} · ${tradeOf(job).name}, ${w.locations[job.loc].name}${shift && !shift.why ? ' · a shift is due' : job.lastShift === w.day ? ' · worked today' : w.day - job.lastShift >= 3 ? ` · not in for ${w.day - job.lastShift} days` : ''}` })] : [];
+  $('when').replaceChildren(`${timeWords(w.minute)} · ${sky}`, ...(scene?.raiding ? [h('b', { class: 'alarm', text: ' · raiders in the streets!' })] : []), ...work);
   viewEl.dataset.phase = scene?.kind === 'dungeon' ? 'day' : phase(w.minute);
 
   // A gentle nudge: what you might do next.

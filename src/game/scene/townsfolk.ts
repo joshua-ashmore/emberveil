@@ -11,6 +11,7 @@ import { initial, manhattan, WORK } from './util.ts';
 import { beingRebuilt, emergeAll, goIn, roofOver, wantBuilding } from './buildings.ts';
 import type { Scene, Actor } from '../scene.ts';
 import { nextLamp, onRounds, tendLamp } from './lamps.ts';
+import { careerOf, titleOf, tradeOf } from '../careers.ts';
 import { bonfireLit } from './look.ts';
 import { onTheProwl, prowl, prowlSpot } from './firebug.ts';
 import { firefight, onFireDuty } from './fire.ts';
@@ -422,6 +423,15 @@ export function famous(scene: Scene): boolean {
 function renown(scene: Scene, a: Actor, n: NPC) {
   const w = scene.g.w;
   const p = w.player;
+  // Folk in the town you work in know you by your trade.
+  const c = careerOf(w);
+  if (c && c.loc === scene.loc && !scene.night && !scene.raid && !scene.barks.has(a.id) && manhattan(a, { x: scene.px, y: scene.py }) <= 3 && scene.g.rng.chance(0.05)) {
+    const title = titleOf(c);
+    const line = c.employer === n.id
+      ? scene.g.rng.pick([`There's my ${title}.`, c.lastShift === w.day ? 'Good work today.' : 'Are you working today, or not?'])!
+      : c.rank >= 2 ? scene.g.rng.pick([`Morning, ${title}!`, `Good day, ${title}.`])! : scene.g.rng.pick([`Off to ${tradeOf(c).name}?`, `Morning! How's ${tradeOf(c).name}?`])!;
+    return scene.say(a, line, 5);
+  }
   if (!p.titles.length || scene.night || scene.raid || scene.barks.has(a.id)) return;
   if (manhattan(a, { x: scene.px, y: scene.py }) > 3 || !scene.g.rng.chance(0.04)) return;
   const title = p.titles.at(-1)!;

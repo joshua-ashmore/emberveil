@@ -927,3 +927,5 @@ button.act:focus-visible {
 .help-grid h3 {
   margin: 10px 0 4px;
 }
+
+#when .work { font-size: 0.9em; opacity: 0.85; margin-top: 2px; }
