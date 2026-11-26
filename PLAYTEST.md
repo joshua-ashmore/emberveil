@@ -25,12 +25,22 @@ panel: skip time, set the threats, give yourself gear, teleport, start a raid.
 8. **The Old Barrow.** Go as far as you can.
    - Where did you die, and did it feel like your fault?
 
+9. **Earn a living.** Short of gold, `work` a shift somewhere. Then buy the empty house from an elder,
+   go in, and `furnish` it.
+   - Was it clear where to work? Did the house feel like yours?
+10. **Over the pass.** Go south from Millbrook to the Greyfell Pass and on to Highmoor.
+    - Did the brigands and the drake feel like a problem worth solving? Did you notice Highmoor struggling?
+11. **On a phone.** Swipe to walk; open Saves; export the chronicle from the journal.
+
 ## Later (use the developer panel to get there)
 
 - **The Emberveil.** Set veil to 30 and ask a priest about the red skies. Is the quest clear from the journal?
 - **The Kindled.** Set veil to 45, skip a few days, visit the Old Stones after dark. Expose someone.
 - **The outlaws.** Raise your standing (dev panel can't yet — commit a few crimes) and walk into the Hollow.
 - **A raid.** Dev panel → *Raid here tonight*, in Ashford. Defend the town.
+- **Crime has consequences.** Rob a strongbox, come back the next day: is the door bolted, is there a dog,
+  is the captain out at night? Do prices change when the town hates you?
+- **A rumour.** Skip ten or twenty days and check the journal for a rumour worth chasing; go and find it.
 - **The ending.** Dev panel → *All shards*, then visit Sister Ilse. Read the chronicle.
 
 ## Things to note

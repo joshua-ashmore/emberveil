@@ -329,7 +329,7 @@ export function showWorldMap(ctx: Ctx) {
   const g = ctx.game();
   const w = g.w;
   const here = w.locations[w.player.location];
-  const svg = s('svg', { viewBox: '0 0 100 92', class: 'world', role: 'img', 'aria-label': 'Map of the region' });
+  const svg = s('svg', { viewBox: '-14 -2 128 104', class: 'world', role: 'img', 'aria-label': 'Map of the region' });
   const pos = (id: string) => w.locations[id].pos ?? { x: 50, y: 50 };
   const drawn = new Set<string>();
   for (const l of Object.values(w.locations)) {
@@ -347,6 +347,8 @@ export function showWorldMap(ctx: Ctx) {
     const l = w.locations[id];
     if (l.kind === 'village') return `stores ${l.food > 70 ? 'plentiful' : l.food > 45 ? 'adequate' : l.food > 25 ? 'thin' : 'nearly empty'} · ${l.safety > 65 ? 'peaceful' : l.safety > 45 ? 'watchful' : l.safety > 25 ? 'uneasy' : 'terrified'}`;
     if (l.kind === 'camp') return w.threats.bandits > 0 ? `bandit strength ${Math.round(w.threats.bandits)}` : 'abandoned';
+    if (l.id === 'crag') return w.flags.drakeSlain ? 'the drake is dead' : (w.threats.drake ?? 0) > 60 ? 'the drake hunts often' : "the drake's lair";
+    if (l.id === 'pass') return (w.threats.pass ?? 0) >= 60 ? 'brigands hold the road' : (w.threats.pass ?? 0) >= 30 ? 'brigands about' : 'the road is open';
     if (l.id === 'emberdeep') return w.flags.deepCleared ? 'cold now' : 'the rock is warm';
     if (l.kind === 'dungeon') return w.flags.barrowCleared ? 'quiet now' : w.threats.barrow > 60 ? 'the dead are hungry' : 'restless';
     if (l.id === 'stones') return 'standing stones';

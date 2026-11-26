@@ -50,7 +50,33 @@ move between options — lists, tabs and places on the world map alike — Enter
 `/` opens the command box directly; every text command still works there.
 
 The map is drawn on a canvas with every glyph in a fixed cell and walls as joined lines, so it lines up
-exactly with any fonts installed, and the mouse maps to cells exactly.
+exactly with any fonts installed, and the mouse maps to cells exactly. Big maps scroll with you. On a
+phone, swipe on the map to walk (or tap where you want to go).
+
+Every town is **grown from the world seed** (`src/engine/towngen.ts`): a ragged clearing in the forest
+(or rock, up in the hills), roads winding in to a market square, houses — some L-shaped — facing the
+street they stand on, yards, fields and gardens, a river with bridges or a lake with a shore. The same
+houses and people every world, laid out differently each time. Dungeon rooms come round, cross-shaped,
+cut-cornered or pillared; indoors, furniture faces the right way (chairs to tables, windows out).
+
+### Work, a home, and what the town thinks of you
+
+- `work` puts in a shift — at the forge, the inn, the mill, the smokehouse, in the fields, with the flock,
+  on the nets or down the mine — for coin and the employer's good opinion. Once a day, by day.
+- Every town has an **empty house**; the elder will sell it. It starts bare. Inside, `furnish` (bed, table,
+  rug, shelves, candles, barrels, loom, a rack of wolf pelts) and see it fill up; `store` and `fetch` keep
+  gold and gear safe there. Sleep at home for free.
+- **Standing:** the well liked pay less, the hated more; a regular gets a little off; a fond innkeeper
+  won't take your money; friends press gifts on you. Rob a house and it stays bolted for a month, with a
+  dog on the step; after any crime the captain and the guards walk the town at night.
+- **Rumours worth chasing:** talk of a buried strongbox, a Kindled offering, the Old Grey wolf. Hear it and
+  it's in your journal — and it's really out there.
+
+### Over the pass: the Greyfells
+
+South of Millbrook the **Greyfell Pass** climbs to **Highmoor**, a mining town under the crags. Brigands
+gather on the pass if no one clears them, and while they hold the road Highmoor's trade dries up. Up on
+the **Drake's Crag**, Cinderwing the drake takes the flocks — and, as it grows bolder, the people.
 
 - **Conversations have choices** built from the simulation: promise to help (and pay for breaking your
   word), report a task done, give food or feverwort, make peace in a feud or take a side, ask the news or
@@ -191,6 +217,11 @@ automatically (`save` / `load` / `new` in the command box).
       scene/         townsfolk (routines, chatter), buildings (roofs, doors, in and out), interior (rooms,
                      occupants, lighting), thievery, fighting, raids, places, companions, look (drawing, hover text)
     src/engine/interior.ts  Generated building interiors: rooms, furniture, beds, seats, work places
+    src/engine/towngen.ts   Generated towns (organic clearings, streets, houses facing them, water)
+    src/game/home.ts   Day jobs, the house you can buy, furnishing and your stash
+    src/game/standing.ts   Prices by reputation, regulars, bolted doors, night patrols
+    src/content/leads.ts   Rumours that lead somewhere; folk.ts the ordinary townsfolk;
+                   maps/highlands.ts and rules/highlands.ts the Greyfells
     src/game/guide.ts  The "Next" suggestion
     src/game/conversation.ts, shop.ts   Choices and shop stock, built from the world (UI-agnostic)
     src/cli.ts     Terminal front-end
@@ -199,7 +230,8 @@ automatically (`save` / `load` / `new` in the command box).
     src/tools/     Headless simulator for tuning
     tests/         `npm test` (node:test): reachability of every map, dungeon balance (a bot), crime and
                    companions, rumours, the Kindled, the ending, old saves, interiors, the guide,
-                   simulation health, determinism and save size
+                   simulation health, determinism and save size, standing, jobs and houses, rumours,
+                   the Greyfells
 
 Both front-ends run exactly the same engine, content and game code.
 
