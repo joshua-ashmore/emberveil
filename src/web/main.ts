@@ -375,6 +375,7 @@ function refresh() {
     button('Journal', 'Tasks, people and the chronicle (J)', () => showJournal(ctx)),
     button('Pack', 'Eat, use feverwort (I)', () => showBag(ctx)),
     button('Map', 'The region — travel (M)', () => showWorldMap(ctx)),
+    ...(scene && (scene.kind === 'town' || scene.kind === 'interior') ? [button('Go to', 'Walk to a place in town (G)', showGoTo)] : []),
     button('Rest', 'Sleep until dawn', () => command('rest')),
     button('Saves', 'Save or load one of three slots', showSaves),
     button(sound.enabled ? 'Sound: on' : 'Sound: off', 'Wind, rain, fire, bells', toggleSound),
@@ -456,7 +457,7 @@ mapEl.addEventListener('mouseleave', () => (tipEl.hidden = true));
 
 let walking = 0;
 function stopWalk() {
-  clearInterval(walking);
+  clearTimeout(walking);
   walking = 0;
 }
 
@@ -466,7 +467,7 @@ function startWalk(tx: number, ty: number) {
   const scene = game.getScene();
   if (!scene || game.w.pending) return;
   const loc = scene.loc;
-  walking = window.setInterval(() => {
+  const step = () => {
     const s = game.getScene();
     if (!s || s !== scene || modalOpen()) return stopWalk(); // arrived somewhere else, or through a door
     const hp = game.w.player.hp;
@@ -478,9 +479,60 @@ function startWalk(tx: number, ty: number) {
     if (interrupted) {
       stopWalk();
       if (result === 'blocked') log(['You can’t find a way there.']);
+      return after();
     }
     after();
-  }, 55);
+    // Brisk on a long way or a made road; slower for the last few steps, so you can see where you end up.
+    const far = Math.abs(s.px - tx) + Math.abs(s.py - ty);
+    const road = [':', '='].includes(s.grid.get(s.px, s.py));
+    walking = window.setTimeout(step, far > 12 && road ? 28 : far > 6 ? 40 : 60);
+  };
+  walking = window.setTimeout(step, 0);
+}
+
+/** Every named place in town, nearest first: pick one and you walk there (and in, if it's a building). */
+function showGoTo() {
+  const scene = game.getScene();
+  if (!scene || (scene.kind !== 'town' && scene.kind !== 'interior')) return log(['There are no streets to follow out here — click where you want to go.']);
+  const town = scene.kind === 'interior' ? scene.parent! : scene;
+  const t = town.town!;
+  const w = game.w;
+  const from = scene.kind === 'interior' ? (town.doorFronts[scene.building!] ?? { x: town.px, y: town.py }) : { x: scene.px, y: scene.py };
+  const dist = (p: { x: number; y: number }) => Math.abs(p.x - from.x) + Math.abs(p.y - from.y);
+  type Dest = { label: string; sub: string; at: { x: number; y: number } };
+  const dests: Dest[] = [];
+  const inside = new Set(Object.values(t.buildings));
+  for (const [m, p] of Object.entries(town.points)) {
+    const name = t.points[m];
+    if (!name) continue;
+    const building = t.buildings[m];
+    if (!building && inside.has(name)) continue;
+    if (!building && town.cellBuilding.has(town.grid.idx(p.x, p.y))) continue; // a spot inside a building (the inn counter)
+    const mine = m === 'n' && w.flags[`house:${scene.loc}`] === 'n';
+    const label = mine ? 'Your house' : name[0].toUpperCase() + name.slice(1);
+    const who = Object.values(w.npcs).filter((n) => n.alive && n.home === scene.loc && (w.homes[n.id] ?? t.homes[n.id]) === m).map((n) => n.name);
+    dests.push({ label, sub: building ? (who.length ? `home of ${who.slice(0, 3).join(', ')}${who.length > 3 ? '…' : ''}` : 'a building') : 'out in the open', at: building ? town.doors[m] ?? p : p });
+  }
+  for (const e of town.exits) dests.push({ label: `The road to ${w.locations[e.to]?.name ?? e.to}`, sub: 'leave town', at: e });
+  dests.sort((a, b) => dist(a.at) - dist(b.at));
+  const go = (d: Dest) => {
+    closeModal();
+    if (scene.kind === 'interior') {
+      // Out of the door first, then on your way.
+      game.leaveBuilding();
+      after();
+    }
+    startWalk(d.at.x, d.at.y);
+  };
+  openModal(
+    [
+      h('h2', { text: `Go to… (${game.here.name})` }),
+      h('p', { class: 'p-sub', text: 'Nearest first. You walk there, and in if it’s a building. Any key stops you.' }),
+      h('div', { class: 'goto' }, ...dests.map((d) => h('button', { class: 'act goto-row', 'data-choice': true, onclick: () => go(d) }, h('span', { text: d.label }), h('span', { class: 'j-meta', text: ` — ${d.sub}` })))),
+      h('p', {}, h('button', { class: 'act', onclick: closeModal }, 'Close')),
+    ],
+    { label: 'Go to' },
+  );
 }
 
 mapEl.addEventListener('click', (e) => {
@@ -518,7 +570,7 @@ document.addEventListener('keydown', (e) => {
     scene.prompt = undefined;
     return log(['You stay where you are.']);
   }
-  const panels: Record<string, () => void> = { j: () => showJournal(ctx), i: () => showBag(ctx), m: () => showWorldMap(ctx), '?': showHelp, '`': () => showDev(ctx) };
+  const panels: Record<string, () => void> = { g: showGoTo, j: () => showJournal(ctx), i: () => showBag(ctx), m: () => showWorldMap(ctx), '?': showHelp, '`': () => showDev(ctx) };
   if (panels[key]) {
     e.preventDefault();
     return panels[key]();
@@ -532,6 +584,7 @@ document.addEventListener('keydown', (e) => {
     return showActions(ctx, () => input.focus(), [
       [sound.enabled ? 'Turn sound off' : 'Turn sound on', toggleSound],
       [view.look === 'tiles' ? 'Switch to ink glyphs' : 'Switch to 1-bit tiles', toggleLook],
+      ['Go to a place in town… (G)', showGoTo],
     ]);
   }
   if (!scene) return;

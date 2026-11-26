@@ -806,3 +806,14 @@ button.act:focus-visible {
 .world .place.go:focus {
   outline: none;
 }
+
+/* ---------- Go to ---------- */
+.goto {
+  display: grid;
+  gap: 4px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.goto-row {
+  text-align: left;
+}

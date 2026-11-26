@@ -526,8 +526,14 @@ export class Scene {
         this.g.say(`You climb back to level ${this.level}.`);
       }
     }
-    this.endTurn(1);
+    // A made road is quick going in town: every other step on it costs no time.
+    const road = this.kind === 'town' && (tile === ':' || tile === '=');
+    this.stride = road ? !this.stride : false;
+    this.endTurn(road && this.stride ? 0 : 1);
   }
+
+  /** Alternates on roads, so walking them costs half the time. */
+  stride = false;
 
   /** Pick up what you've walked onto. */
   take(p: Scene['pickups'][number]) {
