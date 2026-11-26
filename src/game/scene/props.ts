@@ -92,7 +92,7 @@ const NAMES: Record<PropKind, string> = {
   firering: 'An old fire ring, long cold. Someone camped here once.',
 };
 export const propWords = (p: Prop, scene: Scene) => {
-  if (p.kind === 'lamp') return scene.lit.has(lampIndex(scene, p)) ? 'A street lamp, burning. (Walk into it to put it out.)' : 'A street lamp, unlit. (Walk into it to light it.)';
+  if (p.kind === 'lamp') return scene.lit.has(lampIndex(scene, p)) ? 'A street lamp, burning. (E to put it out.)' : 'A street lamp, unlit. (E to light it.)';
   return NAMES[p.kind];
 };
 

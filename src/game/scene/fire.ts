@@ -82,10 +82,10 @@ export function burnTarget(scene: Scene) {
 }
 
 /** You strike a flint by whatever's next to you that will burn. */
-export function playerBurn(scene: Scene) {
+export function playerBurn(scene: Scene, at?: Point) {
   const g = scene.g;
   if (scene.kind !== 'town') return g.say('Nothing here worth burning.');
-  const pick = burnTarget(scene);
+  const pick = at ? burnable(scene, at.x, at.y) : burnTarget(scene);
   if (!pick) return g.say('There\'s nothing beside you that would burn. (Stand next to a haystack, a woodpile, a field or a wall.)');
   if (wet(scene)) return g.say(`You strike sparks at ${pick.name}, but everything is soaked. It won't catch.`);
   const blaze = ignite(scene, pick, pick.pt ? 8 : 15);

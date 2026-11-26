@@ -4,6 +4,7 @@
 
 import { accusation, confess } from '../content/arson.ts';
 import { doJob, jobsFor } from './jobs.ts';
+import { careerChoices, careerOf, hire, quit, workShift } from './careers.ts';
 import { firebugActive, keepFirebugSecret, motive, tellOnFirebug } from '../content/firebug.ts';
 import { dilemmaChoices, resolveDilemma } from '../content/dilemmas.ts';
 import { canPropose, marry } from './bonds.ts';
@@ -103,7 +104,8 @@ export function choicesFor(g: Game, npc: NPC): Choice[] {
     add('serve', '[Go quietly] Three days in the cells, and it\'s settled');
     if (npc.role === 'captain') add('resist', '[Resist]');
   }
-  for (const j of jobsFor(g, npc)) add(j.key, j.label, j.enabled);
+  for (const j of careerChoices(g, npc)) add(j.key, j.label, j.enabled);
+  if (careerOf(w)?.employer !== npc.id) for (const j of jobsFor(g, npc)) add(j.key, j.label, j.enabled);
   // The night fires: you saw who it was.
   const bug = firebugActive(w);
   if (bug?.seen && npc.location === bug.loc && w.player.location === bug.loc) {
@@ -262,6 +264,14 @@ export function choose(g: Game, id: string, key: string): Conversation {
         keepFirebugSecret(w);
         return g.say(`${npc.name} nods, shaking. "No more. I swear it. ...Thank you."`);
       }
+      case 'career:hire':
+        return hire(g, npc);
+      case 'career:shift':
+        ended = true;
+        return workShift(g);
+      case 'career:quit':
+        ended = true;
+        return quit(g);
       case 'confess-arson': {
         const a = confess(w, npc.location)!;
         const sev = 7 * 8;

@@ -1,0 +1,71 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { choose, startConversation } from '../src/game/conversation.ts';
+import { careerOf, TRADES } from '../src/game/careers.ts';
+import { useOption } from '../src/game/scene/use.ts';
+import { newGame, walkBeside } from './helpers.ts';
+
+const keys = (c: { choices: Array<{ key: string; enabled: boolean }> }) => c.choices.filter((x) => x.enabled).map((x) => x.key);
+
+test('every trade has a master somewhere, and ranks that pay more as you rise', () => {
+  const g = newGame(71);
+  const roles = new Set(Object.values(g.w.npcs).map((n) => n.role));
+  for (const t of TRADES) {
+    assert.ok(t.roles.some((r) => roles.has(r)), `${t.id} has a master`);
+    for (let i = 1; i < t.ranks.length; i++) assert.ok(t.ranks[i].pay > t.ranks[i - 1].pay, `${t.id} pays more at rank ${i}`);
+  }
+});
+
+test('taken on at the forge: shifts pay, and turning up earns a promotion and the discount', () => {
+  const g = newGame(72, 'millbrook', 9 * 60);
+  const smith = Object.values(g.w.npcs).find((n) => n.role === 'smith' && n.home === 'millbrook')!;
+  smith.opinion = 20;
+  assert.ok(walkBeside(g, smith.id));
+  assert.ok(keys(startConversation(g, smith.id)).includes('career:hire'));
+  choose(g, smith.id, 'career:hire');
+  assert.equal(careerOf(g.w)?.trade, 'smithy');
+  let gold = g.w.player.gold;
+  for (let day = 0; day < 6; day++) {
+    g.w.minute = 9 * 60;
+    smith.location = 'millbrook';
+    g.getScene()!.syncPeople(true);
+    if (!walkBeside(g, smith.id)) assert.fail('beside the smith');
+    assert.ok(keys(startConversation(g, smith.id)).includes('career:shift'), `shift on day ${day}`);
+    choose(g, smith.id, 'career:shift');
+    assert.ok(g.w.player.gold > gold, 'paid');
+    gold = g.w.player.gold;
+    assert.ok(!keys(startConversation(g, smith.id)).includes('career:shift'), 'once a day');
+    g.advance(1);
+  }
+  assert.ok(careerOf(g.w)!.rank >= 1, 'promoted');
+});
+
+test('work a shift by using the place itself: the forge', () => {
+  const g = newGame(73, 'millbrook', 9 * 60);
+  const smith = Object.values(g.w.npcs).find((n) => n.role === 'smith' && n.home === 'millbrook')!;
+  smith.opinion = 20;
+  walkBeside(g, smith.id);
+  choose(g, smith.id, 'career:hire');
+  g.w.player.career!.lastShift = g.w.day - 1;
+  if (g.w.player.inside) g.leaveBuilding();
+  const s = g.getScene()!;
+  const door = s.doors.g;
+  [s.px, s.py] = [s.doorFronts.g.x, s.doorFronts.g.y];
+  const gold = g.w.player.gold;
+  assert.ok(useOption(s, door.x, door.y, 'shift'), 'the forge door offers a shift');
+  assert.ok(g.w.player.gold > gold);
+});
+
+test('stop turning up and you are put back a rank, then let go', () => {
+  const g = newGame(74, 'millbrook', 9 * 60);
+  const smith = Object.values(g.w.npcs).find((n) => n.role === 'smith' && n.home === 'millbrook')!;
+  smith.opinion = 20;
+  walkBeside(g, smith.id);
+  choose(g, smith.id, 'career:hire');
+  g.w.player.career!.rank = 1;
+  g.w.player.career!.standing = 8;
+  g.advance(7);
+  assert.equal(careerOf(g.w)?.rank, 0, 'demoted');
+  g.advance(8);
+  assert.equal(careerOf(g.w), undefined, 'let go');
+});

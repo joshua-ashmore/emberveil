@@ -29,7 +29,7 @@ export function describe(scene: Scene, x: number, y: number, tileOverride?: stri
     if (pk) {
       return {
         herb: 'Feverwort — pale and bitter. Good against fever, or your own wounds. Walk over it to gather it.',
-        chest: 'An old chest, iron-bound. Walk onto it to open it.',
+        chest: 'An old chest, iron-bound. Stand by it and press E to open it.',
         heirloom: `Something glints in the leaf litter. ${pk.owner ? `Could it be ${w.npcs[pk.owner]?.name}'s lost heirloom?` : ''}`,
         shard: 'Something warm glows in the dark: an ember shard.',
         box: `A strongbox${pk.locked ? ', locked' : ''}. Whatever's in it isn't yours.`,
@@ -41,7 +41,7 @@ export function describe(scene: Scene, x: number, y: number, tileOverride?: stri
       return `Here lies ${n.name}, ${n.role} — ${n.causeOfDeath}. Day ${grave.day}.`;
     }
     const blaze = scene.kind === 'town' ? burningAt(scene, x, y) : undefined;
-    if (blaze) return `${blaze.pt ? cap(scene.town!.buildings[blaze.pt]) : 'It'} is on fire${blaze.heat > 70 ? ' — and burning fiercely' : ''}! (Walk into it to beat at the flames.)`;
+    if (blaze) return `${blaze.pt ? cap(scene.town!.buildings[blaze.pt]) : 'It'} is on fire${blaze.heat > 70 ? ' — and burning fiercely' : ''}! (E to beat at the flames, or throw water.)`;
     const prop = scene.props.get(scene.grid.idx(x, y));
     if (prop) return propWords(prop, scene);
     if (scene.churchyard.some((p) => p.x === x && p.y === y)) return 'The churchyard.';
@@ -80,7 +80,7 @@ export function describe(scene: Scene, x: number, y: number, tileOverride?: stri
       return loc.food >= 25 ? `Market stalls. Food is ${foodPriceAt(scene.g.w, loc)}g — prices rise as the stores fall.` : `Empty market stalls. ${loc.name}'s stores are nearly gone.`;
     case 'F': {
       const smith = living(w).find((n) => n.role === 'smith' && n.home === scene.loc);
-      if (scene.forgeLit()) return `${smith!.name}'s forge, glowing hot. Walk into it to trade.`;
+      if (scene.forgeLit()) return `${smith!.name}'s forge, glowing hot. Stand by it and press E to trade.`;
       const dead = Object.values(w.npcs).find((n) => n.role === 'smith' && !n.alive);
       if (!smith && dead) return `A cold forge. ${dead.name} is dead — ${dead.causeOfDeath}.`;
       if (smith && smith.location !== scene.loc) return `A cold forge. ${smith.name} isn't in town.`;
@@ -89,13 +89,13 @@ export function describe(scene: Scene, x: number, y: number, tileOverride?: stri
     case '"':
       return loc.food >= 35 ? 'Wheat, ripening.' : `Withered crops. ${loc.name} is going hungry.`;
     case 'o':
-      return 'The well. Walk into it for a drink.';
+      return 'The well. Press E beside it for a drink.';
     case '~':
       return 'Water, cold and deep.';
     case 'T':
       return 'Old trees.';
     case '_':
-      return scene.loc === 'millbrook' ? 'The inn counter. Walk into it for a bed.' : 'A table.';
+      return scene.loc === 'millbrook' ? 'The inn counter. Press E beside it for a bed.' : 'A table.';
     case 'A':
       return scene.hostiles.length ? 'A bandit tent.' : 'An abandoned tent.';
     case 'x':

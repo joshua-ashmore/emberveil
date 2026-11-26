@@ -80,6 +80,8 @@ export class MapView {
   private vx = 0; // the view's origin in cells — fractional while the camera glides
   private vy = 0;
   private windows: Array<{ x: number; y: number }> = [];
+  /** What E would use: a little key over it. */
+  private useAt?: { x: number; y: number; many: boolean };
   private waters: Array<{ x: number; y: number }> = [];
 
   constructor(canvas: HTMLCanvasElement) {
@@ -129,6 +131,8 @@ export class MapView {
       }
     }
     this.air = scene.ambient();
+    const u = scene.useTarget();
+    this.useAt = u ? { x: u.x, y: u.y, many: u.options.length > 1 } : undefined;
     this.windows = this.art && scene.kind === 'town' ? litWindows(scene) : [];
     this.speech = [...scene.barks.entries()].filter(([, b]) => b.until >= scene.turnNo).map(([id, b]) => ({ id, text: b.text }));
     this.drawGround(Math.floor(now / 900));
@@ -613,6 +617,25 @@ export class MapView {
 
     // Weather.
     if (!this.indoors) this.drawWeather(ctx, t, W, H);
+
+    // The key to press, bobbing over what it would use.
+    if (this.useAt) {
+      const bob = this.still ? 0 : Math.round(Math.sin(t / 260) * 1.5);
+      const size = Math.max(11, Math.round(cw * 0.5));
+      const X = Math.round(cx(this.useAt.x) - size / 2);
+      const Y = Math.round(this.sy(this.useAt.y) - size * 0.95 + bob);
+      ctx.fillStyle = 'rgba(20, 14, 30, 0.85)';
+      ctx.fillRect(X - 1, Y - 1, size + 2, size + 3);
+      ctx.fillStyle = '#f2e6c8';
+      ctx.fillRect(X, Y, size, size);
+      ctx.fillStyle = '#c4b38f';
+      ctx.fillRect(X, Y + size - 2, size, 2);
+      ctx.fillStyle = '#1b1420';
+      ctx.font = `bold ${Math.round(size * 0.72)}px 'JetBrains Mono', ui-monospace, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('E', X + size / 2, Y + size / 2 - 1);
+    }
 
     // Speech above heads.
     ctx.font = `italic 13px 'IM Fell English', Georgia, serif`;

@@ -311,7 +311,7 @@ export function describeInside(scene: Scene, x: number, y: number, tile?: string
       return kind === 'inn' ? 'A guest bed. The sheets are almost clean.' : kind === 'barn' ? 'A straw pallet, for travellers and the down-on-their-luck.' : owners.length ? `A bed. This is ${owners.map((o) => o.name).join(' and ')}'s house.` : 'A bed.';
     }
     case 'H':
-      return hearthLit(scene) ? 'The hearth. The fire crackles and spits. (Walk into it to warm yourself.)' : 'The hearth, banked low: ash and a few red embers.';
+      return hearthLit(scene) ? 'The hearth. The fire crackles and spits. (E to warm yourself.)' : 'The hearth, banked low: ash and a few red embers.';
     case '!':
       return candlesLit(scene) ? 'A tallow candle, burning low.' : 'A candle, unlit.';
     case 'N':
@@ -323,7 +323,7 @@ export function describeInside(scene: Scene, x: number, y: number, tile?: string
     case 'X':
       return kind === 'mill' ? 'Sacks of flour, stacked high.' : kind === 'inn' ? 'Casks of ale.' : 'Barrels and sacks.';
     case 'C':
-      return 'The counter. (Walk into it to buy food or a room.)';
+      return 'The counter. (E for food or a room.)';
     case 'V':
       return 'An anvil, worn bright on top.';
     case 'Q':

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { useOption } from '../src/game/scene/use.ts';
 import assert from 'node:assert/strict';
 import { choose, startConversation } from '../src/game/conversation.ts';
 import { accusation } from '../src/content/arson.ts';
@@ -36,7 +37,7 @@ test('do the lamp rounds yourself and get paid when every lamp is lit', () => {
     const lamp = { x: i % W, y: Math.floor(i / W) };
     const b = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: lamp.x + dx, y: lamp.y + dy, dx: -dx, dy: -dy })).find((p) => s.passable(p.x, p.y) && !s.actorAt(p.x, p.y))!;
     [s.px, s.py] = [b.x, b.y];
-    if (!s.lit.has(i)) g.perform(() => s.move(b.dx, b.dy));
+    if (!s.lit.has(i)) g.perform(() => useOption(s, lamp.x, lamp.y, 'lamp'));
   }
   assert.equal(s.lit.size, lampCells(s).length);
   assert.equal(g.w.player.gold, gold + 4);

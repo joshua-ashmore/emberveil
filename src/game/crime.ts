@@ -7,6 +7,7 @@ import type { Point } from '../engine/map.ts';
 import type { NPC } from '../engine/types.ts';
 import { news, record, remember, residents } from '../engine/world.ts';
 import { companionReacts } from './companion.ts';
+import { crimeAtWork } from './careers.ts';
 import type { Game } from './game.ts';
 import type { Scene } from './scene.ts';
 
@@ -51,6 +52,7 @@ export function commitCrime(g: Game, scene: Scene, kind: CrimeKind, victim?: NPC
   const seen = [...new Set([...witnesses(scene, { x: scene.px, y: scene.py }, unseeing), ...alsoSaw])].filter((n) => n.alive);
   if (!seen.length) return false;
   const sev = SEVERITY[kind];
+  crimeAtWork(g, scene.loc, kind, victim);
   const whom = kind === 'arson' ? (victim ? ` ${victim.name}'s house` : ' the town') : victim && kind !== 'trespass' ? ` ${victim.name}` : '';
   const id = `crime:${kind}:${victim?.id ?? 'x'}:${w.day}`;
   for (const n of seen) remember(w, n, { weight: -Math.min(40, (n === victim ? 6 : 3) * sev), text: `you ${PAST[kind]}${whom}`, id });

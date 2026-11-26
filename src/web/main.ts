@@ -9,7 +9,7 @@ import { dawnHour, duskHour } from '../content/rules/calendar.ts';
 import type { Scene } from '../game/scene.ts';
 import { bar, h } from './dom.ts';
 import { closeModal, modalKey, modalOpen, openModal } from './modal.ts';
-import { confirmBurn, showActions, showBag, showChronicle, showConversation, showDigest, showHelp, showJournal, showShop, showWorldMap } from './panels.ts';
+import { confirmBurn, showUse, showActions, showBag, showChronicle, showConversation, showDigest, showHelp, showJournal, showShop, showWorldMap } from './panels.ts';
 import type { Ctx } from './panels.ts';
 import { showDev } from './dev.ts';
 import { showCreation } from './create.ts';
@@ -228,6 +228,7 @@ function after() {
     const o = scene.opening;
     scene.opening = undefined;
     if ('talk' in o) showConversation(ctx, o.talk);
+    else if ('use' in o) showUse(ctx, o.use);
     else showShop(ctx, o.shop);
     return;
   }

@@ -14,6 +14,7 @@ import { applyScorch } from '../content/rules/veil.ts';
 import { commands } from './commands.ts';
 import { Scene } from './scene.ts';
 import { comeOut } from './scene/buildings.ts';
+import { careerDay } from './careers.ts';
 import { companionApproves, companionOf } from './companion.ts';
 
 export class Game {
@@ -275,6 +276,8 @@ export class Game {
       if (ally?.fighter) ally.fighter.hp = Math.min(ally.fighter.maxHp, ally.fighter.hp + 8);
       const fines = this.w.player.bounty;
       if (fines) for (const k of Object.keys(fines)) fines[k] = Math.max(0, fines[k] - 1); // memories fade, slowly
+      const slack = careerDay(this.w);
+      if (slack) this.say(`✦ ${slack}`);
       if (!this.travelling) this.reportLocal();
     }
     const lines = morningBrief(this.w);

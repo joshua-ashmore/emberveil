@@ -65,7 +65,7 @@ function setLamp(scene: Scene, i: number, on: boolean) {
   saveLamps(scene);
 }
 
-/** You walk into a lamp: light it, or pinch it out. */
+/** You use a lamp: light it, or pinch it out. */
 export function playerToggle(scene: Scene, i: number) {
   const on = !scene.lit.has(i);
   setLamp(scene, i, on);

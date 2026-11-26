@@ -395,8 +395,8 @@ export function showHelp() {
       ['M', 'World map — travel'],
     ]],
     ['Doing', [
-      ['Walk into…', 'people to talk, stalls, forge or counter to trade, enemies to fight'],
-      ['E', 'Use what’s next to you'],
+      ['Walk into…', 'people to talk to them, enemies to fight them, doors to go in'],
+      ['E', 'Use what’s beside you — a lamp, the well, a stall, the forge, a chest — and choose what to do (the key icon shows what)'],
       ['F', 'Strike a flint: set fire to what’s beside you (asks first)'],
       ['Enter', 'Actions: talk, trade, pick a pocket, or worse'],
       ['/', 'Type a command (try “help” there)'],
@@ -577,6 +577,43 @@ export function showChronicle(ctx: Ctx) {
 }
 
 /** Violence is a choice you make deliberately. */
+/** What you can do with the thing beside you: a numbered list, the serious ones asking first. */
+export function showUse(ctx: Ctx, at: { x: number; y: number }) {
+  const g = ctx.game();
+  const scene = g.getScene();
+  const u = scene?.usableAt(at.x, at.y);
+  if (!scene || !u) return;
+  const go = (run: () => void) => {
+    closeModal();
+    ctx.log(g.perform(run));
+    ctx.after();
+  };
+  const ask = (text: string, label: string, run: () => void) =>
+    openModal(
+      [
+        h('h2', { text: label.replace(/…$/, '?') }),
+        h('p', { class: 'p-sub', text }),
+        h('div', { class: 'p-actions' }, h('button', { class: 'act', 'data-choice': true, onclick: () => go(run) }, 'Yes, do it'), closeButton('No')),
+      ],
+      { label },
+    );
+  const title = u.name.replace(/^./, (c) => c.toUpperCase());
+  openModal(
+    [
+      h('h2', { text: title }),
+      h('ol', { class: 'p-choices' }, ...u.options.map((o, i) =>
+        h('li', {}, h('button', {
+          class: 'choice',
+          'data-choice': true,
+          disabled: !!o.why,
+          onclick: () => (o.confirm ? (closeModal(), ask(o.confirm, o.label, o.run)) : go(o.run)),
+        }, h('span', { class: 'k', text: String(i + 1) }), o.why ? `${o.label} — ${o.why}` : o.label)),
+      ), h('li', {}, h('button', { class: 'choice', 'data-choice': true, onclick: closeModal }, h('span', { class: 'k', text: String(u.options.length + 1) }), 'Never mind'))),
+    ],
+    { label: title, onKey: numberKeys },
+  );
+}
+
 /** Strike a flint — once you're sure. */
 export function confirmBurn(ctx: Ctx) {
   const g = ctx.game();

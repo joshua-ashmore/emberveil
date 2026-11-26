@@ -98,6 +98,8 @@ export interface Player {
   home?: string; // a village where you've settled
   titles: string[]; // what people have come to call you
   bounty?: Record<string, number>; // fines owed, by village
+  /** Your trade, if someone's taken you on (see game/careers.ts). */
+  career?: { trade: string; employer: string; loc: string; rank: number; shifts: number; standing: number; lastShift: number; hired: number; missed: number };
   thief?: number; // lockpicking and pickpocketing skill, grows with practice
   outlaw?: number; // standing among the outlaws: crimes and mercies raise it, killing bandits lowers it
   companion?: string; // npc id of whoever is travelling with you

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { useOption } from '../src/game/scene/use.ts';
 import assert from 'node:assert/strict';
 import { living } from '../src/engine/world.ts';
 import { lampCells, lamplighter } from '../src/game/scene/lamps.ts';
@@ -22,8 +23,10 @@ test('street lamps are lit at night and out by day, and you can light or snuff o
   const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: lamp.x + dx, y: lamp.y + dy, dx: -dx, dy: -dy })).find((p) => s.passable(p.x, p.y))!;
   [s.px, s.py] = [beside.x, beside.y];
   night.perform(() => s.move(beside.dx, beside.dy));
+  assert.ok(s.lit.has(i), 'walking into it does nothing');
+  night.perform(() => useOption(s, lamp.x, lamp.y, 'lamp'));
   assert.ok(!s.lit.has(i), 'snuffed');
-  night.perform(() => s.move(beside.dx, beside.dy));
+  night.perform(() => useOption(s, lamp.x, lamp.y, 'lamp'));
   assert.ok(s.lit.has(i), 'lit again');
 });
 

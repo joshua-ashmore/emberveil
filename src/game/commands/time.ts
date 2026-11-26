@@ -1,5 +1,6 @@
 // Travel, rest and waiting: the commands that move the clock.
 
+import { rankIn } from '../careers.ts';
 import { living } from '../../engine/world.ts';
 import { companionOf } from '../companion.ts';
 import { custom, priceAt } from '../standing.ts';
@@ -52,8 +53,8 @@ export const timeCommands: Command[] = [
       if (p.home === l.id) {
         p.hp = p.maxHp;
         g.say('You sleep in your own bed, and wake fully rested.');
-      } else if (l.tags.includes('inn') && keeper && (keeper.opinion >= 50 || p.gold >= priceAt(g.w, l.id, 3))) {
-        const free = keeper.opinion >= 50;
+      } else if (l.tags.includes('inn') && keeper && (keeper.opinion >= 50 || rankIn(g.w, 'inn', l.id) >= 2 || p.gold >= priceAt(g.w, l.id, 3))) {
+        const free = keeper.opinion >= 50 || rankIn(g.w, 'inn', l.id) >= 2;
         const cost = free ? 0 : priceAt(g.w, l.id, 3);
         p.gold -= cost;
         p.hp = p.maxHp;

@@ -53,8 +53,14 @@ someone they love). Out of that drift:
 
 Walk with arrow keys / WASD, or click where you want to go (click a person to walk over and talk).
 Hover anything to see what it is — and why: who burned that house, why the stalls are empty, who's
-feuding with whom. Walk into people to talk, into stalls / the forge / the inn counter to trade, into
-enemies to fight. E uses what's next to you, Space waits, J opens the journal (tasks, people, chronicle),
+feuding with whom. Walk into people to talk, into enemies to fight, through doors to go in. **Everything
+else waits to be asked** (`src/game/scene/use.ts`): stand beside a lamp, the well, a stall, the forge, a
+counter, a bench, a chest, a door, a haystack — a little **E** key bobs over whatever E will use — and
+press E (or click it, or the pad's *use* button) for what you can do with it: light or snuff a lamp, drink
+or fill a pail, buy, trade, work your shift, sit a while, read the notice board or the signpost, pick
+berries, knock or pick a lock, open a chest, practise on the straw man, sleep in your own bed, set
+something alight (it asks first). Walking into them only tells you what they are. Typed: `use`, then
+`use 2`. Space waits, J opens the journal (tasks, people, chronicle),
 I your pack (eat, use feverwort), M the world map (click a neighbouring place to travel), O settings,
 ? the keys.
 **Everything can be played with direction keys + Enter:** Enter on the map opens an actions menu (talk to
@@ -223,6 +229,17 @@ longhouse and smokehouse…), the same every visit.
   labourers and the family at work on it, until it stands again. **Nobody saw you?** The law blames
   someone — whoever has a quarrel with the family, or a name for trouble. Go to the captain (or elder) and
   own up, or in three days they take the stocks and the fine for you, and your chronicle says so.
+- **A trade of your own** (`src/game/careers.ts`): ask any master "Would you take me on?" — the smith, the
+  innkeeper, the captain of the watch, a farmer, the miller, the baker, the healer, the weaver, a fisher,
+  a miner, a carter, a woodcutter, a shepherd, the priest, the elder. You start at the bottom (bellows-hand,
+  pot-washer, recruit, field hand…) and work shifts — use the workplace (the forge, the counter, the door)
+  or tell them you're here for your shift — at the right hours, once a day. Turn up and you're promoted
+  (apprentice, journeyman, master; server, cellarman, right hand; watchman, sergeant, lieutenant…) with
+  better pay and something besides: a discount at the forge, a free bed at the inn, food or feverwort to
+  take home, fewer bandits on the roads, a town that eats or prospers better. Stay away three days and
+  your standing slips; a week and you're put back a rank; a fortnight (or a week at the bottom) and you're
+  let go. Crimes in the town cost standing; assault, murder or arson — or turning on your master — and
+  you're out on the spot. One trade at a time; you can give notice. `status` shows where you stand.
 - **Odd jobs** (`src/game/jobs.ts`): ask people at their work "Need a hand?" — help in the fields (more food
   for the town at harvest), haul ore, split logs, mend nets, work the bellows, carry flour, knead dough,
   serve tables at the inn, help with the flock, or stand the night watch (it keeps the bandits back a

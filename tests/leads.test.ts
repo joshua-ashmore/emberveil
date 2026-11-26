@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { useOption } from '../src/game/scene/use.ts';
 import assert from 'node:assert/strict';
 import { leadKnown, openLeads } from '../src/content/leads.ts';
 import { runDay } from '../src/engine/sim.ts';
@@ -23,6 +24,7 @@ test('rumours of buried treasure and great beasts turn up, and are really there'
       const step = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => s.passable(box!.x - dx, box!.y - dy) && !s.actorAt(box!.x - dx, box!.y - dy))!;
       [s.px, s.py] = [box!.x - step[0], box!.y - step[1]];
       g.perform(() => s.move(step[0], step[1]));
+      g.perform(() => useOption(s, box!.x, box!.y, 'open'));
       assert.ok(g.w.player.gold > gold);
     } else {
       const beast = s.actors.find((a) => a.id === `lead${l.id}`);

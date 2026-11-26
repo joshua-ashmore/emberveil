@@ -1,6 +1,7 @@
 // What a market stall, forge or inn offers right now. Prices and stock come from the simulation:
 // food gets dear as stores run low, the forge is shut if the smith is gone, a friendly smith gives a discount.
 
+import { rankIn } from './careers.ts';
 import { itemStats, makeItem } from '../content/items.ts';
 import { Rng } from '../engine/rng.ts';
 import { living } from '../engine/world.ts';
@@ -68,9 +69,11 @@ export function openShop(g: Game, kind: ShopKind): Shop | undefined {
   if (kind === 'smithy') {
     const smith = here.find((n) => n.role === 'smith');
     if (!smith || hour < 7 || hour >= 19 || w.flags[`burned:${loc.id}:g`] !== undefined) return undefined;
-    const discount = smith.opinion >= 30;
+    const rank = rankIn(w, 'smithy', loc.id);
+    const discount = smith.opinion >= 30 || rank >= 1;
+    const cut = rank >= 3 ? 0.5 : discount ? 0.75 : 1;
     const items: ShopItem[] = smithStock(w).map((it) => {
-      const price = Math.round(it.value * 1.6 * (discount ? 0.75 : 1) * (w.flags.oreDeal === 'highmoor' ? 1.15 : 1));
+      const price = Math.round(it.value * 1.6 * cut * (w.flags.oreDeal === 'highmoor' ? 1.15 : 1));
       const why = p.gold < price ? 'Not enough gold' : undefined;
       return { label: it.name, detail: itemStats(it), price, tile: it.tile, enabled: !why, why, act: (g) => buyFromSmith(g, it.id, price) };
     });
@@ -115,7 +118,7 @@ export function openShop(g: Game, kind: ShopKind): Shop | undefined {
     kind,
     title: 'The inn',
     blurb: `${keeper.name} has a room upstairs. You'll wake at dawn, fully rested.`,
-    items: [keeper.opinion >= 50
+    items: [keeper.opinion >= 50 || rankIn(w, 'inn', loc.id) >= 2
       ? { label: 'A bed for the night', detail: 'On the house, for you', price: 0, command: 'rest', enabled: true }
       : { label: 'A bed for the night', detail: 'Full rest', price: priceAt(w, loc.id, 3), command: 'rest', enabled: p.gold >= priceAt(w, loc.id, 3), why: p.gold >= priceAt(w, loc.id, 3) ? undefined : 'Not enough gold' }],
   };

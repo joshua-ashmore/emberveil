@@ -27,12 +27,12 @@ const BEATS: Beat[] = [
     done: (g) => g.w.player.met.length > 0,
     then: (g, n) => {
       g.w.player.food += 1;
-      return [`${n?.name ?? 'They'} presses a heel of bread into your hand. "For the road. You'll want more than that — the stalls in the square sell food. Walk up to one."`];
+      return [`${n?.name ?? 'They'} presses a heel of bread into your hand. "For the road. You'll want more than that — the stalls in the square sell food. Stand beside one and press E."`];
     },
   },
   {
     id: 'trade',
-    next: () => 'Buy some food at a market stall in the square: walk into the stall, then choose what to buy.',
+    next: () => 'Buy some food at a market stall in the square: stand beside a stall and press E (the key icon shows over it), then choose what to buy.',
     done: (g) => {
       const [food, bag] = (snap(g.w) ?? '0,0').split(',').map(Number);
       return g.w.player.food > food || g.w.player.bag.length > bag;

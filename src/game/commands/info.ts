@@ -1,5 +1,6 @@
 // Looking about, help, the journal, news, your status, the chronicle and retiring.
 
+import { careerOf, titleOf, tradeOf } from '../careers.ts';
 import { threadLine } from '../bonds.ts';
 import { nextStep } from '../guide.ts';
 import { chronicleText, writeChronicle } from '../../content/chronicle.ts';
@@ -141,6 +142,23 @@ export const infoCommands: Command[] = [
     run(g) {
       const p = g.w.player;
       g.say(`HP ${p.hp}/${p.maxHp} · attack ${p.attack} · ${p.gold} gold · ${p.food} food · ${p.herbs} herbs${p.items.length ? ' · ' + p.items.join(', ') : ''}`);
+      const c = careerOf(g.w);
+      if (c) g.say(`Work: ${titleOf(c)} at ${tradeOf(c).name} in ${g.w.locations[c.loc].name}, for ${g.w.npcs[c.employer]?.name} — ${c.shifts} shift${c.shifts === 1 ? '' : 's'}, last on day ${c.lastShift}.`);
+    },
+  },
+  {
+    verbs: ['use', 'e'],
+    usage: 'use [number]',
+    help: 'Use what\'s beside you on the map: lists what you can do with it, then "use 2" does the second.',
+    run(g, args) {
+      const scene = g.mapMode ? g.getScene() : undefined;
+      const u = scene?.useTarget();
+      if (!scene || !u) return g.say('There\'s nothing beside you to use.');
+      const n = parseInt(args[0] ?? '', 10);
+      const o = u.options[n - 1] ?? u.options.find((x) => x.key === args[0]);
+      if (!o) return g.say(`${u.name.replace(/^./, (c) => c.toUpperCase())}:`, ...u.options.map((x, i) => `  ${i + 1}. ${x.label}${x.why ? ` — ${x.why}` : ''}`), '(Type "use 1", "use 2"…)');
+      if (o.why) return g.say(`Not now: ${o.why}.`);
+      o.run();
     },
   },
 ];

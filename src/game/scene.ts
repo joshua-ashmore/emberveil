@@ -34,6 +34,7 @@ import * as props from './scene/props.ts';
 import * as lamps from './scene/lamps.ts';
 import * as fire from './scene/fire.ts';
 import * as firebug from './scene/firebug.ts';
+import * as use from './scene/use.ts';
 
 export type Tone = 'ink' | 'mid' | 'faint' | 'bold' | 'dim' | 'ember';
 export interface Cell {
@@ -76,7 +77,7 @@ export interface Critter {
 }
 
 /** Something the front-end should show next: a conversation or a shop. */
-export type Opening = { talk: string } | { shop: ShopKind };
+export type Opening = { talk: string } | { shop: ShopKind } | { use: Point };
 /** A floating number or word over the map, for one turn. */
 export interface Effect {
   x: number;
@@ -152,6 +153,8 @@ export class Scene {
   playerBucket = false;
   fireHelp = 0;
   fireSetByYou = false;
+  /** The way you last moved (or tried to): what E uses first. */
+  facing?: [number, number];
   /** Bumped whenever the walkable ground changes, so cached routes are worked out afresh. */
   pathVersion = 0;
   churchyard: Point[] = [];
@@ -512,6 +515,7 @@ export class Scene {
       return;
     }
     this.prompt = undefined;
+    if (dx || dy) this.facing = [dx, dy];
     this.effects = [];
     this.sounds = [];
     const nx = this.px + dx;
@@ -539,19 +543,15 @@ export class Scene {
       this.endTurn(1);
       return;
     }
+    // Things don't do anything just because you walk into them: E (or a click) asks what you'd like to do.
     const blaze = this.kind === 'town' && this.grid.inside(nx, ny) ? fire.burningAt(this, nx, ny) : undefined;
-    if (blaze) return this.playerBucket ? fire.throwWater(this, blaze) : fire.beatFlames(this, blaze);
+    if (blaze) return this.hintUse(nx, ny);
     if (!this.passable(nx, ny)) {
-      const prop = this.grid.inside(nx, ny) ? this.props.get(this.grid.idx(nx, ny)) : undefined;
-      if (prop?.kind === 'lamp') {
-        lamps.playerToggle(this, this.grid.idx(nx, ny));
-        return this.endTurn(1);
-      }
-      if (prop) return void this.g.say(props.propWords(prop, this));
+      if (use.usableAt(this, nx, ny)) return this.hintUse(nx, ny);
       this.bump(this.grid.get(nx, ny));
       return;
     }
-    if (this.grid.get(nx, ny) === '+' && this.isLocked(nx, ny)) return this.offerPick({ x: nx, y: ny, what: 'door' });
+    if (this.grid.get(nx, ny) === '+' && this.isLocked(nx, ny)) return this.hintUse(nx, ny);
     const into = this.kind === 'town' ? this.doorOf.get(this.grid.idx(nx, ny)) : undefined;
     if (into && this.doors[into] && !this.burned(into)) return this.g.enterBuilding(into);
     if (this.kind === 'interior' && this.grid.get(nx, ny) === 'E') return this.g.leaveBuilding();
@@ -566,7 +566,7 @@ export class Scene {
     }
     const tile = this.grid.get(nx, ny);
     const pick = this.pickups.find((p) => p.x === nx && p.y === ny);
-    if (pick?.locked) this.offerPick({ x: nx, y: ny, what: pick.kind === 'box' ? 'box' : 'chest' });
+    if (pick && (pick.kind === 'chest' || pick.kind === 'box')) this.hintUse(nx, ny);
     else if (pick) this.take(pick);
     const exit = this.exits.find((e) => e.x === nx && e.y === ny);
     if (exit) this.offerTravel(exit.to);
@@ -664,8 +664,21 @@ export class Scene {
     this.g.say(`The way to ${name} (${e.days} day${e.days === 1 ? '' : 's'}). Press Y or Enter to set out.${this.raid ? ' (The raiders will have the town to themselves.)' : ''}`);
   }
 
+  /** You walked into something you could use: say what it is, and that E does things with it. */
+  hintUse(x: number, y: number) {
+    const u = use.usableAt(this, x, y);
+    if (!u) return;
+    const name = u.name.replace(/^the /, 'The ').replace(/^./, (c) => c.toUpperCase());
+    const what = u.options.filter((o) => o.key !== 'look').slice(0, 3).map((o) => o.label.replace(/…$/, '').toLowerCase());
+    this.g.say(`${name}. (E: ${what.length ? what.join(', ') : 'look'}.)`);
+  }
+
+  /** What E would use now, and the things you can do with it. */
+  useTarget() { return use.useTarget(this); }
+  usableAt(x: number, y: number) { return use.usableAt(this, x, y); }
+
   /** Strike a flint by whatever's beside you. */
-  burn() { return fire.playerBurn(this); }
+  burn(at?: Point) { return fire.playerBurn(this, at); }
 
   bump(tile: string) {
     const g = this.g;
@@ -729,14 +742,16 @@ export class Scene {
   interact() {
     if (this.g.w.pending) return this.g.say(this.g.w.pending.prompt);
     const near = DIRS.map(([dx, dy]) => ({ x: this.px + dx, y: this.py + dy }));
+    const target = use.useTarget(this);
     const person = near.map((p) => this.actorAt(p.x, p.y)).find((a) => a?.kind === 'npc');
-    if (person) return void (this.opening = { talk: person.id });
-    const thing = near.map((p) => this.grid.get(p.x, p.y)).find((c) => (this.kind === 'interior' ? 'CFHQ' : 'SF_o').includes(c));
-    if (thing) return this.bump(thing);
+    const f = this.facing;
+    const facingPerson = person && f && person.x === this.px + f[0] && person.y === this.py + f[1];
+    if (person && (facingPerson || !target)) return void (this.opening = { talk: person.id });
+    if (target) return void (this.opening = { use: { x: target.x, y: target.y } });
     const exit = this.exits.find((e) => e.x === this.px && e.y === this.py);
     if (exit) return this.offerTravel(exit.to);
     if (this.kind === 'dungeon' && this.grid.get(this.px, this.py) === '<' && this.level === 1) return this.offerTravel(this.dungeon!.exitTo);
-    this.g.say("There's nothing here to use. (Walk into people and things to use them.)");
+    this.g.say("There's nothing here to use. (Stand beside something — a lamp, the well, a stall, a door — and press E.)");
   }
 
   /**
@@ -752,7 +767,10 @@ export class Scene {
     const solid = !this.passable(tx, ty) || !!target;
     const adjacent = Math.abs(this.px - tx) + Math.abs(this.py - ty) === 1;
     if (solid && adjacent) {
-      this.move(tx - this.px, ty - this.py);
+      if (!target && use.usableAt(this, tx, ty)) {
+        this.facing = [tx - this.px, ty - this.py];
+        this.opening = { use: { x: tx, y: ty } };
+      } else this.move(tx - this.px, ty - this.py);
       return 'arrived';
     }
     const stepOn = (field: Int16Array) => {

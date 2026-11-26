@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { useOption } from '../src/game/scene/use.ts';
 import assert from 'node:assert/strict';
 import { generateInterior, INSIDE_WALK } from '../src/engine/interior.ts';
 import type { BuildingKind } from '../src/engine/interior.ts';
@@ -104,6 +105,10 @@ test('the forge and the inn counter still trade from inside', () => {
   const dir = DIRS.find(([dx, dy]) => forge.px + dx === fx && forge.py + dy === fy) ?? DIRS.find(([dx, dy]) => forge.grid.get(forge.px + dx, forge.py + dy) === 'F');
   assert.ok(dir, 'beside the forge');
   forge.move(dir![0], dir![1]);
+  assert.equal(forge.opening, undefined, 'walking into it does nothing by itself');
+  forge.interact();
+  assert.deepEqual(forge.opening, { use: { x: forge.px + dir![0], y: forge.py + dir![1] } });
+  assert.ok(useOption(forge, forge.px + dir![0], forge.py + dir![1], 'trade'));
   assert.deepEqual(forge.opening, { shop: 'smithy' });
 });
 

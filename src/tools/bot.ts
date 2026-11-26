@@ -6,6 +6,7 @@
 // sees their story through, proposes, pays the brigands' toll, takes sides in the valley's quarrels. It
 // takes odd jobs, and steps onto the map for what only happens there: the lamp rounds at dusk, a night
 // watch for the fire-setter (then tells the law, or keeps the secret), and — very rarely — a fire of its own.
+// It takes up a trade, works its shifts and is promoted (or slips and is demoted, or let go).
 // Every ten days it notes how the world is doing — people, food, gold, threats — and warns when
 // something drifts out of balance.
 //
@@ -26,6 +27,7 @@ import { firebug, firebugActive } from '../content/firebug.ts';
 import { lampCells } from '../game/scene/lamps.ts';
 import { burnTarget } from '../game/scene/fire.ts';
 import { prowlSpot } from '../game/scene/firebug.ts';
+import { useOption } from '../game/scene/use.ts';
 import { DIRS } from '../engine/map.ts';
 
 /** How the world stood on one day. */
@@ -230,6 +232,22 @@ export function playBot(seed: number, days: number): BotReport {
           did.add('kept the secret');
         }
       }
+      // Back to work: head for the town where you're employed, most days, and put in a shift.
+      const career = p.career;
+      if (career && here.id === career.loc && career.lastShift !== w.day) {
+        const boss = w.npcs[career.employer];
+        const shift = boss && choicesFor(g, boss).find((c) => c.key === 'career:shift');
+        if (shift?.enabled) {
+          const before = career.rank;
+          talkChoice(boss.id, 'career:shift');
+          if ((p.career?.rank ?? 0) > before) did.add(`promoted to rank ${p.career!.rank}`);
+          continue;
+        }
+      }
+      if (career && here.id !== career.loc && w.day - career.lastShift >= 2 && rng(20) < 0.6) {
+        toward(career.loc);
+        continue;
+      }
       const promised = living(w).filter((x) => x.request?.accepted).sort((a, b) => a.request!.deadline - b.request!.deadline)[0];
       if (promised) {
         const r = promised.request!;
@@ -253,6 +271,13 @@ export function playBot(seed: number, days: number): BotReport {
           else if (has('propose')) (talkChoice(n.id, 'propose'), did.add('married'));
           else if (has('move-in')) (talkChoice(n.id, 'move-in'), did.add('moved in'));
           else if (has('recruit') && !p.companion && n.opinion >= 30 && rng(5) < 0.6) (talkChoice(n.id, 'recruit'), did.add('companion'));
+          // A trade of its own: take one on, turn up for shifts, rise through the ranks.
+          if (has('career:hire') && rng(18) < 0.25) (talkChoice(n.id, 'career:hire'), did.add('took a trade'));
+          if (has('career:shift') && rng(19) < 0.8) {
+            const before = p.career?.rank ?? 0;
+            talkChoice(n.id, 'career:shift');
+            if ((p.career?.rank ?? 0) > before) did.add(`promoted to ${p.career!.rank}`);
+          }
           const job = choices.find((c) => c.key.startsWith('job:') && c.key !== 'job:lamps');
           if (job && p.gold < 150 && rng(10) < 0.25) (talkChoice(n.id, job.key), did.add('odd job'));
           const dl = choices.filter((c) => c.key.startsWith('dl:'));
@@ -278,7 +303,7 @@ export function playBot(seed: number, days: number): BotReport {
           for (const i of lampCells(s)) {
             if (s.lit.has(i)) continue;
             const b = besideCell(i);
-            if (b) g.perform(() => s.move(b.dx, b.dy));
+            if (b) g.perform(() => useOption(s, i % s.grid.w, Math.floor(i / s.grid.w), 'lamp'));
           }
           if (p.gold > gold) did.add('lamp rounds');
         });
