@@ -1,5 +1,6 @@
 // Hunting, foraging, delving and raiding — the text versions of what you do on the map.
 
+import { payToll } from '../../content/dilemmas.ts';
 import { clearBarrow } from '../../content/maps/barrow.ts';
 import { leaderOf } from '../../content/rules/threats.ts';
 import { clamp, is, kill, living, news } from '../../engine/world.ts';
@@ -111,6 +112,20 @@ export const wildsCommands: Command[] = [
       }
       if (w.threats.bandits <= 5 && !leaderOf(w)?.alive) breakCamp(g);
       g.advance(1);
+    },
+  },
+  {
+    verbs: ['parley', 'bribe'],
+    usage: 'parley',
+    help: 'On the Greyfell Pass: pay the brigands to let the road be.',
+    run(g) {
+      const w = g.w;
+      if (w.player.location !== 'pass') return g.say('There is no one here to bargain with.');
+      if ((w.threats.pass ?? 0) < 15) return g.say('The road is quiet. There is no one to pay.');
+      const lines = payToll(w);
+      g.say(...lines);
+      const scene = g.getScene();
+      if (scene && w.flags.tollPaid === w.day) scene.actors = scene.actors.filter((a) => !(a.kind === 'monster' && a.glyph === 'b'));
     },
   },
 ];

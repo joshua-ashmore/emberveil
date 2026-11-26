@@ -61,7 +61,7 @@ export function gain(g: Game, it: Item, how: string) {
 
 /** Highmoor's ore reaches the valley's forges while the pass is open and there are miners to dig it. */
 export function oreFlowing(w: WorldState): boolean {
-  if (!w.locations.highmoor || (w.threats.pass ?? 0) >= 50) return false;
+  if (!w.locations.highmoor || (w.threats.pass ?? 0) >= 50 || Number(w.flags.oreStopped ?? 0) > w.day) return false;
   return Object.values(w.npcs).some((n) => n.alive && n.role === 'miner' && n.home === 'highmoor' && n.location === 'highmoor');
 }
 

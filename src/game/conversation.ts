@@ -2,6 +2,7 @@
 // right now — their request, their feud, what you're carrying, what they think of you.
 // UI-agnostic: a front-end shows `lines` and `choices`, and calls choose() with a choice's key.
 
+import { dilemmaChoices, resolveDilemma } from '../content/dilemmas.ts';
 import { canPropose, marry } from './bonds.ts';
 import { leadFor } from '../content/leads.ts';
 import { HOUSE, HOUSE_PRICE, buyHouse, owns } from './home.ts';
@@ -102,6 +103,7 @@ function choicesFor(g: Game, npc: NPC): Choice[] {
   // Companions.
   if (npc.role === 'hermit' && !w.flags[`taught:${npc.id}`]) add('learn', '"They say you know the old ways. Would you teach me?"', npc.opinion >= -10);
   if (p.companion === npc.id) add('dismiss', '"Go home. I\'ll manage from here."');
+  for (const d of dilemmaChoices(w, npc)) add(d.key, d.label, d.enabled);
   if (canPropose(g, npc)) add('propose', `"Marry me, ${npc.name}."`);
   if (p.companion === npc.id && p.home && owns(w, p.home) && !w.flags[`housemate:${p.home}`] && npc.opinion >= 50) {
     add('move-in', `"Come and live with me — in my house in ${w.locations[p.home].name}."`);
@@ -141,6 +143,10 @@ export function choose(g: Game, id: string, key: string): Conversation {
   let attack: string | undefined;
   let ended = false;
   const lines = g.perform(() => {
+    if (key.startsWith('dl:')) {
+      ended = true;
+      return g.say(...resolveDilemma(w, npc, key.slice(3)));
+    }
     if (key.startsWith('expose:')) {
         const k = w.npcs[key.slice(7)];
         expose(w, k, npc.name);

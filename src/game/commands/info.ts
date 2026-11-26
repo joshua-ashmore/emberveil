@@ -68,6 +68,7 @@ export const infoCommands: Command[] = [
       if (l.tags.includes('forage')) acts.push('forage');
       if (l.tags.includes('dungeon')) acts.push('delve');
       if (l.tags.includes('camp')) acts.push('attack');
+      if (l.id === 'pass' && (g.w.threats.pass ?? 0) >= 15) acts.push('parley');
       if (acts.length) g.say('You can: ' + acts.join(', '));
     },
   },

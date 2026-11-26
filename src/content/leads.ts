@@ -87,6 +87,7 @@ export function leadKnown(w: WorldState, l: Lead): boolean {
 export const openLeads = (w: WorldState) => (w.leads ?? []).filter((l) => !l.done);
 
 export function leadHint(w: WorldState, l: Lead): string {
+  if (l.kind === 'deserter') return `find ${w.npcs[l.npc!]?.name ?? 'the deserter'}, the deserter, in the Whisperwood — and decide what to do`;
   const k = KINDS.find((x) => x.kind === l.kind && x.loc === l.loc && (!x.from || x.from === l.town)) ?? KINDS.find((x) => x.kind === l.kind && x.loc === l.loc) ?? KINDS[0];
   return k.hint.replace('{place}', w.locations[l.loc]?.name ?? 'the wilds').replace('{who}', (l.npc && w.npcs[l.npc]?.name) || 'them');
 }

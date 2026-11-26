@@ -70,7 +70,7 @@ export function openShop(g: Game, kind: ShopKind): Shop | undefined {
     if (!smith || hour < 7 || hour >= 19 || w.flags[`burned:${loc.id}:g`] !== undefined) return undefined;
     const discount = smith.opinion >= 30;
     const items: ShopItem[] = smithStock(w).map((it) => {
-      const price = Math.round(it.value * 1.6 * (discount ? 0.75 : 1));
+      const price = Math.round(it.value * 1.6 * (discount ? 0.75 : 1) * (w.flags.oreDeal === 'highmoor' ? 1.15 : 1));
       const why = p.gold < price ? 'Not enough gold' : undefined;
       return { label: it.name, detail: itemStats(it), price, tile: it.tile, enabled: !why, why, act: (g) => buyFromSmith(g, it.id, price) };
     });

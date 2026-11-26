@@ -446,6 +446,7 @@ export function showActions(ctx: Ctx, typeCommand: () => void, extra: Array<[str
   for (const a of scene?.inSight() ?? []) {
     if (a.kind === 'npc') items.push([`Talk to ${a.name}`, then(() => showConversation(ctx, a.id))]);
   }
+  if (w.player.location === 'pass' && (w.threats.pass ?? 0) >= 15) items.push(['Parley with the brigands (pay them to let the road be)', then(() => ctx.command('parley'))]);
   if (scene) {
     // Whoever is right next to you.
     for (const a of scene.actors.filter((x) => x.kind === 'npc' && !x.ally && Math.abs(x.x - scene.px) + Math.abs(x.y - scene.py) === 1)) {
