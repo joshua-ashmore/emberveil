@@ -4,7 +4,7 @@
 // putting the town's lamps out after dark won't make you friends.
 
 import type { Point } from '../../engine/map.ts';
-import { DIRS } from '../../engine/map.ts';
+import { DIRS, distanceField } from '../../engine/map.ts';
 import type { NPC } from '../../engine/types.ts';
 import { living, remember } from '../../engine/world.ts';
 import { witnesses } from '../crime.ts';
@@ -126,4 +126,27 @@ export function tendLamp(scene: Scene, a: Actor, n: NPC): boolean {
   setLamp(scene, lamp, duty === 'light');
   if (scene.g.rng.chance(0.25)) scene.say(a, duty === 'light' ? scene.g.rng.pick(['There we are.', 'Light against the dark.', 'One more.'])! : scene.g.rng.pick(['Morning.', "That's another day.", 'Out you go.'])!, 4);
   return true;
+}
+
+/**
+ * Time passing in big steps (waiting ten minutes a turn): the lamplighter still walks a step a minute and
+ * does each lamp they reach, rather than crawling one step per turn while the evening goes by.
+ */
+export function catchUpRounds(scene: Scene, minutes: number) {
+  if (minutes <= 1 || scene.kind !== 'town') return;
+  const n = lamplighter(scene);
+  const a = n && scene.actors.find((x) => x.id === n.id);
+  if (!n || !a) return;
+  for (let k = 1; k < minutes; k++) {
+    if (!onRounds(scene, n)) return;
+    if (tendLamp(scene, a, n)) continue;
+    const goal = nextLamp(scene, n);
+    if (!goal) return;
+    const field = distanceField(scene.grid, goal, (x, y) => scene.passable(x, y));
+    const d = field[scene.grid.idx(a.x, a.y)];
+    if (d <= 0) continue;
+    const step = DIRS.map(([dx, dy]) => ({ x: a.x + dx, y: a.y + dy })).find((p) => field[scene.grid.idx(p.x, p.y)] === d - 1 && scene.free(p.x, p.y));
+    if (!step) return;
+    Object.assign(a, step);
+  }
 }

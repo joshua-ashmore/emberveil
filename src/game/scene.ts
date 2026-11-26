@@ -768,6 +768,7 @@ export class Scene {
       if (!this.raidersAct()) return;
       if (!this.monstersAct()) return;
       this.moveTownsfolk();
+      lamps.catchUpRounds(this, minutes);
       fire.fireTurn(this);
     } else {
       if (this.wild && this.wild.populationKey(this.g.w) !== this.popKey) this.populate();
@@ -788,6 +789,7 @@ export class Scene {
       return this.updateView();
     }
     this.syncPeople(false);
+    if (this.kind === 'town') lamps.settleLamps(this); // hours went by: the lamplighter did the rounds
     if (this.wild && this.wild.populationKey(this.g.w) !== this.popKey) this.populate();
     this.updateView();
   }

@@ -37,6 +37,22 @@ test('the lamplighter goes round at dusk lighting the lamps', () => {
   assert.ok(s.lit.size > 0, 'some lamps lit');
 });
 
+test('waiting through the evening, the lamplighter still gets round every lamp', () => {
+  const g = newGame(56, 'ashford', 18 * 60 + 30);
+  const s = g.getScene()!;
+  const all = lampCells(s).length;
+  for (let i = 0; i < 18 && s.lit.size < all; i++) g.perform(() => s.wait()); // ten minutes a go: three hours
+  assert.equal(s.lit.size, all, `all ${all} lit, not ${s.lit.size}`);
+});
+
+test('wait until night, and the lamps are lit when you look up', () => {
+  const g = newGame(57, 'ashford', 12 * 60);
+  const s = g.getScene()!;
+  assert.equal(s.lit.size, 0);
+  g.perform(() => g.exec('wait until night'));
+  assert.equal(g.getScene()!.lit.size, lampCells(s).length);
+});
+
 test('set a haystack alight: it spreads, the town fetches water, and arson is a crime', () => {
   const g = newGame(53, 'ashford', 11 * 60);
   g.w.weather = 'clear';
