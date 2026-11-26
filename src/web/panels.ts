@@ -408,12 +408,13 @@ export function showHelp() {
 
 // ---------- While time passed ----------
 
-export function showDigest(items: NewsItem[], game: Game, letters: string[] = []) {
+export function showDigest(items: NewsItem[], game: Game, letters: string[] = [], brief: string[] = []) {
   const byDay = new Map<number, NewsItem[]>();
   for (const n of items) byDay.set(n.day, [...(byDay.get(n.day) ?? []), n]);
   openModal(
     [
-      h('h2', { text: 'While time passed…' }),
+      h('h2', { text: items.length || letters.length ? 'While time passed…' : `Morning, day ${game.w.day}` }),
+      ...(brief.length ? [h('ul', { class: 'j-list brief' }, ...brief.map((l) => h('li', { text: l })))] : []),
       ...(letters.length ? [h('h3', { text: 'Letters' }), h('ul', { class: 'j-list letters' }, ...letters.map((l) => h('li', { text: l })))] : []),
       ...[...byDay.entries()].flatMap(([day, ns]) => [h('h3', { text: `Day ${day}` }), h('ul', { class: 'j-list' }, ...ns.map((n) => h('li', { text: n.text }, h('span', { class: 'j-meta', text: `  — ${game.w.locations[n.location]?.name ?? ''}` }))))]),
       h('div', { class: 'p-actions' }, h('button', { class: 'act', onclick: closeModal }, 'Continue')),

@@ -1,6 +1,7 @@
 // The Game wraps a WorldState and turns text commands into output lines.
 // It never touches the console or filesystem — front-ends (CLI, browser) handle I/O.
 
+import { morningBrief } from './brief.ts';
 import { Rng } from '../engine/rng.ts';
 import { completeRequest, runDay } from '../engine/sim.ts';
 import type { Content } from '../engine/sim.ts';
@@ -25,6 +26,8 @@ export class Game {
   digest: NewsItem[] = [];
   /** Letters that reached you while days passed: requests from people you know, wedding invitations. */
   letters: string[] = [];
+  /** This morning's news: what changed, and who needs you. */
+  brief: string[] = [];
   private scene?: Scene;
   /** Inside one of the town's buildings (its scene has the town as parent). */
   interior?: Scene;
@@ -270,6 +273,9 @@ export class Game {
       if (fines) for (const k of Object.keys(fines)) fines[k] = Math.max(0, fines[k] - 1); // memories fade, slowly
       if (!this.travelling) this.reportLocal();
     }
+    const lines = morningBrief(this.w);
+    if (lines.length && this.mapMode) this.brief = lines;
+    else if (lines.length) this.say('', '— This morning —', ...lines.map((l) => `  · ${l}`));
   }
 
   reportLocal() {

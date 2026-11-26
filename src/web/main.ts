@@ -172,12 +172,14 @@ function after() {
     return;
   }
   if (game.w.ended && !game.w.flags.endingShown && !modalOpen()) return showChronicle(ctx);
-  if ((game.digest.length || game.letters.length) && !modalOpen()) {
+  if ((game.digest.length || game.letters.length || game.brief.length) && !modalOpen()) {
+    const brief = game.brief;
+    game.brief = [];
     const items = game.digest;
     const letters = game.letters;
     game.digest = [];
     game.letters = [];
-    showDigest(items, game, letters);
+    showDigest(items, game, letters, brief);
     hint('digest');
     return;
   }
