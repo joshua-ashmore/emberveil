@@ -45,7 +45,7 @@ export function feelingWord(opinion: number): string {
   return 'hostile';
 }
 
-function choicesFor(g: Game, npc: NPC): Choice[] {
+export function choicesFor(g: Game, npc: NPC): Choice[] {
   const w = g.w;
   const p = w.player;
   const out: Choice[] = [];

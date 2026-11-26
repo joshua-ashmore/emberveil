@@ -95,5 +95,8 @@ const ARRIVE: Record<string, string> = {
   barrow: '"I hate this place. I always have."',
   emberdeep: '"It\'s warm down here. Too warm."',
   stones: '"The old stones. My gran said not to come here after dark."',
+  highmoor: '"Highmoor. Even the air tastes of iron up here."',
+  pass: '"The pass. Watch the rocks — and the people on them."',
+  crag: '"Can you smell that? Like a smithy gone wrong. It\'s in there."',
 };
 export const arrivalLine = (loc: string) => ARRIVE[loc];

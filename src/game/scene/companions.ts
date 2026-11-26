@@ -4,6 +4,7 @@ import { DIRS, distanceField } from '../../engine/map.ts';
 import { kill, news, record } from '../../engine/world.ts';
 import { arrivalLine, companionOf, companionSays } from '../companion.ts';
 import { cap, initial, manhattan } from './util.ts';
+import { remark } from './remarks.ts';
 import type { Scene, Actor } from '../scene.ts';
 
 export function addCompanion(scene: Scene, arriving: boolean) {
@@ -31,6 +32,7 @@ export function companionAct(scene: Scene) {
     if (foe.hp <= 0 || (foe.citizen && foe.hp <= foe.maxHp * 0.25)) scene.defeated(foe);
     return;
   }
+  remark(scene);
   if (manhattan(a, { x: scene.px, y: scene.py }) <= 1) return;
   const field = distanceField(scene.grid, { x: scene.px, y: scene.py }, (x, y) => scene.passable(x, y));
   const d = field[scene.grid.idx(a.x, a.y)];
