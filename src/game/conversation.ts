@@ -2,6 +2,8 @@
 // right now — their request, their feud, what you're carrying, what they think of you.
 // UI-agnostic: a front-end shows `lines` and `choices`, and calls choose() with a choice's key.
 
+import { accusation, confess } from '../content/arson.ts';
+import { doJob, jobsFor } from './jobs.ts';
 import { dilemmaChoices, resolveDilemma } from '../content/dilemmas.ts';
 import { canPropose, marry } from './bonds.ts';
 import { leadFor } from '../content/leads.ts';
@@ -100,6 +102,10 @@ export function choicesFor(g: Game, npc: NPC): Choice[] {
     add('serve', '[Go quietly] Three days in the cells, and it\'s settled');
     if (npc.role === 'captain') add('resist', '[Resist]');
   }
+  for (const j of jobsFor(g, npc)) add(j.key, j.label, j.enabled);
+  // A fire you set, and someone else blamed for it.
+  const blamed = accusation(w, npc.location);
+  if (blamed && lawOf(g, npc.location)?.id === npc.id && w.player.location === npc.location) add('confess-arson', `"It was me. I set the fire at ${blamed.what}." (${w.npcs[blamed.suspect]?.name ?? 'Someone'} is blamed for it)`);
   // Companions.
   if (npc.role === 'hermit' && !w.flags[`taught:${npc.id}`]) add('learn', '"They say you know the old ways. Would you teach me?"', npc.opinion >= -10);
   if (p.companion === npc.id) add('dismiss', '"Go home. I\'ll manage from here."');
@@ -213,6 +219,28 @@ export function choose(g: Game, id: string, key: string): Conversation {
         remember(w, npc, { weight: 3, text: 'you paid your fine without fuss', id: `paid:${w.day}` });
         ended = true;
         return g.say(`You count out ${f} gold. ${npc.name} pockets it. "Settled. Don't make me regret it."`);
+      }
+      case 'job:lamps':
+      case 'job:fields':
+      case 'job:ore':
+      case 'job:carts':
+      case 'job:logs':
+      case 'job:nets':
+      case 'job:bellows':
+      case 'job:sacks':
+      case 'job:dough':
+      case 'job:tables':
+      case 'job:flock':
+      case 'job:watch':
+        ended = true;
+        doJob(g, npc, key);
+        return;
+      case 'confess-arson': {
+        const a = confess(w, npc.location)!;
+        const sev = 7 * 8;
+        (p.bounty ??= {})[npc.location] = (p.bounty[npc.location] ?? 0) + sev;
+        p.outlaw = (p.outlaw ?? 0) + 4;
+        return g.say(`${npc.name} stares at you a long moment. "You. Well — at least you said so." ${w.npcs[a.suspect]?.name ?? 'They'} is cleared. There's a fine of ${p.bounty[npc.location]} gold on your head.`);
       }
       case 'serve': {
         p.bounty![npc.location] = 0;

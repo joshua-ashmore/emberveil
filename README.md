@@ -206,7 +206,17 @@ longhouse and smokehouse…), the same every visit.
   run to the well, the river, a trough or a water butt and throw pails on the flames; children and the old
   stand back and watch. Walk into flames to beat at them yourself. Seen setting it, it's arson — a big
   fine, and a family burned out of their home won't forget. Leave town mid-blaze and the big fires take
-  what they were taking.
+  what they were taking. Join the bucket line yourself: walk into the well (or the water) for a pail, then
+  into the flames — carry a few and the town thanks you (and someone presses a coin on you).
+  A burned-out family lodges at the inn or barn; after a week the ruin becomes scaffolding, with the
+  labourers and the family at work on it, until it stands again. **Nobody saw you?** The law blames
+  someone — whoever has a quarrel with the family, or a name for trouble. Go to the captain (or elder) and
+  own up, or in three days they take the stocks and the fine for you, and your chronicle says so.
+- **Odd jobs** (`src/game/jobs.ts`): ask people at their work "Need a hand?" — help in the fields (more food
+  for the town at harvest), haul ore, split logs, mend nets, work the bellows, carry flour, knead dough,
+  serve tables at the inn, help with the flock, or stand the night watch (it keeps the bandits back a
+  little). Hours pass, you're paid a few coins, and they think better of you; once a day each. At dusk the
+  lamplighter will let you do the lamp rounds: light every lamp before eleven for 4 gold.
 - **Street lamps** (`src/game/scene/lamps.ts`): each town has a lamplighter who goes round at dusk lighting
   them and at dawn putting them out; lose the lamplighter and the lamps stay however they were left. Walk
   into a lamp to light or snuff it — putting the town's lamps out after dark gets you told off.
@@ -262,7 +272,9 @@ longhouse and smokehouse…), the same every visit.
 
 Each step is a minute; crossing midnight runs a day of the simulation. `wait until evening` (or the
 Enter menu) skips ahead a few hours. Saves go to browser storage
-automatically (`save` / `load` / `new` in the command box).
+automatically (`save` / `load` / `new` in the command box). The **Saves** button has three named slots
+(save, load, delete) and can save the game to a `.json` file and load one back — to keep a copy, move to
+another browser, or send someone a world where something odd happened.
 
 - **Towns are drawn by hand** in `src/content/maps/*.ts` — just text. Legend is in `src/engine/map.ts`.
   Lower-case letters mark named spots (homes, workplaces) and digits mark roads out; each town file says

@@ -119,3 +119,15 @@ export function whoInside(scene: Scene, pt: string): string[] {
 export function doorFrontOf(scene: Scene, pt: string): Point | undefined {
   return scene.doorFronts[pt];
 }
+
+/** A burned building: a blackened shell at first, then — if the town can afford it — timber going up. */
+export function rebuildStage(scene: Scene, pt: string): 'ruin' | 'scaffold' | undefined {
+  const day = scene.g.w.flags[`burned:${scene.loc}:${pt}`];
+  if (typeof day !== 'number') return undefined;
+  return scene.g.w.day - day >= 8 && scene.g.here.prosperity > 20 ? 'scaffold' : 'ruin';
+}
+
+/** The building being rebuilt right now, if any (the first, if several). */
+export function beingRebuilt(scene: Scene): string | undefined {
+  return Object.keys(scene.buildings).find((pt) => rebuildStage(scene, pt) === 'scaffold');
+}

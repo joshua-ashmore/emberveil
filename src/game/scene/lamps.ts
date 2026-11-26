@@ -10,6 +10,7 @@ import { living, remember } from '../../engine/world.ts';
 import { witnesses } from '../crime.ts';
 import type { Scene, Actor } from '../scene.ts';
 import { manhattan } from './util.ts';
+import { lampJobCheck, lampJobLapsed } from '../jobs.ts';
 
 const WHO = ['labourer', 'apprentice', 'guard', 'farmhand', 'carter', 'netmaker', 'peddler', 'miner', 'shepherd', 'woodcutter', 'fisher', 'hunter'];
 
@@ -76,6 +77,7 @@ function setLamp(scene: Scene, i: number, on: boolean) {
 export function playerToggle(scene: Scene, i: number) {
   const on = !scene.lit.has(i);
   setLamp(scene, i, on);
+  if (on) lampJobCheck(scene.g);
   const dark = scene.night || hourOf(scene) >= 18.5 || hourOf(scene) < 6;
   if (on) return scene.g.say(dark ? 'You open the little glass door and light the lamp. Warm light spills over the street.' : 'You light the lamp. It looks pale and small in the daylight.');
   scene.g.say(dark ? 'You pinch out the wick. The street goes dark around you.' : 'You put out the lamp.');
@@ -113,6 +115,7 @@ export function onRounds(scene: Scene, n: NPC): 'light' | 'snuff' | undefined {
   const duty = lampDuty(scene);
   if (!duty || scene.raid || scene.blazes.size) return undefined;
   if (lamplighter(scene)?.id !== n.id) return undefined;
+  if (scene.g.w.flags[`lampjob:${scene.loc}`] !== undefined && duty === 'light') return undefined; // you're doing it tonight
   return lampCells(scene).some((i) => needs(scene, i, duty)) ? duty : undefined;
 }
 
@@ -133,7 +136,9 @@ export function tendLamp(scene: Scene, a: Actor, n: NPC): boolean {
  * does each lamp they reach, rather than crawling one step per turn while the evening goes by.
  */
 export function catchUpRounds(scene: Scene, minutes: number) {
-  if (minutes <= 1 || scene.kind !== 'town') return;
+  if (scene.kind !== 'town') return;
+  if (scene.g.w.flags[`lampjob:${scene.loc}`] !== undefined && lampJobLapsed(scene.g)) lampJobCheck(scene.g); // too late: the job lapses
+  if (minutes <= 1) return;
   const n = lamplighter(scene);
   const a = n && scene.actors.find((x) => x.id === n.id);
   if (!n || !a) return;

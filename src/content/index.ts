@@ -18,12 +18,13 @@ import { leadRules } from './leads.ts';
 import { highlandRules } from './rules/highlands.ts';
 import { homeRules } from './rules/home.ts';
 import { dilemmaRules } from './dilemmas.ts';
+import { arsonRules } from './arson.ts';
 import { checkTitles } from './titles.ts';
 import { createWorld } from './world.ts';
 
 export const content: Content = {
   createWorld,
-  rules: [...calendarRules, ...economyRules, ...threatRules, ...socialRules, ...relationshipRules, ...healthRules, ...populationRules, ...veilRules, ...cultRules, ...leadRules, ...highlandRules, ...homeRules, ...dilemmaRules],
+  rules: [...calendarRules, ...economyRules, ...threatRules, ...socialRules, ...relationshipRules, ...healthRules, ...populationRules, ...veilRules, ...cultRules, ...leadRules, ...highlandRules, ...homeRules, ...dilemmaRules, ...arsonRules],
   requests,
   dialogue,
   checkTitles,

@@ -10,7 +10,8 @@ import { DIRS } from '../../engine/map.ts';
 import type { NPC } from '../../engine/types.ts';
 import { clamp, is, living, news, record, remember } from '../../engine/world.ts';
 import { seasonOf } from '../../content/rules/calendar.ts';
-import { commitCrime } from '../crime.ts';
+import { commitCrime, lawOf } from '../crime.ts';
+import { blameSomeone } from '../../content/arson.ts';
 import { roofOver } from './buildings.ts';
 import type { PropKind } from './props.ts';
 import { cap, manhattan, NEIGHBOURS8 } from './util.ts';
@@ -90,6 +91,25 @@ export function playerBurn(scene: Scene) {
   scene.endTurn(1);
 }
 
+/** At the well (or the water's edge) while something burns: fill a pail. */
+export function fillPail(scene: Scene) {
+  if (scene.playerBucket) return scene.g.say('Your pail is already full. Get it to the fire!');
+  scene.playerBucket = true;
+  scene.g.say('You grab a pail and fill it. Now run!');
+  scene.endTurn(1);
+}
+
+/** Throw your pail on the flames. */
+export function throwWater(scene: Scene, b: Blaze) {
+  scene.playerBucket = false;
+  scene.fireHelp++;
+  b.heat -= b.pt ? 14 : 40;
+  scene.sounds.push('splash');
+  scene.g.say(b.heat <= 0 ? 'You throw the water — hiss and steam — and that patch is out.' : 'You throw the water. Steam and a hiss — the flames fall back, then rise again.');
+  if (b.heat <= 0) out(scene, b);
+  scene.endTurn(1);
+}
+
 /** You beat at the flames beside you (or with water, if you had any — you don't). */
 export function beatFlames(scene: Scene, b: Blaze) {
   b.heat -= b.pt ? 5 : 22;
@@ -107,8 +127,19 @@ function raiseAlarm(scene: Scene) {
   scene.g.say('Someone is shouting "Fire!" — and a bell starts ringing.');
 }
 
+/** A fire you set and nobody saw: once it's over, the law wants someone to answer for it. */
+function lookForCulprit(scene: Scene, b: Blaze, what: string) {
+  if (!b.set || b.seen) return;
+  const g = scene.g;
+  const owner = b.pt ? living(g.w).find((n) => n.home === scene.loc && scene.homeOf(n) === b.pt) : undefined;
+  const companion = g.w.player.companion ? [g.w.player.companion] : [];
+  const line = blameSomeone(g.w, scene.loc, what, owner, lawOf(g, scene.loc), companion);
+  if (line) g.say(`(Word goes round: ${line})`);
+}
+
 function out(scene: Scene, b: Blaze) {
   scene.blazes.delete(keyOf(b));
+  if (![...scene.blazes.values()].some((x) => x.set)) lookForCulprit(scene, b, b.pt ? scene.town!.buildings[b.pt] : 'the edge of town');
   if (b.pt) {
     scene.g.say(`The fire at ${scene.town!.buildings[b.pt]} is out. The walls are blackened, but it stands.`);
     news(scene.g.w, scene.loc, `A fire at ${scene.town!.buildings[b.pt]} in ${scene.g.here.name} was put out before it took the house.`);
@@ -121,6 +152,7 @@ function burnOut(scene: Scene, b: Blaze) {
   const mem = (w.maps[scene.loc] ??= {});
   scene.blazes.delete(keyOf(b));
   const place = scene.g.here;
+  if (![...scene.blazes.values()].some((x) => x.set)) lookForCulprit(scene, b, b.pt ? scene.town!.buildings[b.pt] : 'the edge of town');
   if (b.pt) {
     const name = scene.town!.buildings[b.pt];
     w.flags[`burned:${scene.loc}:${b.pt}`] = w.day;
@@ -143,6 +175,17 @@ function burnOut(scene: Scene, b: Blaze) {
     (mem.scorched ??= {})[i] = w.day;
     place.food = clamp(place.food - 0.5, 0, 100);
   }
+}
+
+/** You carried water with the rest of them: the town remembers. */
+function thankFirefighter(scene: Scene) {
+  const w = scene.g.w;
+  for (const n of living(w).filter((x) => x.home === scene.loc)) remember(w, n, { weight: 6, text: 'you fought the fire with us, pail after pail', id: `firehelp:${w.day}` });
+  const gift = scene.g.rng.int(3, 8);
+  w.player.gold += gift;
+  const a = scene.actors.find((x) => x.kind === 'npc' && !x.ally);
+  if (a) scene.say(a, 'Thank you. Truly.', 6);
+  scene.g.say(`The fire's out. Soot-faced, people clap you on the back; someone presses ${gift} gold into your hand. "You didn't have to do that."`);
 }
 
 /** On arriving: things burned lately are still ash; fields burned lately are still black. */
@@ -185,9 +228,14 @@ function ringOf(scene: Scene, pt: string): Point[] {
 /** A minute of fire: it grows, spreads, burns out — or the rain beats it. */
 export function fireTurn(scene: Scene) {
   if (!scene.blazes.size) {
+    if (scene.fireAlarm && scene.fireHelp >= 2 && !scene.fireSetByYou) thankFirefighter(scene);
     scene.fireAlarm = false;
+    scene.fireHelp = 0;
+    scene.fireSetByYou = false;
+    scene.playerBucket = false;
     return;
   }
+  if ([...scene.blazes.values()].some((b) => b.set)) scene.fireSetByYou = true;
   const rng = scene.g.rng;
   const damp = wet(scene) ? 7 : 0;
   for (const b of [...scene.blazes.values()]) {

@@ -147,6 +147,10 @@ export class Scene {
   blazes = new Map<string, fire.Blaze>();
   /** The bell's been rung for a fire. */
   fireAlarm = false;
+  /** You're carrying a pail of water; and how many you've thrown on this fire. */
+  playerBucket = false;
+  fireHelp = 0;
+  fireSetByYou = false;
   churchyard: Point[] = [];
   up?: Point;
   down?: Point;
@@ -528,7 +532,7 @@ export class Scene {
       return;
     }
     const blaze = this.kind === 'town' && this.grid.inside(nx, ny) ? fire.burningAt(this, nx, ny) : undefined;
-    if (blaze) return fire.beatFlames(this, blaze);
+    if (blaze) return this.playerBucket ? fire.throwWater(this, blaze) : fire.beatFlames(this, blaze);
     if (!this.passable(nx, ny)) {
       const prop = this.grid.inside(nx, ny) ? this.props.get(this.grid.idx(nx, ny)) : undefined;
       if (prop?.kind === 'lamp') {
@@ -690,6 +694,7 @@ export class Scene {
         if (openShop(g, 'inn') && this.loc === 'millbrook') this.opening = { shop: 'inn' };
         break;
       case 'o': {
+        if (this.blazes.size) return fire.fillPail(this);
         const p = g.w.player;
         const healed = Math.min(1, p.maxHp - p.hp);
         p.hp += healed;
@@ -697,6 +702,7 @@ export class Scene {
         break;
       }
       case '~':
+        if (this.blazes.size) return fire.fillPail(this);
         g.say('The water is cold and deep.');
         break;
       case 'A':

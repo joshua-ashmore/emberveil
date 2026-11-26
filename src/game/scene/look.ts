@@ -58,7 +58,11 @@ export function describe(scene: Scene, x: number, y: number, tileOverride?: stri
       if (typeof burned === 'number') {
         const by = w.flags[`burnedBy:${scene.loc}:${pt}`] ?? 'raiders';
         const left = Math.max(0, 25 - (w.day - burned));
-        return `${name} — a burned shell. Torched by ${by} on day ${burned}. ${loc.prosperity > 20 ? `Rebuilt in about ${left} days.` : 'No one can afford to rebuild it.'}`;
+        const t = scene.town!;
+        const displaced = living(w).filter((n) => n.home === scene.loc && [n.id, n.spouse, ...n.kin].some((id) => id && (w.homes[id] ?? t.homes[id]) === pt));
+        const lodging = displaced.length ? ` ${displaced.map((n) => n.name).join(' and ')} ${displaced.length > 1 ? 'are' : 'is'} lodging at ${t.buildings[t.lodging] ?? 'the inn'} until then.` : '';
+        const stage = w.day - burned >= 8 && loc.prosperity > 20 ? `Timber's going up — rebuilt in about ${left} days.` : loc.prosperity > 20 ? `They'll start rebuilding in ${Math.max(1, 8 - (w.day - burned))} days.` : 'No one can afford to rebuild it.';
+        return `${name} — ${w.day - burned >= 8 && loc.prosperity > 20 ? 'being rebuilt' : 'a burned shell'}. Torched by ${by} on day ${burned}. ${stage}${lodging}`;
       }
       const folk = living(w).filter((n) => n.home === scene.loc && scene.homeOf(n) === pt && !is(n, 'bandit')).map((n) => n.name);
       const inside = whoInside(scene, pt);
@@ -286,7 +290,7 @@ export function drawables(scene: Scene): Drawable[] {
     if (!lit(a.x, a.y)) continue;
     out.push({ id: a.id, x: a.x, y: a.y, ch: a.glyph, tone: a.kind === 'monster' && a.awake && !a.fled ? 'ember' : 'bold', kind: a.kind, bucket: a.bucket || undefined });
   }
-  out.push({ id: '@', x: scene.px, y: scene.py, ch: '@', tone: 'bold', kind: 'player' });
+  out.push({ id: '@', x: scene.px, y: scene.py, ch: '@', tone: 'bold', kind: 'player', bucket: scene.playerBucket || undefined });
   return out;
 }
 

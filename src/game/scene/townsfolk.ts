@@ -8,7 +8,7 @@ import { feudsOf, is, learn, living, news, npcsAt, otherSide } from '../../engin
 import { fineHere, lawOf } from '../crime.ts';
 import { patrolling } from '../standing.ts';
 import { initial, manhattan, WORK } from './util.ts';
-import { emergeAll, goIn, roofOver, wantBuilding } from './buildings.ts';
+import { beingRebuilt, emergeAll, goIn, roofOver, wantBuilding } from './buildings.ts';
 import type { Scene, Actor } from '../scene.ts';
 import { nextLamp, onRounds, tendLamp } from './lamps.ts';
 import { firefight, onFireDuty } from './fire.ts';
@@ -84,6 +84,11 @@ export function activity(scene: Scene, n: NPC): { spot: string; label: string } 
   if (child) return h < 19 ? { spot: seed % 3 === 0 || foul ? home : seed % 3 === 1 ? out : `yard:${home}`, label: 'playing' } : { spot: home, label: 'being called in for supper' };
   const work = t.work[n.role];
   let working = { spot: work && !scene.burned(work) ? work : out, label: WORK[n.role] ?? 'about their work' };
+  // A burned house going back up: the town's labourers (and the family) lend a hand.
+  const rebuilding = h >= 8 && h < 17 && !foul ? beingRebuilt(scene) : undefined;
+  if (rebuilding && (['labourer', 'woodcutter', 'carter', 'farmhand', 'apprentice'].includes(n.role) || home === t.lodging && n.home === scene.loc)) {
+    return { spot: `yard:${rebuilding}`, label: `rebuilding ${t.buildings[rebuilding]}` };
+  }
   // Indoor trades step outside now and then: a breath of air, a job that wants the daylight.
   const slot = Math.floor(w.minute / 40);
   if (indoorSpot(scene, working.spot) && n.role !== 'innkeeper' && !foul && h >= 8 && h < 18 && (seed + slot * 7) % 4 === 0) {

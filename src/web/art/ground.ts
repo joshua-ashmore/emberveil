@@ -4,7 +4,7 @@
 
 import type { Cell, Scene } from '../../game/scene.ts';
 import { seasonOf } from '../../content/rules/calendar.ts';
-import { kindOf } from '../../game/scene/buildings.ts';
+import { kindOf, rebuildStage } from '../../game/scene/buildings.ts';
 import { C, Pix, mix, noise, sprite } from './pixels.ts';
 import { propArt } from './props.ts';
 
@@ -483,6 +483,24 @@ function ruin(v: number): HTMLCanvasElement {
   });
 }
 
+/** A house going back up: new timbers, planks across, a ladder, sawdust on the ground. */
+function scaffold(v: number, top: boolean, bottom: boolean, left: boolean, right: boolean): HTMLCanvasElement {
+  return sprite(`scaffold:${v % 4}:${top}:${bottom}:${left}:${right}`, (p) => {
+    p.rect(0, 0, 16, 16, C.soil2);
+    for (let i = 0; i < 8; i++) p.px(Math.floor(noise(v, i, 21) * 16), Math.floor(noise(v, i, 22) * 16), i % 2 ? C.soil3 : C.sand);
+    if (v % 3 === 0) p.rect(3, 9, 9, 3, C.stone0); // old ash, not yet cleared
+    // New posts at the corners and along the walls, beams joining them.
+    const post = (x: number, y: number) => (p.rect(x, y, 2, 2, C.wood3), p.px(x, y, C.cream));
+    if (top) (p.rect(0, 1, 16, 2, C.wood3), p.rect(0, 1, 16, 1, C.cream));
+    if (bottom) (p.rect(0, 13, 16, 2, C.wood3), p.rect(0, 13, 16, 1, C.cream));
+    if (left) (p.rect(1, 0, 2, 16, C.wood3), p.rect(1, 0, 1, 16, C.cream));
+    if (right) (p.rect(13, 0, 2, 16, C.wood3), p.rect(13, 0, 1, 16, C.cream));
+    if (v % 2) post(7, 7);
+    if (v % 4 === 1) for (let k = 0; k < 4; k++) (p.rect(4, 3 + k * 3, 8, 2, C.wood2), p.rect(4, 3 + k * 3, 8, 1, C.wood3)); // a stack of planks
+    if (v % 4 === 2) (p.rect(5, 2, 1, 12, C.wood1), p.rect(9, 2, 1, 12, C.wood1), [4, 7, 10, 13].forEach((y) => p.rect(5, y, 5, 1, C.wood1))); // a ladder
+  });
+}
+
 // ---------------------------------------------------------------- town furniture
 
 const well = () =>
@@ -779,7 +797,12 @@ export function artCell(scene: Scene, x: number, y: number, c: Cell, frame: numb
 
   // Outdoors.
   const i = g.idx(x, y);
-  if (scene.kind === 'town' && scene.burnedAt(i) && scene.cellBuilding.has(i)) return [{ img: ruin(v) }];
+  if (scene.kind === 'town' && scene.burnedAt(i) && scene.cellBuilding.has(i)) {
+    const bpt = scene.cellBuilding.get(i)!;
+    if (rebuildStage(scene, bpt) !== 'scaffold') return [{ img: ruin(v) }];
+    const inB = (dx: number, dy: number) => scene.cellBuilding.get(g.idx(x + dx, y + dy)) === bpt;
+    return [{ img: scaffold(v, !inB(0, -1), !inB(0, 1), !inB(-1, 0), !inB(1, 0)) }];
+  }
   const pt = scene.kind === 'town' ? scene.cellBuilding.get(i) : undefined;
   if (pt && !scene.burned(pt)) {
     const inB = (dx: number, dy: number) => scene.cellBuilding.get(g.idx(x + dx, y + dy)) === pt && g.inside(x + dx, y + dy);
@@ -1020,6 +1043,7 @@ export function groundSprites(): Array<{ group: string; name: string; img: HTMLC
   add('Town', 'empty stall', stall(false));
   add('Town', 'grave', grave());
   add('Town', 'ruin', ruin(2));
+  for (let v = 0; v < 4; v++) add('Town', `rebuilding ${v}`, scaffold(v, v === 0, v === 3, v < 2, v > 1));
   add('Wilds', 'tent', tent());
   add('Wilds', 'campfire', campfire(true));
   add('Wilds', 'cold fire', campfire(false));

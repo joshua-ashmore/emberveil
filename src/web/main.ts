@@ -67,6 +67,13 @@ const store = {
       return false;
     }
   },
+  remove(key: string) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* nothing to remove */
+    }
+  },
 };
 view.look = store.get('emberveil:look') === 'glyphs' ? 'glyphs' : 'art'; // pictures unless you chose ink
 view.zoom = (['close', 'far'] as const).find((z) => z === store.get('emberveil:zoom')) ?? 'auto';
@@ -115,7 +122,7 @@ function showSettings() {
 }
 const save = (slot = 'auto') => {
   const ok = store.set(SAVE + slot, game.toJSON());
-  if (ok && slot !== 'auto') store.set(`${SAVE}${slot}:meta`, JSON.stringify({ day: game.w.day, place: game.here.name, clock: game.clock, at: Date.now() }));
+  if (ok && slot !== 'auto') store.set(`${SAVE}${slot}:meta`, JSON.stringify({ day: game.w.day, place: game.here.name, clock: game.clock, at: Date.now(), hero: game.w.player.name }));
   return ok;
 };
 function load(slot = 'auto'): Game | undefined {
@@ -238,12 +245,14 @@ function after() {
   if (!modalOpen()) checkHints(scene);
 }
 
-/** Three save slots, each showing where and when it was made. The autosave is always there too. */
+/** Three save slots, each with a name you give it and where and when it was made; plus saving the game to a
+ * file and loading one back (to keep a copy, move it to another browser, or send it to someone). */
 function showSaves() {
   const slots = ['slot1', 'slot2', 'slot3'];
+  type Meta = { day: number; place: string; clock: string; at: number; name?: string; hero?: string };
   const meta = (slot: string) => {
     try {
-      return JSON.parse(store.get(`${SAVE}${slot}:meta`) ?? 'null') as { day: number; place: string; clock: string; at: number } | null;
+      return JSON.parse(store.get(`${SAVE}${slot}:meta`) ?? 'null') as Meta | null;
     } catch {
       return null;
     }
@@ -251,16 +260,20 @@ function showSaves() {
   const rows = slots.map((slot, i) => {
     const m = meta(slot);
     const has = !!store.get(SAVE + slot);
-    const desc = m ? `Day ${m.day}, ${m.clock} · ${m.place} · saved ${new Date(m.at).toLocaleString()}` : has ? 'A saved game' : 'Empty';
+    const title = m?.name || `Slot ${i + 1}`;
+    const desc = m ? `${m.hero ? `${m.hero} · ` : ''}Day ${m.day}, ${m.clock} · ${m.place} · saved ${new Date(m.at).toLocaleString()}` : has ? 'A saved game' : 'Empty';
     return h(
       'div',
       { class: 'save-row' },
-      h('span', { class: 'save-name', text: `Slot ${i + 1}` }),
+      h('span', { class: 'save-name', text: title }),
       h('span', { class: 'save-desc', text: desc }),
       h('button', {
         class: 'act',
         onclick: () => {
-          log([save(slot) ? `Saved to slot ${i + 1}.` : 'Could not save — browser storage is unavailable.']);
+          const name = window.prompt('Name this save (optional):', m?.name ?? '') ?? undefined;
+          const ok = save(slot);
+          if (ok && name !== undefined) store.set(`${SAVE}${slot}:meta`, JSON.stringify({ ...meta(slot)!, name: name.trim() || undefined }));
+          log([ok ? `Saved to ${name?.trim() || `slot ${i + 1}`}.` : 'Could not save — browser storage is unavailable.']);
           showSaves();
         },
       }, 'Save here'),
@@ -272,19 +285,65 @@ function showSaves() {
           if (!g) return log(['That save could not be read.']);
           game = g;
           game.mapMode = true;
+          save();
           closeModal();
-          log([`Loaded slot ${i + 1}. Day ${game.w.day}, ${game.here.name}.`]);
+          log([`Loaded ${title}. Day ${game.w.day}, ${game.here.name}.`]);
           refresh();
         },
       }, 'Load'),
+      h('button', {
+        class: 'act',
+        disabled: !has,
+        onclick: () => {
+          if (!window.confirm(`Delete ${title}? This can't be undone.`)) return;
+          store.remove(SAVE + slot);
+          store.remove(`${SAVE}${slot}:meta`);
+          showSaves();
+        },
+      }, 'Delete'),
     );
+  });
+  const file = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none' }) as HTMLInputElement;
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    try {
+      const g = Game.fromJSON(await f.text(), content);
+      game = g;
+      game.mapMode = true;
+      save();
+      closeModal();
+      log([`Loaded ${f.name}. Day ${game.w.day}, ${game.here.name}.`]);
+      refresh();
+    } catch {
+      log([`${f.name} isn't an Emberveil save, or it's damaged.`]);
+    }
   });
   openModal(
     [
       h('h2', { text: 'Saves' }),
       h('p', { class: 'p-sub', text: 'The game also saves itself after every move.' }),
       ...rows,
-      h('p', {}, h('button', { class: 'act', onclick: closeModal }, 'Close')),
+      h(
+        'div',
+        { class: 'p-actions' },
+        h('button', {
+          class: 'act',
+          onclick: () => {
+            const blob = new Blob([game.toJSON()], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `emberveil-day-${game.w.day}-${game.here.name.replace(/\W+/g, '-').toLowerCase()}.json`;
+            document.body.append(a);
+            a.click();
+            a.remove();
+            log(['Saved this game to a file.']);
+          },
+        }, 'Save to a file'),
+        h('button', { class: 'act', onclick: () => file.click() }, 'Load from a file…'),
+        file,
+        h('button', { class: 'act', onclick: closeModal }, 'Close'),
+      ),
     ],
     { label: 'Saves' },
   );
