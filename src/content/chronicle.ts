@@ -16,7 +16,7 @@ const list = (names: string[]) => (names.length <= 1 ? names.join('') : `${names
 export function writeChronicle(w: WorldState): Chronicle {
   const p = w.player;
   const ended = w.ended;
-  const name = p.titles.at(-1) ?? 'the Traveller';
+  const name = p.name ? (p.titles.at(-1) ? `${p.name}, ${p.titles.at(-1)}` : p.name) : p.titles.at(-1) ?? 'the Traveller';
   const life = lifeOf(w);
   const title = ended?.reason === 'sealed' ? 'The Chronicle of the One Who Sealed the Veil' : ended?.reason === 'burned' ? 'The Last Chronicle of the Valley' : `The Chronicle of ${name}, ${life.epithet}`;
   const years = Math.floor(w.day / 112);

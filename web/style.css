@@ -817,3 +817,73 @@ button.act:focus-visible {
 .goto-row {
   text-align: left;
 }
+
+/* ---------- Who are you? ---------- */
+.create {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.create-left {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.create-portrait {
+  width: 192px;
+  height: 192px;
+  image-rendering: pixelated;
+  background: var(--paper-deep);
+  border: 1px solid var(--rule);
+}
+.create-name {
+  width: 192px;
+  font: inherit;
+  padding: 4px 6px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+.create-rows {
+  display: grid;
+  gap: 6px;
+}
+.create-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.create-label {
+  width: 92px;
+  color: var(--mid);
+  font-size: 14px;
+}
+.swatch {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--rule);
+  cursor: pointer;
+  padding: 0;
+}
+.swatch.on {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.chip {
+  padding: 2px 8px;
+  font-size: 14px;
+}
+.chip.on {
+  border-color: var(--ink);
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .create {
+    grid-template-columns: 1fr;
+  }
+  .create-label {
+    width: 100%;
+  }
+}

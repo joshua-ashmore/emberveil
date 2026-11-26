@@ -44,6 +44,17 @@ export interface Request {
   approached?: boolean; // they've come up to you about it
 }
 
+/** How someone looks (indexes into the palettes in game/looks.ts). */
+export interface Look {
+  skin: number;
+  hair: string; // short, long, bun, braid, curly, bald, tied, shaggy
+  hairColour: number;
+  build: 'slim' | 'broad' | 'child';
+  top: number;
+  bottom: number;
+  beard?: boolean;
+}
+
 export interface NPC {
   id: string;
   name: string;
@@ -67,6 +78,7 @@ export interface NPC {
   sickSince?: number;
   diedOn?: number;
   causeOfDeath?: string;
+  look?: Look; // how they look (generated from their id and family if absent)
 }
 
 export interface Player {
@@ -90,6 +102,8 @@ export interface Player {
   outlaw?: number; // standing among the outlaws: crimes and mercies raise it, killing bandits lowers it
   companion?: string; // npc id of whoever is travelling with you
   spouse?: string; // whom you married
+  name?: string; // what you call yourself
+  look?: Look; // how you look, chosen at the start
   inside?: string; // the building (town spot) you're inside, if any
   visited?: string[]; // places you've been
   stash?: Record<string, { gold: number; items: Item[]; food?: number }>; // kept safe in your house, by town

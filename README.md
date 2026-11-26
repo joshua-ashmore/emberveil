@@ -184,9 +184,11 @@ longhouse and smokehouse…), the same every visit.
   scatter in the Whisperwood, rats underground; chimney smoke, forge sparks, smouldering ruins,
   shimmering water, hatched shadows. An ember accent marks fire and danger. Motion is smoothed and
   respects reduced-motion settings.
-- **Two looks**: ink glyphs (the whole map at once) or 1-bit tiles from Kenney's 1-Bit Pack
-  (CC0, kenney.nl — `web/tiles/`), drawn at crisp pixel sizes with the view scrolling to follow you.
-  Switch with the Look button or the Enter menu. Anything without a tile keeps its ink glyph.
+- **Two looks**: colour pixel art (the default) or ink glyphs. Every picture is drawn by the game itself, in
+  code (`src/web/art/`): seasonal grass, paths and shores and fences that join their neighbours, trees
+  that stand over the row behind, roofs with front walls and doors, floorboards, rugs and furniture drawn
+  facing the way it stands, and people built in layers — skin, build, hair, beard, clothes, and whatever
+  their work puts on them. Switch with the Look button or the Enter menu.
 - **Sound** (off by default; toggle in the side panel or the Enter menu): wind, rain, fire, bells,
   blows and footsteps, all generated in the browser.
 

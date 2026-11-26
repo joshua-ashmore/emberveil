@@ -404,7 +404,7 @@ export function showHelp() {
       h('h2', { text: 'How to play' }),
       h('dl', { class: 'keys' }, ...keys.flatMap(([k, d]) => [h('dt', { text: k }), h('dd', { text: d })])),
       h('p', { class: 'p-sub', text: 'The world goes on whether you act or not. People remember what you did — and what you didn’t.' }),
-      h('p', { class: 'p-sub', text: '1-bit tiles by Kenney (kenney.nl), CC0. Switch looks with the Look button or the Enter menu.' }),
+      h('p', { class: 'p-sub', text: 'All the pictures are drawn by the game itself, in code. Switch between pictures and ink glyphs with the Look button or the Enter menu.' }),
       h('div', { class: 'p-actions' }, closeButton()),
     ],
     { label: 'How to play', onKey: (e) => e.key === '?' && (closeModal(), true) },

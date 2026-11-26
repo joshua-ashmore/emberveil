@@ -11,6 +11,7 @@ import { closeModal, modalKey, modalOpen, openModal } from './modal.ts';
 import { showActions, showBag, showChronicle, showConversation, showDigest, showHelp, showJournal, showShop, showWorldMap } from './panels.ts';
 import type { Ctx } from './panels.ts';
 import { showDev } from './dev.ts';
+import { showCreation } from './create.ts';
 import { MapView } from './render.ts';
 import type { Metrics } from './render.ts';
 import { Sound } from './sound.ts';
@@ -22,7 +23,7 @@ const view = new MapView(mapEl);
 let metrics: Metrics = view.metrics;
 const sound = new Sound();
 function toggleLook() {
-  view.look = view.look === 'tiles' ? 'glyphs' : 'tiles';
+  view.look = view.look === 'art' ? 'glyphs' : 'art';
   store.set('emberveil:look', view.look);
   refresh();
 }
@@ -66,7 +67,7 @@ const store = {
     }
   },
 };
-view.look = store.get('emberveil:look') === 'tiles' ? 'tiles' : 'glyphs';
+view.look = store.get('emberveil:look') === 'glyphs' ? 'glyphs' : 'art'; // pictures unless you chose ink
 const save = (slot = 'auto') => {
   const ok = store.set(SAVE + slot, game.toJSON());
   if (ok && slot !== 'auto') store.set(`${SAVE}${slot}:meta`, JSON.stringify({ day: game.w.day, place: game.here.name, clock: game.clock, at: Date.now() }));
@@ -144,7 +145,7 @@ let game: Game = load() ?? Game.newGame(content);
 game.mapMode = true;
 
 // For poking at the game from the browser console (and for automated playtests).
-(globalThis as Record<string, unknown>).emberveil = { game: () => game, after: () => after() };
+(globalThis as Record<string, unknown>).emberveil = { game: () => game, after: () => after(), view: () => view };
 
 const ctx: Ctx = {
   game: () => game,
@@ -277,7 +278,8 @@ function command(text: string) {
     game = arg && /^\d+$/.test(arg) ? Game.newGame(content, Number(arg)) : Game.newGame(content);
     game.mapMode = true;
     log(game.intro());
-    return after();
+    after();
+    return showCreation(game, () => after());
   }
   if (verb === 'journal' || verb === 'j') return showJournal(ctx);
   if (verb === 'map') return showWorldMap(ctx);
@@ -381,7 +383,7 @@ function refresh() {
     button('Rest', 'Sleep until dawn', () => command('rest')),
     button('Saves', 'Save or load one of three slots', showSaves),
     button(sound.enabled ? 'Sound: on' : 'Sound: off', 'Wind, rain, fire, bells', toggleSound),
-    button(view.look === 'tiles' ? 'Look: tiles' : 'Look: glyphs', 'Switch between ink glyphs and 1-bit tiles', toggleLook),
+    button(view.look === 'art' ? 'Look: pictures' : 'Look: ink', 'Switch between pictures and ink glyphs', toggleLook),
     button('?', 'How to play', showHelp),
   );
 
@@ -585,7 +587,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     return showActions(ctx, () => input.focus(), [
       [sound.enabled ? 'Turn sound off' : 'Turn sound on', toggleSound],
-      [view.look === 'tiles' ? 'Switch to ink glyphs' : 'Switch to 1-bit tiles', toggleLook],
+      [view.look === 'art' ? 'Switch to ink glyphs' : 'Switch to pictures', toggleLook],
       ['Go to a place in town… (G)', showGoTo],
     ]);
   }
@@ -664,9 +666,6 @@ window.addEventListener('resize', () => {
 });
 // Redraw once the map font and tiles arrive, and when the colour scheme changes.
 document.fonts?.ready.then(() => refresh());
-const sheet = new Image();
-sheet.src = 'tiles/kenney-1bit.png';
-sheet.onload = () => view.look === 'tiles' && setTimeout(refresh, 0);
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => refresh());
 
 // ---------- Start ----------
@@ -675,3 +674,5 @@ if (game.w.day > 1 || game.w.minute !== 8 * 60) log([`Your chronicle continues: 
 else log(game.intro());
 hint('walk');
 after();
+// A fresh world: first, who are you?
+if (!game.w.player.look && game.w.day === 1) showCreation(game, () => after());

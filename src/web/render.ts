@@ -1,6 +1,7 @@
 // The map view: a <canvas>. Two looks, same world:
 //   glyphs — ink glyphs in fixed cells; the whole map fits the panel
-//   tiles  — Kenney's 1-bit tiles (CC0) at crisp pixel sizes; the view scrolls to follow you
+//   art    — our own colour pixel art (src/web/art/), drawn in code, crisp at whole-pixel sizes; the view
+//            scrolls to follow you, and tall things (trees, figures) stand up over the row behind
 // Layered and animated either way:
 //   ground  — drawn once per turn: terrain, walls as joined lines (or bricks), hatched shadows, water shimmer
 //   life    — people, foes and animals glide between cells
@@ -11,8 +12,9 @@
 // Every cell is fixed-size, so a pixel maps back to a cell exactly (for the mouse).
 
 import type { Ambient, Cell, Drawable, Scene, Tone } from '../game/scene.ts';
-import { SHEET_COLS, TILE, doorOverlay, facing, groundTile, thingTile } from './tiles.ts';
-import type { Facing } from './tiles.ts';
+import { artCell } from './art/ground.ts';
+import { artThing } from './art/figures.ts';
+import { ART } from './art/pixels.ts';
 
 export interface Metrics {
   cw: number; // cell width, CSS px
@@ -22,7 +24,7 @@ export interface Metrics {
   ox: number; // first map column shown (the camera)
   oy: number;
 }
-export type Look = 'glyphs' | 'tiles';
+export type Look = 'glyphs' | 'art';
 
 // Which arms a box-drawing glyph has: N, E, S, W.
 const ARMS: Record<string, [boolean, boolean, boolean, boolean]> = {
@@ -63,18 +65,11 @@ export class MapView {
   private palette!: Palette;
   private still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private widths = new Map<string, number>();
-  private sheet = new Image();
-  private tinted = new Map<string, HTMLCanvasElement>();
-  private tintKey = '';
+  private facingLeft = new Map<string, boolean>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
-    this.sheet.src = 'tiles/kenney-1bit.png';
-  }
-
-  get tilesReady() {
-    return this.sheet.complete && this.sheet.naturalWidth > 0;
   }
 
   /** Call after every turn: re-read the scene, start any movement tweens, redraw the ground. */
@@ -90,6 +85,7 @@ export class MapView {
     const next = scene.drawables();
     for (const d of next) {
       const p = this.pos.get(d.id);
+      if (p && p.x !== d.x) this.facingLeft.set(d.id, d.x < p.x);
       if (p && (p.x !== d.x || p.y !== d.y) && Math.abs(p.x - d.x) + Math.abs(p.y - d.y) <= 2 && !this.still) {
         const cur = this.current(p, now);
         this.pos.set(d.id, { x: d.x, y: d.y, fx: cur.x, fy: cur.y, t0: now });
@@ -109,39 +105,17 @@ export class MapView {
     const v = (n: string) => css.getPropertyValue(n).trim();
     const tint = { dawn: v('--tint-dawn'), dusk: v('--tint-dusk'), night: v('--tint-night'), day: v('--paper') }[this.phase] || v('--paper');
     this.palette = { ink: v('--ink'), bold: v('--ink'), mid: v('--mid'), faint: v('--faint'), dim: v('--dim'), ember: v('--ember'), paper: tint, night: v('--night') };
-    const key = [this.palette.ink, this.palette.mid, this.palette.faint, this.palette.dim, this.palette.ember].join();
-    if (key !== this.tintKey && this.tilesReady) {
-      this.tintKey = key;
-      this.tinted.clear();
-    }
   }
 
-  /** The tile sheet recoloured in one ink tone (tiles are white on transparent). */
-  private sheetIn(tone: Tone): HTMLCanvasElement {
-    const color = this.palette[tone];
-    let c = this.tinted.get(color);
-    if (!c) {
-      c = document.createElement('canvas');
-      c.width = this.sheet.naturalWidth;
-      c.height = this.sheet.naturalHeight;
-      const x = c.getContext('2d')!;
-      x.drawImage(this.sheet, 0, 0);
-      x.globalCompositeOperation = 'source-in';
-      x.fillStyle = color;
-      x.fillRect(0, 0, c.width, c.height);
-      this.tinted.set(color, c);
-    }
-    return c;
-  }
-
-  /** Cell size and camera. Glyphs: fit the whole map. Tiles: crisp pixels, scrolling with you. */
+  /** Cell size and camera. Glyphs: fit the map if readable, else scroll. Art: whole-pixel sizes, scrolling with you. */
   private layout(scene: Scene) {
     const host = this.canvas.closest('#view') ?? this.canvas.parentElement!;
     const avail = host.clientWidth - 18; // inside the frame's border and padding
     const W = scene.grid.w;
     const H = scene.grid.h;
-    if (this.look === 'tiles' && this.tilesReady) {
-      const cell = scene.kind === 'interior' ? (avail >= 760 ? 32 : 24) : avail >= 1000 ? 24 : 16; // rooms up close
+    if (this.look === 'art') {
+      // Whole multiples of the 16-pixel art, so every pixel stays square. Rooms up close.
+      const cell = scene.kind === 'interior' ? (avail >= 760 ? ART * 3 : ART * 2) : avail >= 640 ? ART * 2 : ART * 1.5;
       const maxH = Math.max(12 * cell, window.innerHeight - 330);
       const cols = Math.min(W, Math.floor(avail / cell));
       const rows = Math.min(H, Math.floor(maxH / cell));
@@ -172,8 +146,8 @@ export class MapView {
     this.canvas.style.height = `${rows * ch}px`;
   }
 
-  private get tiles() {
-    return this.look === 'tiles' && this.tilesReady;
+  private get art() {
+    return this.look === 'art';
   }
   private sx(x: number) {
     return (x - this.metrics.ox) * this.metrics.cw;
@@ -189,7 +163,7 @@ export class MapView {
   /** Draw one glyph centred in its cell, squeezing wide fallback glyphs so they never spill over. */
   private glyph(ctx: CanvasRenderingContext2D, ch: string, cx: number, cy: number, bold: boolean) {
     const { cw } = this.metrics;
-    const fontPx = this.tiles ? this.metrics.ch * 0.8 : cw / 0.6;
+    const fontPx = this.art ? this.metrics.ch * 0.8 : cw / 0.6;
     ctx.font = `${bold ? 700 : 400} ${fontPx}px ${this.font}`;
     const key = `${bold}${ch}`;
     let w = this.widths.get(key);
@@ -206,22 +180,6 @@ export class MapView {
     } else ctx.fillText(ch, cx, cy);
   }
 
-  private tile(ctx: CanvasRenderingContext2D, index: number, tone: Tone, px: number, py: number, turn?: Facing) {
-    const { cw } = this.metrics;
-    ctx.imageSmoothingEnabled = false;
-    if (turn && (turn.rot || turn.flip)) {
-      // Furniture turned to face the right way: backs to the wall, chairs to the table.
-      ctx.save();
-      ctx.translate(px + cw / 2, py + cw / 2);
-      ctx.rotate((turn.rot * Math.PI) / 2);
-      if (turn.flip) ctx.scale(-1, 1);
-      ctx.drawImage(this.sheetIn(tone), (index % SHEET_COLS) * TILE, Math.floor(index / SHEET_COLS) * TILE, TILE, TILE, -cw / 2, -cw / 2, cw, cw);
-      ctx.restore();
-      return;
-    }
-    ctx.drawImage(this.sheetIn(tone), (index % SHEET_COLS) * TILE, Math.floor(index / SHEET_COLS) * TILE, TILE, TILE, px, py, cw, cw);
-  }
-
   private drawGround(tick: number) {
     const scene = this.scene!;
     this.shimmerTick = tick;
@@ -229,7 +187,7 @@ export class MapView {
     const dpr = window.devicePixelRatio || 1;
     const ctx = this.ground.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = this.palette.paper;
+    ctx.fillStyle = this.art ? '#141026' : this.palette.paper;
     ctx.fillRect(0, 0, cols * cw, rows * ch);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -241,7 +199,21 @@ export class MapView {
         const Y = this.sy(y);
         // Hatched shadow falling south-east of buildings: a woodcut touch.
         const raw = scene.grid.get(x, y);
-        if (scene.kind === 'town' && (raw === ' ' || raw === ':') && c.tone !== 'dim') {
+        if (this.art) {
+          if (!scene.seen[scene.grid.idx(x, y)]) continue; // unknown: leave it dark
+          const layers = artCell(scene, x, y, c, tick);
+          if (layers) {
+            ctx.imageSmoothingEnabled = false;
+            const k = cw / ART;
+            for (const l of layers) ctx.drawImage(l.img, X, Y + (l.dy ?? 0) * k, l.img.width * k, l.img.height * k);
+            if (c.tone === 'dim') {
+              ctx.fillStyle = 'rgba(16, 12, 30, 0.5)'; // remembered, not seen
+              ctx.fillRect(X, Y, cw, ch);
+            }
+            continue;
+          }
+        }
+        if (!this.art && scene.kind === 'town' && (raw === ' ' || raw === ':') && c.tone !== 'dim') {
           if (scene.grid.get(x, y - 1) === '#' || scene.grid.get(x - 1, y) === '#') {
             ctx.strokeStyle = this.palette.faint;
             ctx.lineWidth = 0.7;
@@ -252,16 +224,6 @@ export class MapView {
               ctx.lineTo(hx + cw * 0.25, Y + 2);
             }
             ctx.stroke();
-          }
-        }
-        if (this.tiles) {
-          const t = groundTile(scene, x, y, c);
-          if (t === null) continue;
-          if (t !== undefined) {
-            this.tile(ctx, t, c.tone === 'bold' ? 'ink' : c.tone, X, Y, scene.kind === 'interior' ? facing(scene.grid, x, y) : undefined);
-            const door = doorOverlay(scene, x, y);
-            if (door) this.tile(ctx, door.tile, 'ink', X, Y, door.turn);
-            continue;
           }
         }
         if (c.ch === ' ') continue;
@@ -338,14 +300,19 @@ export class MapView {
       const at = p ? this.current(p, t) : d;
       const X = cx(at.x);
       const Y = cy(at.y);
+      const art = this.art ? artThing(this.scene, d, this.facingLeft.get(d.id) ?? false) : undefined;
+      if (art) {
+        const k = cw / ART;
+        ctx.imageSmoothingEnabled = false;
+        if (d.tone === 'dim') ctx.globalAlpha = 0.5;
+        ctx.drawImage(art.img, X - cw / 2 + art.dx * k, Y - ch / 2 + art.dy * k, art.w * k, art.h * k);
+        ctx.globalAlpha = 1;
+        continue;
+      }
       ctx.fillStyle = this.palette.paper; // a little paper behind each figure so it reads over the ground
       ctx.fillRect(X - cw * 0.45, Y - ch * 0.45, cw * 0.9, ch * 0.9);
-      const tile = this.tiles ? thingTile(this.scene, d) : undefined;
-      if (tile !== undefined) this.tile(ctx, tile, d.tone === 'bold' ? 'ink' : d.tone, X - cw / 2, Y - ch / 2);
-      else {
-        ctx.fillStyle = this.palette[d.tone];
-        this.glyph(ctx, d.ch, X, Y, d.tone === 'bold' || d.tone === 'ember');
-      }
+      ctx.fillStyle = this.palette[d.tone];
+      this.glyph(ctx, d.ch, X, Y, d.tone === 'bold' || d.tone === 'ember');
     }
 
     // Smoke and sparks.
