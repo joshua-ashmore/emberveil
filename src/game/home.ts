@@ -258,7 +258,7 @@ export const homeCommands: Command[] = [
   },
   {
     verbs: ['fetch', 'retrieve'],
-    usage: 'fetch <gold n | item | all>',
+    usage: 'fetch <gold n | food | item | all>',
     help: 'Take gold or gear from your house.',
     run(g, args) {
       if (!atHome(g)) return g.say('Your things are in your house.');
@@ -288,7 +288,7 @@ export const homeCommands: Command[] = [
   },
   {
     verbs: ['furnish'],
-    usage: 'furnish <bed|table|rug|shelves|candles|barrels|loom|trophies>',
+    usage: 'furnish <bed|table|rug|shelves|candles|barrels|loom|trophies|lock|hound|garden>',
     help: 'Buy furniture for your house (and see it there).',
     run(g, args) {
       if (!atHome(g)) return g.say('Stand in your own house to furnish it.');

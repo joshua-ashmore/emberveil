@@ -65,17 +65,29 @@ cut-cornered or pillared; indoors, furniture faces the right way (chairs to tabl
   on the nets or down the mine — for coin and the employer's good opinion. Once a day, by day.
 - Every town has an **empty house**; the elder will sell it. It starts bare. Inside, `furnish` (bed, table,
   rug, shelves, candles, barrels, loom, a rack of wolf pelts) and see it fill up; `store` and `fetch` keep
-  gold and gear safe there. Sleep at home for free.
+  gold and gear safe there. Sleep at home for free. Your deeds hang on the walls as trophies (the drake's
+  scale, the Old Grey's pelt…); neighbours who like you call by; a companion who loves you can move in. A
+  garden out back grows food (`fetch food`); a fat stash draws thieves while you're away, unless you've a
+  stout lock or a hound.
 - **Standing:** the well liked pay less, the hated more; a regular gets a little off; a fond innkeeper
   won't take your money; friends press gifts on you. Rob a house and it stays bolted for a month, with a
   dog on the step; after any crime the captain and the guards walk the town at night.
-- **Rumours worth chasing:** talk of a buried strongbox, a Kindled offering, the Old Grey wolf. Hear it and
-  it's in your journal — and it's really out there.
+- **Rumours worth chasing:** a buried strongbox, a Kindled offering, a smugglers' cache, the Old Grey wolf,
+  a child or old one lost in the woods (find them and lead them home — or nobody does), hermits who'll teach
+  you. Hear it and it's in your journal — and it's really out there. Some send you over the pass and back.
+
+**Getting around:** press G (or *Go to*) for every place in town, nearest first; pick one and you walk there,
+and in. Long walks and made roads go briskly, and roads cost half the time. Doors face their street, and
+inside, the room is turned so you come in through the wall you walked up to.
+
+**Seasons show:** flowers in spring, turning trees and gold fields in autumn, snow on the roofs and iced
+ponds in winter, and a fair in the square at each season's turning.
 
 ### Over the pass: the Greyfells
 
 South of Millbrook the **Greyfell Pass** climbs to **Highmoor**, a mining town under the crags. Brigands
-gather on the pass if no one clears them, and while they hold the road Highmoor's trade dries up. Up on
+gather on the pass if no one clears them, and while they hold the road Highmoor's trade dries up — and the
+valley's forges go without Highmoor iron. Up on
 the **Drake's Crag**, Cinderwing the drake takes the flocks — and, as it grows bolder, the people.
 
 - **Conversations have choices** built from the simulation: promise to help (and pay for breaking your
@@ -218,6 +230,8 @@ automatically (`save` / `load` / `new` in the command box).
                      occupants, lighting), thievery, fighting, raids, places, companions, look (drawing, hover text)
     src/engine/interior.ts  Generated building interiors: rooms, furniture, beds, seats, work places
     src/engine/towngen.ts   Generated towns (organic clearings, streets, houses facing them, water)
+    src/game/commands.ts   Gathers the text commands, which live by theme in src/game/commands/
+                   (info, time, people, trade, wilds, shared helpers)
     src/game/home.ts   Day jobs, the house you can buy, furnishing and your stash
     src/game/standing.ts   Prices by reputation, regulars, bolted doors, night patrols
     src/content/leads.ts   Rumours that lead somewhere; folk.ts the ordinary townsfolk;
