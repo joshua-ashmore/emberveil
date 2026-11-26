@@ -1,5 +1,6 @@
 // Talking, promising, giving, peacemaking and taking sides; mercy or death for the beaten.
 
+import { askAbout } from '../conversation.ts';
 import { bond, clamp, endFeud, feudsOf, hasTrait, is, kill, living, news, npcsAt, otherSide, record, remember, residents, shiftBond, tag, untag, villages } from '../../engine/world.ts';
 import { commitCrime } from '../crime.ts';
 import { companionApproves, companionOf, companionSays } from '../companion.ts';
@@ -18,6 +19,17 @@ export const peopleCommands: Command[] = [
         return;
       }
       talkTo(g, npc);
+    },
+  },
+  {
+    verbs: ['ask'],
+    usage: 'ask <name> <news|life|work|trouble|me>',
+    help: 'Ask someone here about the news, how they are, their work, what\'s on their mind, or what folk say of you.',
+    run(g, args) {
+      const about = args.at(-1) ?? '';
+      const npc = g.findHere(args.slice(0, -1).join(' '));
+      if (!npc) return g.say('Ask whom? (ask edda news)');
+      askAbout(g, npc, about);
     },
   },
   {

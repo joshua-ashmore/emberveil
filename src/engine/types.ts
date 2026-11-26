@@ -98,6 +98,8 @@ export interface Player {
   home?: string; // a village where you've settled
   titles: string[]; // what people have come to call you
   bounty?: Record<string, number>; // fines owed, by village
+  /** What each person has already told you, by topic key — so they don't say it twice. */
+  told?: Record<string, string[]>;
   /** Your trade, if someone's taken you on (see game/careers.ts). */
   career?: {
     trade: string; employer: string; loc: string; rank: number; shifts: number; standing: number; lastShift: number; hired: number; missed: number;

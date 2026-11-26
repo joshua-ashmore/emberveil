@@ -2,8 +2,9 @@
 // talk (the proud are curt, the kind warm, gossips can't help themselves, the brave are blunt, the
 // desperate anxious; children ask if you've killed a wolf). What they talk about comes from their life:
 // what they remember of you, what they need, their family, what they think of their neighbours, their
-// trade, the sky and the weather, what they're in the middle of, and the news they've heard. They avoid
-// raising the same topic twice running.
+// trade, the sky and the weather, and the news they've heard. But they don't pour it all out at once: they
+// greet you, and you ask — about the news, how they are, their work, what's on their mind, what folk say of
+// you. Each answer is one thing; ask again for the next; once you've heard it all, there's nothing new to ask.
 
 import type { Rng } from '../engine/rng.ts';
 import type { NPC, WorldState } from '../engine/types.ts';
@@ -42,9 +43,6 @@ const TRADE: Record<string, string[]> = {
   weaver: ['"Every thread in this valley\'s passed through my hands one way or another."'],
 };
 
-/** Topics raised recently, per person — so they don't say the same thing every time. */
-const recent = new Map<string, string[]>();
-
 export function dialogue(w: WorldState, rng: Rng, npc: NPC, ctx: { doing?: string } = {}): string[] {
   const n = npc.name;
   const v = voiceOf(npc);
@@ -72,96 +70,88 @@ export function dialogue(w: WorldState, rng: Rng, npc: NPC, ctx: { doing?: strin
   if (is(npc, 'injured')) lines.push(`(${n} moves stiffly, bandaged.)`);
   if (is(npc, 'displaced')) lines.push(`"Never thought I'd be begging bread so far from ${w.locations[npc.home].name}."`);
 
-  // What they need from you always comes up.
+  // What they need from you: raised straight away only if they came looking for you, or it can't wait.
+  // Otherwise it's there to be asked about ("Is something on your mind?").
   const req = npc.request;
   if (req) {
     const def = requests[req.kind];
-    req.known = true;
-    req.noticed = true;
-    if (req.progress < def.goal) {
-      const left = req.deadline - w.day;
-      lines.push(`${def.describe(w, npc, req)} [${def.title}: ${left <= 0 ? 'today' : `${left} day${left === 1 ? '' : 's'}`} left]`);
-    }
+    const left = req.deadline - w.day;
+    if (req.progress < def.goal && (req.approached || req.known || left <= 2)) {
+      req.known = true;
+      req.noticed = true;
+      if (!req.accepted) lines.push(`${def.describe(w, npc, req)} [${def.title}: ${left <= 0 ? 'today' : `${left} day${left === 1 ? '' : 's'}`} left]`);
+    } else if (req.progress < def.goal) lines.push(`(Something seems to be on ${n}'s mind.)`);
   }
 
-  // Everything else is a topic they might raise; they raise two, avoiding what they said last time.
-  const topics: Array<[string, string]> = [];
-  const said = recent.get(npc.id) ?? [];
+  // A word about what they're in the middle of — the only small talk they offer unasked.
+  if (ctx.doing && v !== 'child' && rng.chance(0.35) && !['asleep', 'having breakfast'].includes(ctx.doing)) lines.push(`"Can't stop long — I'm ${ctx.doing}."`);
+  else if (w.weather === 'storm' && rng.chance(0.5)) lines.push('"Listen to that wind. Nobody sensible is out today."');
+  return lines;
+}
 
-  const mem = [...npc.memories].sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))[0];
-  if (mem && Math.abs(mem.weight) >= 5) {
-    const src = mem.source && w.npcs[mem.source] ? w.npcs[mem.source].name : undefined;
-    const t = mem.text;
-    const line = src
-      ? v === 'gossip' ? `"${src} told me — and I've told everyone — ${t}."` : `"${src} tells me ${t}."`
-      : mem.weight > 0
-        ? { proud: `"I don't forget a debt. ${cap(t)}."`, kind: `"I still think about how ${t}."`, gossip: `"Everyone's heard how ${t}. I made sure of it."`, brave: `"${cap(t)}. That took nerve."`, desperate: `"${cap(t)}. I don't know what we'd have done."`, plain: `"I won't forget that ${t}."`, child: `"Mam says ${t}! Is it true?"` }[v]
-        : { proud: `"I don't forget a slight, either. ${cap(t)}."`, kind: `"I've tried to forgive it — ${t}. I'm still trying."`, gossip: `"Oh, people remember how ${t}."`, brave: `"${cap(t)}. I won't pretend otherwise."`, desperate: `"${cap(t)}. Why would you do that?"`, plain: `"Don't think I've forgotten that ${t}."`, child: `"You're the one who… Mam says ${t}."` }[v];
-    topics.push(['memory', line]);
+/** Something a person could tell you about themselves, with a key that changes only when the news does. */
+export interface Topic {
+  key: string;
+  line: string;
+}
+
+/** What they'd tell you if you asked how things are: their people, their heart, their worries. */
+export function lifeTopics(w: WorldState, rng: Rng, npc: NPC): Topic[] {
+  const n = npc.name;
+  const v = voiceOf(npc);
+  const topics: Topic[] = [];
+
+  // Grief first: it's what's really on their mind.
+  const lost = Object.entries(npc.bonds).map(([id, b]) => ({ o: w.npcs[id], b })).find(({ o, b }) => o && !o.alive && b >= 30 && w.day - (o.diedOn ?? 0) < 25);
+  if (lost) topics.push({ key: `grief:${lost.o.id}`, line: `"I keep thinking about ${lost.o.name}. ${lost.o.causeOfDeath ? `They were ${lost.o.causeOfDeath}.` : ''}"` });
+
+  const feud = feudsOf(w, npc).sort((a, b) => b.heat - a.heat)[0];
+  if (feud) {
+    const o = w.npcs[otherSide(feud, npc.id)];
+    const hot = feud.heat >= 55;
+    topics.push({ key: `feud:${o.id}:${hot ? 'hot' : 'warm'}`, line: hot ? `"If ${o.name} crosses me again, I swear I'll do something we'll both regret."` : `"Don't talk to me about ${o.name}. Not after ${feud.cause}."` });
   }
 
   const rom = romanceOf(w, npc);
   if (rom) {
     const p = partnerIn(w, rom, npc.id);
-    if (rom.stage === 'betrothed' && npc.request?.kind !== 'wedding') topics.push(['love', `"${p.name} and I are to be wed on day ${rom.weddingDay}. I can hardly believe it."`]);
-    else topics.push(['love', `(When ${p.name}'s name comes up, ${n} goes a little pink.)`]);
+    if (rom.stage === 'betrothed' && npc.request?.kind !== 'wedding') topics.push({ key: `love:${p.id}:betrothed`, line: `"${p.name} and I are to be wed on day ${rom.weddingDay}. I can hardly believe it."` });
+    else topics.push({ key: `love:${p.id}`, line: `(When ${p.name}'s name comes up, ${n} goes a little pink.) "We're… walking out. Don't tell anyone."` });
   }
 
-  // Family.
-  const spouse = npc.spouse ? w.npcs[npc.spouse] : undefined;
-  const kids = living(w).filter((k) => k.traits.includes('child') && k.kin.includes(npc.id));
-  if (spouse?.alive) topics.push(['family', rng.pick([`"${spouse.name} keeps me sane, most days."`, `"Don't tell ${spouse.name} I said so, but I'd be lost without them."`])!]);
-  if (kids.length) topics.push(['family', rng.pick([`"Little ${kids[0].name} asked about you. Wants to be an adventurer, heaven help us."`, `"${kids[0].name}'s growing like a weed. Eats like one too."`])!]);
-  const parent = npc.kin.map((id) => w.npcs[id]).find((k) => k && !k.traits.includes('child') && k.age > npc.age + 15);
-  if (parent) topics.push(['family', parent.alive ? `"${parent.name} taught me everything I know. Don't tell them."` : `"${parent.name} would have known what to do. I miss them."`]);
+  const home = w.locations[npc.home];
+  if (home?.kind === 'village' && home.food < 25) topics.push({ key: 'worry:food', line: '"The stores are near empty. People are going hungry."' });
+  else if (home?.kind === 'village' && home.safety < 40) topics.push({ key: 'worry:safety', line: '"Folk bar their doors at night now."' });
+  const veil = w.threats.veil ?? 0;
+  if (veil >= 20 && !w.flags.veilSealed) topics.push({ key: 'sky:veil', line: v === 'brave' ? '"The sky burns red at night. I\'m not afraid of much, but I don\'t like that."' : '"Did you see the sky last night? Red as a forge. It frightens me."' });
 
-  // What they think of a neighbour.
+  const spouse = npc.spouse ? w.npcs[npc.spouse] : undefined;
+  if (spouse?.alive) topics.push({ key: `family:spouse:${spouse.id}`, line: rng.pick([`"${spouse.name} keeps me sane, most days."`, `"Don't tell ${spouse.name} I said so, but I'd be lost without them."`])! });
+  const kids = living(w).filter((k) => k.traits.includes('child') && k.kin.includes(npc.id));
+  if (kids.length) topics.push({ key: `family:kid:${kids[0].id}`, line: rng.pick([`"Little ${kids[0].name} asked about you. Wants to be an adventurer, heaven help us."`, `"${kids[0].name}'s growing like a weed. Eats like one too."`])! });
+  const parent = npc.kin.map((id) => w.npcs[id]).find((k) => k && !k.traits.includes('child') && k.age > npc.age + 15);
+  if (parent) topics.push({ key: `family:parent:${parent.id}:${parent.alive}`, line: parent.alive ? `"${parent.name} taught me everything I know. Don't tell them."` : `"${parent.name} would have known what to do. I miss them."` });
+
   const others = Object.entries(npc.bonds).map(([id, b]) => ({ o: w.npcs[id], b })).filter(({ o }) => o?.alive && !npc.kin.includes(o.id) && o.id !== npc.spouse);
   const fan = others.filter(({ b }) => b >= 60).sort((a, b) => b.b - a.b)[0];
   const foe = others.filter(({ b }) => b <= -30).sort((a, b) => a.b - b.b)[0];
-  if (fan) topics.push(['people', v === 'gossip' ? `"${fan.o.name}? Salt of the earth. Unlike some I could mention."` : `"If you see ${fan.o.name}, tell them I said hello. Best of folk."`]);
-  if (foe) topics.push(['people', v === 'proud' ? `"${foe.o.name} isn't worth the breath."` : `"Between you and me, I don't trust ${foe.o.name}."`]);
-  const feud = feudsOf(w, npc).sort((a, b) => b.heat - a.heat)[0];
-  if (feud) {
-    const o = w.npcs[otherSide(feud, npc.id)];
-    topics.push(['feud', feud.heat >= 55 ? `"If ${o.name} crosses me again, I swear I'll do something we'll both regret."` : `"Don't talk to me about ${o.name}. Not after ${feud.cause}."`]);
-  }
+  if (fan) topics.push({ key: `people:fan:${fan.o.id}`, line: v === 'gossip' ? `"${fan.o.name}? Salt of the earth. Unlike some I could mention."` : `"If you see ${fan.o.name}, tell them I said hello. Best of folk."` });
+  if (foe) topics.push({ key: `people:foe:${foe.o.id}`, line: v === 'proud' ? `"${foe.o.name} isn't worth the breath."` : `"Between you and me, I don't trust ${foe.o.name}."` });
+  return topics;
+}
 
-  // Grief.
-  const lost = Object.entries(npc.bonds).map(([id, b]) => ({ o: w.npcs[id], b })).find(({ o, b }) => o && !o.alive && b >= 30 && w.day - (o.diedOn ?? 0) < 25);
-  if (lost) topics.push(['grief', `"I keep thinking about ${lost.o.name}. ${lost.o.causeOfDeath ? `They were ${lost.o.causeOfDeath}.` : ''}"`]);
+/** What they'd say about their work, if asked. */
+export function workTopic(npc: NPC): Topic | undefined {
+  const t = TRADE[npc.role];
+  return t ? { key: `work:${npc.role}`, line: t[npc.id.length % t.length] } : undefined;
+}
 
-  // Worries, the sky, the season.
-  const home = w.locations[npc.home];
-  if (home?.kind === 'village' && home.food < 25) topics.push(['worry', '"The stores are near empty. People are going hungry."']);
-  else if (home?.kind === 'village' && home.safety < 40) topics.push(['worry', '"Folk bar their doors at night now."']);
-  const veil = w.threats.veil ?? 0;
-  if (veil >= 20 && !w.flags.veilSealed) topics.push(['sky', v === 'brave' ? '"The sky burns red at night. I\'m not afraid of much, but I don\'t like that."' : '"Did you see the sky last night? Red as a forge. It frightens me."']);
-  const season = seasonOf(w.day);
-  if (rng.chance(0.3) || w.weather === 'storm') topics.push(['weather', { storm: '"Listen to that wind. Nobody sensible is out today."', rain: '"Wet again. The ditches are full."', snow: '"Cold enough to crack stones."', fog: '"Can\'t see my own hand in this fog."', clear: season === 'winter' ? '"Clear and cold. I\'ll take it."' : season === 'autumn' ? '"Harvest weather. Every hand\'s in the fields."' : '"Fine day for it, whatever it is."' }[w.weather as 'clear'] ?? '"Weather\'s turning."']);
-
-  // Trade talk, and what they're doing right now.
-  if (TRADE[npc.role]) topics.push(['trade', rng.pick(TRADE[npc.role])!]);
-  if (ctx.doing && v !== 'child' && rng.chance(0.5) && !['asleep', 'having breakfast'].includes(ctx.doing)) topics.push(['doing', `"Can't stop long — I'm ${ctx.doing}."`]);
-
-  // News they've heard.
-  const rumour = rng.pick(knownNews(w, npc, 10).filter((x) => x.location !== npc.location));
-  if (rumour) topics.push(['news', v === 'gossip' ? `"Oh — and have you heard? ${rumour.text}"` : `"Have you heard? ${rumour.text}"`]);
-
-  const fresh = topics.filter(([k]) => !said.includes(k));
-  const pool = fresh.length >= 2 ? fresh : topics;
-  const picked: Array<[string, string]> = [];
-  for (const prefer of ['memory', 'grief', 'feud', 'love']) {
-    const t = pool.find(([k]) => k === prefer);
-    if (t && picked.length < 1 && rng.chance(0.7)) picked.push(t);
-  }
-  while (picked.length < (v === 'gossip' ? 3 : 2) && pool.length > picked.length) {
-    const t = rng.pick(pool.filter((x) => !picked.includes(x)))!;
-    picked.push(t);
-  }
-  lines.push(...picked.map(([, l]) => l));
-  recent.set(npc.id, picked.map(([k]) => k));
-  return lines;
+/** Passing on a piece of news, in their own voice. */
+export function newsLine(npc: NPC, text: string, more: boolean): string {
+  const v = voiceOf(npc);
+  const open = { gossip: 'Oh, have you heard?', proud: 'For what it\'s worth:', kind: 'I heard something, though I hope it isn\'t true.', brave: 'Here\'s something you should know.', desperate: 'Have you heard? It\'s all anyone talks about.', plain: 'Have you heard?', child: 'Guess what!' }[v];
+  const tail = more ? { gossip: ' But that\'s not all…', plain: '', proud: '', kind: '', brave: '', desperate: '', child: ' And there\'s more!' }[v] : '';
+  return `"${open} ${text}${tail}"`;
 }
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);

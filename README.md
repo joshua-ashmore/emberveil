@@ -206,6 +206,12 @@ longhouse and smokehouse…), the same every visit.
   food is scarce) or chores in the yard, evenings with friends, bed. Field hands spread across the whole
   field and shift about; healers, weavers, smiths and millers step outside now and then to dry herbs,
   hang cloth or cool a blade. Hover anyone to see what they're doing.
+- **Conversations you steer** (`src/content/dialogue.ts`, `src/game/conversation.ts`). People greet you
+  (and mention what they're in the middle of); the rest you ask for — "What's the news?", "How are things
+  with you?", "What's your work like?", "Is something on your mind?", "What do people say about me?". Each
+  question gets one answer; ask again for the next. Once you've heard all they know, the question greys
+  out ("nothing you haven't heard") until something new happens. Someone who came looking for you, or
+  whose trouble can't wait, tells you straight out. Typed: `ask edda news`.
 - **Rumours are real information.** People who were there know what happened; they tell their friends;
   the peddler carries news between villages. You hear what the people around you know — by asking, on
   arrival, or by **overhearing** two people chatting near you.

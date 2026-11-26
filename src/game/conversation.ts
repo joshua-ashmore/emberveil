@@ -3,6 +3,7 @@
 // UI-agnostic: a front-end shows `lines` and `choices`, and calls choose() with a choice's key.
 
 import { accusation, confess } from '../content/arson.ts';
+import { lifeTopics, newsLine, workTopic } from '../content/dialogue.ts';
 import { doJob, jobsFor } from './jobs.ts';
 import { careerChoices, careerOf, hire, moreCareerChoices, quit, reportQuest, takeApprentice, takeQuest, transfer, workShift } from './careers.ts';
 import { firebugActive, keepFirebugSecret, motive, tellOnFirebug } from '../content/firebug.ts';
@@ -10,7 +11,7 @@ import { dilemmaChoices, resolveDilemma } from '../content/dilemmas.ts';
 import { canPropose, marry } from './bonds.ts';
 import { leadFor } from '../content/leads.ts';
 import { HOUSE, HOUSE_PRICE, buyHouse, owns } from './home.ts';
-import type { NPC } from '../engine/types.ts';
+import type { NPC, WorldState } from '../engine/types.ts';
 import { expose, renounce } from '../content/rules/cult.ts';
 import { LORE, sealVeil, shardsHeld } from '../content/rules/veil.ts';
 import { clamp, feudsOf, is, knownNews, news, otherSide, record, remember, reputation, residents, romanceOf, partnerIn, tag, untag } from '../engine/world.ts';
@@ -19,7 +20,6 @@ import { dismiss, recruit, whyNot } from './companion.ts';
 import { commitCrime, lawOf } from './crime.ts';
 import type { Game } from './game.ts';
 
-const rngWord = (i: number) => ['', 'And ', 'Oh — and '][i] ?? '';
 
 export interface Choice {
   key: string;
@@ -49,6 +49,97 @@ export function feelingWord(opinion: number): string {
   return 'hostile';
 }
 
+// ---------------------------------------------------------------- asking
+
+const toldBy = (w: WorldState, npc: NPC) => (w.player.told ??= {})[npc.id] ?? [];
+/** Remember that this person has told you this. */
+function tell(w: WorldState, npc: NPC, key: string) {
+  const all = (w.player.told ??= {});
+  const list = (all[npc.id] ??= []);
+  if (!list.includes(key)) list.push(key);
+  if (list.length > 30) list.splice(0, list.length - 30);
+}
+
+/** News this person knows that you haven't heard yet, freshest first. */
+const untoldNews = (w: WorldState, npc: NPC) => knownNews(w, npc).filter((x) => !x.heard);
+const untoldLife = (g: Game, npc: NPC) => lifeTopics(g.w, g.rng, npc).filter((t) => !toldBy(g.w, npc).includes(t.key));
+const meKey = (w: WorldState, npc: NPC) => {
+  const best = [...npc.memories].sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))[0];
+  const home = w.locations[npc.home];
+  const rep = home?.kind === 'village' ? reputation(w, home.id) : 0;
+  return `me:${best?.id ?? 'none'}:${rep >= 15 ? 'good' : rep <= -15 ? 'bad' : 'mixed'}`;
+};
+
+/** The questions you can put to someone, and whether they've anything new to say. */
+function askChoices(g: Game, npc: NPC): Choice[] {
+  const w = g.w;
+  const out: Choice[] = [];
+  const ask = (key: string, q: string, fresh: boolean, none: string) => out.push({ key, label: fresh ? q : `${q} (${none})`, enabled: fresh });
+  const news = untoldNews(w, npc).length;
+  ask('ask:news', '"What\'s the news?"', news > 0, "nothing you haven't heard");
+  const life = lifeTopics(w, g.rng, npc).length;
+  if (!npc.traits.includes('child')) ask('ask:life', '"How are things with you?"', untoldLife(g, npc).length > 0, life ? "you've heard how they are" : 'nothing much to tell');
+  const work = workTopic(npc);
+  if (work && !npc.traits.includes('child')) ask('ask:work', '"What\'s your work like?"', !toldBy(w, npc).includes(work.key), "they've told you about it");
+  ask('me', '"What do people say about me?"', !toldBy(w, npc).includes(meKey(w, npc)), 'nothing new since you asked');
+  return out;
+}
+
+/** One answer to one question. Ask again for the next thing they know. */
+function answer(g: Game, npc: NPC, key: string) {
+  const w = g.w;
+  if (key === 'ask:news') {
+    const items = untoldNews(w, npc);
+    const item = items.find((x) => x.location === npc.location) ?? items[0];
+    if (!item) return g.say('"That\'s all I\'ve heard. I told you already."');
+    item.heard = true;
+    return g.say(newsLine(npc, item.text, items.length > 1));
+  }
+  if (key === 'ask:life') {
+    const t = untoldLife(g, npc)[0];
+    if (!t) return g.say('"Same as I told you. Nothing\'s changed."');
+    tell(w, npc, t.key);
+    return g.say(t.line);
+  }
+  if (key === 'ask:work') {
+    const t = workTopic(npc);
+    if (!t) return g.say('"Nothing much to tell."');
+    tell(w, npc, t.key);
+    return g.say(t.line);
+  }
+  if (key === 'me') {
+    tell(w, npc, meKey(w, npc));
+    const best = [...npc.memories].sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))[0];
+    const home = w.locations[npc.home];
+    const rep = home?.kind === 'village' ? reputation(w, home.id) : 0;
+    const town = rep >= 15 ? 'folk speak well of you' : rep <= -15 ? "folk don't trust you" : "most folk don't know what to make of you";
+    const said = !best
+      ? '"Folk don\'t know you yet."'
+      : best.source && w.npcs[best.source]
+        ? `"${w.npcs[best.source].name} says ${best.text}."`
+        : best.weight >= 0
+          ? `"Me? I remember that ${best.text}."`
+          : `"I haven't forgotten that ${best.text}."`;
+    return g.say(said, ...(home?.kind === 'village' ? [`"Around ${home.name}, ${town}."`] : []));
+  }
+  if (key === 'ask:trouble') {
+    const r = npc.request;
+    if (!r) return g.say('"No, no. I\'m fine."');
+    const def = g.content.requests[r.kind];
+    r.known = true;
+    r.noticed = true;
+    const left = r.deadline - w.day;
+    return g.say(`${npc.name} hesitates, then it comes out.`, `${def.describe(w, npc, r)} [${def.title}: ${left <= 0 ? 'today' : `${left} day${left === 1 ? '' : 's'}`} left]`);
+  }
+}
+
+/** Typed: "ask edda news" (or life, work, trouble, me). */
+export function askAbout(g: Game, npc: NPC, about: string) {
+  const key = ({ news: 'ask:news', life: 'ask:life', how: 'ask:life', work: 'ask:work', trouble: 'ask:trouble', me: 'me' } as Record<string, string>)[about];
+  if (!key) return g.say('Ask about what? (news, life, work, trouble, me)');
+  answer(g, npc, key);
+}
+
 export function choicesFor(g: Game, npc: NPC): Choice[] {
   const w = g.w;
   const p = w.player;
@@ -68,6 +159,7 @@ export function choicesFor(g: Game, npc: NPC): Choice[] {
   if (req) {
     const def = g.content.requests[req.kind];
     if (req.progress >= def.goal) add('report', `"It's done." (${def.title})`);
+    else if (!req.accepted && !req.known) add('ask:trouble', '"Is something on your mind?"');
     else if (!req.accepted) add('promise', `"I'll do it." (${def.title})`);
     else add('remind', `"About ${def.title.toLowerCase()}..."`);
   }
@@ -137,8 +229,8 @@ export function choicesFor(g: Game, npc: NPC): Choice[] {
   const known = Object.values(w.npcs).filter((n) => n.alive && is(n, 'kindled') && w.flags[`known:${n.id}`] && n.id !== npc.id);
   if (['captain', 'elder', 'priest'].includes(npc.role)) for (const k of known.slice(0, 3)) add(`expose:${k.id}`, `[Expose ${k.name} as one of the Kindled]`);
   if (is(npc, 'kindled') && w.flags[`known:${npc.id}`]) add('confront', p.goods[`token:${npc.id}`] ? '[Show them the ember token]' : '"I saw you at the Old Stones."');
-  add('news', '"What\'s the news?"');
-  add('me', '"What do people say about me?"');
+  // Asking: one answer at a time; greyed out once you've heard all they have to say.
+  for (const a of askChoices(g, npc)) add(a.key, a.label, a.enabled);
   if (npc.role === 'smith' && w.player.location === npc.location) add('trade', '"Show me your wares."');
   if (npc.role === 'innkeeper' && w.player.location === npc.location) add('trade', '"I need a bed."');
   if (!npc.traits.includes('child') && p.companion !== npc.id) add('attack', '[Attack them]');
@@ -203,29 +295,14 @@ export function choose(g: Game, id: string, key: string): Conversation {
         return g.exec(`mediate ${npc.id}`);
       case 'side':
         return g.exec(`side ${npc.id}`);
-      case 'news': {
-        const known = knownNews(w, npc);
-        const told = [...known.filter((n) => !n.heard), ...known.filter((n) => n.heard)].slice(0, 3);
-        for (const n of told) n.heard = true;
-        return g.say(...(told.length ? told.map((n, i) => `"${i === 0 ? '' : rngWord(i)}${n.text}"`) : ['"Nothing worth repeating. Quiet times."']));
-      }
-      case 'me': {
-        const best = [...npc.memories].sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))[0];
-        const home = w.locations[npc.home];
-        const rep = home?.kind === 'village' ? reputation(w, home.id) : 0;
-        const town = rep >= 15 ? 'folk speak well of you' : rep <= -15 ? "folk don't trust you" : "most folk don't know what to make of you";
-        const said = !best
-          ? '"Folk don\'t know you yet."'
-          : best.source && w.npcs[best.source]
-            ? `"${w.npcs[best.source].name} says ${best.text}."`
-            : best.weight >= 0
-              ? `"Me? I remember that ${best.text}."`
-              : `"I haven't forgotten that ${best.text}."`;
-        return g.say(
-          said,
-          home?.kind === 'village' ? `"Around ${home.name}, ${town}."` : '',
-        );
-      }
+      case 'ask:news':
+      case 'ask:life':
+      case 'ask:work':
+      case 'ask:trouble':
+      case 'news':
+        return answer(g, npc, key === 'news' ? 'ask:news' : key);
+      case 'me':
+        return answer(g, npc, 'me');
       case 'pay-fine': {
         const f = p.bounty![npc.location];
         p.gold -= f;

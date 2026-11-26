@@ -145,3 +145,28 @@ test('people too: walking into someone only says who they are; E offers talk, tr
   useOption(s, a.x, a.y, 'talk');
   assert.deepEqual(s.opening, { talk: smith.id });
 });
+
+test('talking: a greeting, then you ask — one answer at a time, greyed out once there is nothing new', async () => {
+  const { startConversation: start, choose: pick } = await import('../src/game/conversation.ts');
+  const g = newGame(78, 'millbrook', 10 * 60);
+  const n = Object.values(g.w.npcs).find((x) => x.alive && x.location === 'millbrook' && x.role === 'innkeeper')!;
+  const c = start(g, n.id);
+  assert.ok(c.lines.length <= 3, `a greeting, not a speech: ${c.lines.join(' / ')}`);
+  // Hear every piece of news they have, one per question.
+  let asked = 0;
+  while (keys(start(g, n.id)).includes('ask:news') && asked < 20) {
+    const r = pick(g, n.id, 'ask:news');
+    assert.equal(r.lines.filter((l) => l.startsWith('"')).length, 1, 'one item per ask');
+    asked++;
+  }
+  const news = start(g, n.id).choices.find((x) => x.key === 'ask:news')!;
+  assert.equal(news.enabled, false, 'nothing new: greyed out');
+  assert.match(news.label, /nothing you haven't heard/);
+  // The same for how they are.
+  for (let i = 0; i < 10 && keys(start(g, n.id)).includes('ask:life'); i++) pick(g, n.id, 'ask:life');
+  assert.ok(!keys(start(g, n.id)).includes('ask:life'));
+  // Something new happens: they've news again.
+  g.w.news.push({ id: 99999, day: g.w.day, location: 'millbrook', text: 'The mill wheel cracked in the night.', heard: false } as never);
+  (n.knows ??= []).push(99999);
+  assert.ok(keys(start(g, n.id)).includes('ask:news'), 'fresh news, fresh question');
+});
