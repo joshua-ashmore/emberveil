@@ -14,6 +14,7 @@ import { itemStats } from '../content/items.ts';
 import { chronicleText, writeChronicle } from '../content/chronicle.ts';
 import { SHARDS, veilWords } from '../content/rules/veil.ts';
 import { icon } from './icons.ts';
+import { portraitOf } from './art/figures.ts';
 import type { ShopItem } from '../game/shop.ts';
 import { bar, h, s } from './dom.ts';
 import { closeModal, openModal } from './modal.ts';
@@ -41,6 +42,15 @@ const numberKeys = (e: KeyboardEvent) => {
 };
 
 // ---------- Conversation ----------
+
+/** Their face: a portrait in the pictures look, their letter in the ink look. */
+function face(ctx: Ctx, n: NPC): HTMLElement {
+  if (document.documentElement.dataset.look === 'glyphs') return h('span', { class: 'p-glyph', text: initial(n) });
+  const c = portraitOf(ctx.game().w, n);
+  c.className = 'p-portrait';
+  c.setAttribute('aria-hidden', 'true');
+  return c as unknown as HTMLElement;
+}
 
 export function showConversation(ctx: Ctx, id: string) {
   let conv: Conversation = startConversation(ctx.game(), id);
@@ -75,7 +85,7 @@ export function showConversation(ctx: Ctx, id: string) {
     const st = n.status.filter((x) => !['displaced', 'returned'].includes(x));
     openModal(
       [
-        h('header', { class: 'p-head' }, h('span', { class: 'p-glyph', text: initial(n) }), h('div', {}, h('h2', { text: n.name }), h('p', { class: 'p-sub', text: [n.role, ...st, conv.feeling].join(' · ') }))),
+        h('header', { class: 'p-head' }, face(ctx, n), h('div', {}, h('h2', { text: n.name }), h('p', { class: 'p-sub', text: [n.role, ...st, conv.feeling].join(' · ') }))),
         lines(conv.lines),
         h(
           'ol',
@@ -400,6 +410,7 @@ export function showHelp() {
       ['F', 'Strike a flint: set fire to what’s beside you (asks first)'],
       ['Enter', 'Actions: talk, trade, pick a pocket, or worse'],
       ['/', 'Type a command (try “help” there)'],
+      ['V', 'Show or hide who and what is in sight'],
       ['N', 'Write a note for the maker — it keeps this moment and the whole game with it'],
       ['Y / N', 'Answer a prompt'],
     ]],

@@ -25,9 +25,15 @@ const mapEl = $<HTMLCanvasElement>('map');
 const view = new MapView(mapEl);
 let metrics: Metrics = view.metrics;
 const sound = new Sound();
+function toggleNearby() {
+  store.set('emberveil:nearby', store.get('emberveil:nearby') === '1' ? '0' : '1');
+  refresh();
+}
+
 function toggleLook() {
   view.look = view.look === 'art' ? 'glyphs' : 'art';
   store.set('emberveil:look', view.look);
+  document.documentElement.dataset.look = view.look;
   refresh();
 }
 const soundWanted = () => store.get('emberveil:sound') === '1';
@@ -88,6 +94,7 @@ type PadMode = 'auto' | 'on' | 'off';
 function applyPrefs() {
   const root = document.documentElement;
   root.dataset.text = store.get('emberveil:text') ?? 'normal';
+  root.dataset.look = view.look;
   const pad = (store.get('emberveil:pad') ?? 'auto') as PadMode;
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   root.classList.toggle('pad-shown', pad === 'on' || (pad === 'auto' && coarse));
@@ -222,6 +229,7 @@ function act(fn: () => void) {
 }
 
 function after() {
+  if (game.asides.length) log(game.asides.splice(0));
   refresh();
   save();
   const scene = game.getScene();
@@ -567,11 +575,16 @@ function refresh() {
   }
   if (!sight.children.length) sight.append(h('li', { class: 'role', text: scene?.kind === 'dungeon' ? 'Only darkness.' : 'No one.' }));
 
+  // Who's in sight lives behind a button, like the journal and the pack.
+  const seen = (scene?.inSight() ?? []).length;
+  const wanting = (scene?.inSight() ?? []).some((a) => a.kind === 'npc' && w.npcs[a.id]?.request && !w.npcs[a.id].request!.accepted);
+  $('nearby').hidden = store.get('emberveil:nearby') !== '1';
   const buttons = $('buttons');
   buttons.replaceChildren(
     ...(w.pending?.kind === 'mercy'
       ? [button('Spare', 'Spare their life', () => command('spare')), button('Kill', 'End it', () => command('kill'))]
       : []),
+    button(`Nearby${wanting ? ' !' : ''} (${seen})`, 'Who and what is in sight (V)', toggleNearby),
     button('Journal', 'Tasks, people and the chronicle (J)', () => showJournal(ctx)),
     button('Pack', 'Eat, use feverwort (I)', () => showBag(ctx)),
     button('Map', 'The region — travel (M)', () => showWorldMap(ctx)),
@@ -776,7 +789,7 @@ document.addEventListener('keydown', (e) => {
     scene.prompt = undefined;
     return log(['You stay where you are.']);
   }
-  const panels: Record<string, () => void> = { n: showNote, g: showGoTo, j: () => showJournal(ctx), i: () => showBag(ctx), m: () => showWorldMap(ctx), '?': showHelp, o: showSettings, '`': () => showDev(ctx) };
+  const panels: Record<string, () => void> = { v: toggleNearby, n: showNote, g: showGoTo, j: () => showJournal(ctx), i: () => showBag(ctx), m: () => showWorldMap(ctx), '?': showHelp, o: showSettings, '`': () => showDev(ctx) };
   if (panels[key]) {
     e.preventDefault();
     return panels[key]();

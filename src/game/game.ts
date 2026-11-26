@@ -91,6 +91,12 @@ export class Game {
     this.out.push(...lines);
   }
 
+  /** Lines that belong in the log, not in whatever window is open (a conversation, a shop). */
+  asides: string[] = [];
+  aside(...lines: string[]) {
+    this.asides.push(...lines);
+  }
+
   intro(): string[] {
     this.out = [];
     this.say(
@@ -108,7 +114,8 @@ export class Game {
   handle(input: string): string[] {
     this.out = [];
     this.exec(input);
-    return this.out;
+    tendOpening(this);
+    return [...this.out, ...this.asides.splice(0)];
   }
 
   /** Run something that may print, and collect what it printed — plus who now thinks differently of you. */

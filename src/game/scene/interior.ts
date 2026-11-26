@@ -1,6 +1,7 @@
 // Inside a building: its rooms and furniture, who's home and what they're doing (asleep in bed, at the
 // table, at work), lamplight and firelight, and what happens if you're somewhere you shouldn't be at night.
 
+import { dawnHour, duskHour } from '../../content/rules/calendar.ts';
 import { generateInterior, INSIDE_WALK, turnPlan } from '../../engine/interior.ts';
 import type { Point } from '../../engine/map.ts';
 import { DIRS, distanceField } from '../../engine/map.ts';
@@ -217,14 +218,26 @@ function candlesLit(scene: Scene) {
 }
 
 /** Firelight and candlelight in the gloom; daylight through the windows. */
+/** How much daylight comes in through the windows: rising slowly after dawn, fading slowly after dusk. */
+function daylight(scene: Scene): number {
+  const w = scene.g.w;
+  const h = w.minute / 60;
+  const dawn = dawnHour(w.day);
+  const dusk = duskHour(w.day);
+  const up = Math.min(1, Math.max(0, (h - (dawn - 0.5)) / 2));
+  const down = Math.min(1, Math.max(0, (dusk + 1.5 - h) / 2));
+  return Math.min(up, down) * (w.weather === 'storm' ? 0.7 : w.weather === 'rain' || w.weather === 'fog' ? 0.85 : 1);
+}
+
 export function ambientInside(scene: Scene): Ambient {
   const dark = isDark(scene);
-  const out: Ambient = { smoke: [], sparks: [], embers: [], lights: [], darkness: dark ? 0.74 : 0.3 };
+  const day = daylight(scene);
+  const out: Ambient = { smoke: [], sparks: [], embers: [], lights: [], darkness: 0.3 + 0.44 * (1 - day) };
   const fire = hearthLit(scene);
   const candles = candlesLit(scene);
   const forge = scene.parent!.forgeLit();
   for (const l of scene.plan!.lights) {
-    if (l.kind === 'window' && !dark) out.lights.push({ x: l.x, y: l.y, r: 6 });
+    if (l.kind === 'window' && day > 0.08) out.lights.push({ x: l.x, y: l.y, r: 2 + 4 * day });
     if (l.kind === 'hearth') {
       if (fire) {
         out.lights.push({ x: l.x, y: l.y, r: 6.5 });
@@ -237,7 +250,8 @@ export function ambientInside(scene: Scene): Ambient {
       out.sparks.push({ x: l.x, y: l.y });
     }
   }
-  out.lights.push({ x: scene.px, y: scene.py, r: dark ? 2.5 : 3.5 });
+  out.lights.push({ x: scene.px, y: scene.py, r: 2.5 + day });
+  void dark;
   return out;
 }
 

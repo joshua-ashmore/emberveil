@@ -11,7 +11,7 @@ test('the first hour: greet someone, buy food, take on a request, win a fight', 
   beginOpening(g);
   assert.match(nextStep(g)!, /^1 of 4 · .* Stand beside them and press E/);
 
-  const someone = living(w).find((n) => n.location === 'ashford' && n.age >= 18)!;
+  const someone = w.npcs[w.flags.greeter as string];
   g.perform(() => g.exec(`talk ${someone.id}`));
   assert.match(openingStep(g)!, /^2 of 4 · Buy some food/);
 
@@ -25,9 +25,9 @@ test('the first hour: greet someone, buy food, take on a request, win a fight', 
   assert.match(openingStep(g)!, /^4 of 4 · Win a fight/);
 
   w.flags.firstWin = w.day;
-  const said = g.perform(() => {});
+  g.perform(() => {});
   assert.equal(openingStep(g), undefined, 'done');
-  assert.ok(said.some((l) => l.includes('found your feet')));
+  assert.ok(g.asides.some((l) => l.includes('found your feet')), 'said in the log, not in the conversation');
 });
 
 test('old saves and plain new games have no opening', () => {

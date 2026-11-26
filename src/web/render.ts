@@ -82,6 +82,8 @@ export class MapView {
   private windows: Array<{ x: number; y: number }> = [];
   /** What E would use: a little key over it. */
   private useAt?: { x: number; y: number; many: boolean };
+  private dim = 0; // the darkness as shown, easing toward what it should be
+  private dimAt = 0;
   private waters: Array<{ x: number; y: number }> = [];
 
   constructor(canvas: HTMLCanvasElement) {
@@ -578,7 +580,13 @@ export class MapView {
     }
 
     // Night: darkness with pools of light.
-    const darkness = this.air.darkness ?? (this.indoors ? 0 : ({ night: 0.62, dusk: 0.3, dawn: 0.22, day: 0 }[this.phase as 'day'] ?? 0));
+    // The light changes gently: dusk deepens over a few seconds rather than snapping.
+    const want = this.air.darkness ?? (this.indoors ? 0 : ({ night: 0.62, dusk: 0.3, dawn: 0.22, day: 0 }[this.phase as 'day'] ?? 0));
+    const step = this.still ? 1 : Math.min(1, (t - (this.dimAt || t)) / 1800);
+    this.dim = this.dimAt ? this.dim + (want - this.dim) * step : want;
+    if (Math.abs(this.dim - want) < 0.003) this.dim = want;
+    this.dimAt = t;
+    const darkness = this.dim;
     if (darkness > 0) {
       const dctx = this.dark.getContext('2d')!;
       dctx.setTransform(dpr, 0, 0, dpr, 0, 0);

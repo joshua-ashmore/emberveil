@@ -5,7 +5,7 @@
 
 import type { Drawable, Scene } from '../../game/scene.ts';
 import { CLOTHES, HAIR_COLOURS, HAIR_STYLES, SKINS, defaultPlayerLook, lookOf } from '../../game/looks.ts';
-import type { Look } from '../../engine/types.ts';
+import type { Look, NPC } from '../../engine/types.ts';
 import { C, Pix, mix, sprite } from './pixels.ts';
 
 export interface Outfit {
@@ -637,4 +637,24 @@ export function figureSprites(): Array<{ group: string; name: string; img: HTMLC
   add('Critters', 'dog', wolf(C.soil3, false));
   for (const [ch, name] of [['*', 'feverwort'], ['¤', 'chest'], ['♦', 'heirloom'], ['◆', 'ember shard']]) add('Pickups', name, pickup(ch));
   return out;
+}
+
+/**
+ * A portrait for the conversation window: the same person you see walking about, face on, cropped to head
+ * and shoulders, against a backdrop that warms or cools with how they feel about you.
+ */
+export function portraitOf(w: Scene['g']['w'], n: NPC, opinion = n.opinion): HTMLCanvasElement {
+  const body = person(lookOf(w, n), outfitOf(n.role, n.status.includes('bandit')), 'down', 0);
+  const c = document.createElement('canvas');
+  c.width = 12;
+  c.height = 10;
+  const x = c.getContext('2d')!;
+  x.imageSmoothingEnabled = false;
+  x.fillStyle = opinion >= 30 ? '#5c3b25' : opinion <= -20 ? '#25335e' : '#34333d';
+  x.fillRect(0, 0, 12, 10);
+  x.fillStyle = 'rgba(255,255,255,0.07)';
+  x.fillRect(0, 0, 12, 4);
+  // Head and shoulders: the top of the figure, centred.
+  x.drawImage(body, 2, 0, 12, 10, 0, 1, 12, 10);
+  return c;
 }

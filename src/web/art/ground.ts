@@ -59,7 +59,9 @@ function path(m: string, cobble: boolean, s: Season): HTMLCanvasElement {
     const bot = so ? 16 : 13;
     const left = w ? 0 : 3;
     const right = e ? 16 : 13;
-    const dirt = cobble ? C.stone2 : C.soil3;
+    // Cobbles: warm, worn stones set in packed earth, so the square sits in the same earth as the lanes.
+    const mortar = mix(C.soil3, C.stone2, 0.35);
+    const dirt = cobble ? mortar : C.soil3;
     p.rect(left, top, right - left, bot - top, dirt);
     // Ragged edges, so roads don't look ruled.
     for (let i = 0; i < 16; i += 3) {
@@ -69,12 +71,18 @@ function path(m: string, cobble: boolean, s: Season): HTMLCanvasElement {
       if (!e) p.px(right - 1, i, GRASS[s][0]);
     }
     if (cobble) {
-      for (let y = top; y < bot; y += 3) {
-        for (let x = left + ((y / 3) % 2 ? 1 : 0); x < right - 1; x += 4) {
-          p.rect(x, y, 3, 2, C.stone3);
-          p.px(x, y + 2, C.stone1);
+      // Small rounded setts, close in tone to the earth they're bedded in: a worn surface, not a wall.
+      const stone = [mix(C.stone3, C.soil4, 0.55), mix(C.stone3, C.sand, 0.45), mix(C.stone2, C.soil4, 0.5), mix(C.stone3, C.soil3, 0.5)];
+      for (let row = 0, y = top + 1; y < bot - 1; row++, y += 3) {
+        for (let col = 0, x = left + (row % 2 ? 2 : 0); x < right - 1; col++, x += 4) {
+          const c = stone[Math.floor(noise(col + x, row + y, 19) * stone.length)];
+          const w = noise(col, row, 17) < 0.35 ? 2 : 3;
+          if (x + w > right) continue;
+          p.rect(x, y, w, 2, c);
+          p.px(x, y, mix(c, C.white, 0.18)); // a worn corner catching the light
         }
       }
+      for (let i = 0; i < 4; i++) p.px(left + Math.floor(noise(i, 5, 29) * (right - left)), top + Math.floor(noise(i, 6, 29) * (bot - top)), C.soil3); // grit
     } else {
       for (let i = 0; i < 6; i++) p.px(left + Math.floor(noise(i, 3, 7) * (right - left)), top + Math.floor(noise(i, 9, 7) * (bot - top)), i % 2 ? C.soil2 : C.soil4);
     }

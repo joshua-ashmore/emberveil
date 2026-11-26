@@ -24,7 +24,12 @@ const BEATS: Beat[] = [
   {
     id: 'greet',
     next: (_, n) => (n ? `${n.name} is waving you over. Stand beside them and press E (or click them, or their name on the right).` : 'Stand beside someone and press E to talk to them.'),
-    done: (g) => g.w.player.met.length > 0,
+    // Done when you've spoken to whoever was waving you over (or anyone, if they're not about).
+    done: (g) => {
+      const id = g.w.flags.greeter;
+      const greeter = typeof id === 'string' ? g.w.npcs[id] : undefined;
+      return greeter?.alive && greeter.location === g.w.player.location ? g.w.player.met.includes(greeter.id) : g.w.player.met.length > 0;
+    },
     then: (g, n) => {
       g.w.player.food += 1;
       return [`${n?.name ?? 'They'} presses a heel of bread into your hand. "For the road. You'll want more than that — the stalls in the square sell food. Stand beside one and press E."`];
@@ -88,14 +93,14 @@ export function tendOpening(g: Game) {
   if (typeof i !== 'number' || i >= BEATS.length) return;
   const greeter = typeof w.flags.greeter === 'string' ? w.npcs[w.flags.greeter] : undefined;
   while (i < BEATS.length && (BEATS[i].done(g) || BEATS[i].skip?.(g))) {
-    if (BEATS[i].done(g)) g.say(...BEATS[i].then(g, greeter));
+    if (BEATS[i].done(g)) g.aside(...BEATS[i].then(g, greeter));
     i++;
     snapshot(w);
   }
   w.flags.opening = i;
   if (i >= BEATS.length) {
     record(w, 'You found your feet in the valley.');
-    g.say("(You've found your feet. The Next line on the right keeps suggesting things to do — or go where you like. The world won't wait.)");
+    g.aside("(You've found your feet. The Next line on the right keeps suggesting things to do — or go where you like. The world won't wait.)");
   }
 }
 
