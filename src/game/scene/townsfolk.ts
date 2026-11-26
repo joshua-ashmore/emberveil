@@ -12,6 +12,7 @@ import { beingRebuilt, emergeAll, goIn, roofOver, wantBuilding } from './buildin
 import type { Scene, Actor } from '../scene.ts';
 import { nextLamp, onRounds, tendLamp } from './lamps.ts';
 import { bonfireLit } from './look.ts';
+import { onTheProwl, prowl, prowlSpot } from './firebug.ts';
 import { firefight, onFireDuty } from './fire.ts';
 
 export function homeOf(scene: Scene, n: NPC): string {
@@ -68,6 +69,7 @@ export function activity(scene: Scene, n: NPC): { spot: string; label: string } 
   if (is(n, 'injured')) return { spot: home, label: 'resting a wound' };
   const fire = onFireDuty(scene, n);
   if (fire) return fire;
+  if (onTheProwl(scene, n)) return { spot: 'prowl', label: 'out late, for some reason' };
   const rounds = onRounds(scene, n);
   if (rounds) return { spot: 'lamps', label: rounds === 'light' ? 'lighting the street lamps' : 'putting out the street lamps' };
   // After a crime, the watch walks the town by night, from one open spot to the next.
@@ -165,6 +167,7 @@ export function spotFor(scene: Scene, pt: string, n: NPC): Point {
   const fallback = scene.points[t.spawn];
   if (pt === 'lamps') return nextLamp(scene, n) ?? scene.doorFronts[scene.homeOf(n)] ?? fallback;
   if (pt === 'fire' || pt === 'watch-fire') return fallback; // moved by firefight()
+  if (pt === 'prowl') return prowlSpot(scene) ?? fallback;
   if (indoorSpot(scene, pt)) return scene.points[pt] ?? fallback;
   let cache = areas.get(scene);
   if (!cache) areas.set(scene, (cache = new Map()));
@@ -281,6 +284,7 @@ export function moveTownsfolk(scene: Scene) {
     if (a.kind !== 'npc' || a.ally) continue;
     const n = scene.g.w.npcs[a.id];
     if (firefight(scene, a, n)) continue;
+    if (prowl(scene, a, n)) continue;
     if (tendLamp(scene, a, n)) continue;
     // Heading indoors: make for the door, and through it.
     const pt = wantBuilding(scene, n);

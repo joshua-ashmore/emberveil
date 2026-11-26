@@ -6,26 +6,16 @@
 import type { Point } from '../../engine/map.ts';
 import { DIRS, distanceField } from '../../engine/map.ts';
 import type { NPC } from '../../engine/types.ts';
-import { living, remember } from '../../engine/world.ts';
+import { remember } from '../../engine/world.ts';
+import { lamplighterIn } from '../../content/lamplighter.ts';
 import { witnesses } from '../crime.ts';
 import type { Scene, Actor } from '../scene.ts';
 import { manhattan } from './util.ts';
 import { dawnHour, duskHour } from '../../content/rules/calendar.ts';
 import { lampJobCheck, lampJobLapsed } from '../jobs.ts';
 
-const WHO = ['labourer', 'apprentice', 'guard', 'farmhand', 'carter', 'netmaker', 'peddler', 'miner', 'shepherd', 'woodcutter', 'fisher', 'hunter'];
-
 /** Whose job the lamps are in this town. */
-export function lamplighter(scene: Scene): NPC | undefined {
-  const folk = living(scene.g.w)
-    .filter((n) => n.home === scene.loc && !n.traits.includes('child') && n.age >= 14 && !n.status.includes('bandit') && !n.status.includes('companion'))
-    .sort((a, b) => (a.id < b.id ? -1 : 1));
-  for (const role of WHO) {
-    const n = folk.find((x) => x.role === role);
-    if (n) return n;
-  }
-  return undefined;
-}
+export const lamplighter = (scene: Scene): NPC | undefined => lamplighterIn(scene.g.w, scene.loc);
 
 export const lampCells = (scene: Scene) => [...scene.props].filter(([, p]) => p.kind === 'lamp').map(([i]) => i);
 

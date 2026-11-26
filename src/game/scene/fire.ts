@@ -68,7 +68,7 @@ export function burningAt(scene: Scene, x: number, y: number): Blaze | undefined
   return pt ? scene.blazes.get(`b:${pt}`) : undefined;
 }
 
-function ignite(scene: Scene, b: Omit<Blaze, 'heat'>, heat = 6): Blaze {
+export function ignite(scene: Scene, b: Omit<Blaze, 'heat'>, heat = 6): Blaze {
   const blaze = { ...b, heat };
   scene.blazes.set(keyOf(b), blaze);
   return blaze;

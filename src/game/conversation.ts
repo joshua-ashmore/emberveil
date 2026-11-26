@@ -4,6 +4,7 @@
 
 import { accusation, confess } from '../content/arson.ts';
 import { doJob, jobsFor } from './jobs.ts';
+import { firebugActive, keepFirebugSecret, motive, tellOnFirebug } from '../content/firebug.ts';
 import { dilemmaChoices, resolveDilemma } from '../content/dilemmas.ts';
 import { canPropose, marry } from './bonds.ts';
 import { leadFor } from '../content/leads.ts';
@@ -103,6 +104,16 @@ export function choicesFor(g: Game, npc: NPC): Choice[] {
     if (npc.role === 'captain') add('resist', '[Resist]');
   }
   for (const j of jobsFor(g, npc)) add(j.key, j.label, j.enabled);
+  // The night fires: you saw who it was.
+  const bug = firebugActive(w);
+  if (bug?.seen && npc.location === bug.loc && w.player.location === bug.loc) {
+    const culprit = w.npcs[bug.culprit];
+    if (lawOf(g, bug.loc)?.id === npc.id) add('firebug-tell', `"I know who's been setting the night fires. I saw ${culprit.name} do it."`);
+    if (npc.id === bug.culprit) {
+      if (!w.flags.firebugConfronted) add('firebug-confront', '"I saw you last night. By the fire."');
+      else add('firebug-keep', '"Stop, and I\'ll say nothing. That\'s the bargain."');
+    }
+  }
   // A fire you set, and someone else blamed for it.
   const blamed = accusation(w, npc.location);
   if (blamed && lawOf(g, npc.location)?.id === npc.id && w.player.location === npc.location) add('confess-arson', `"It was me. I set the fire at ${blamed.what}." (${w.npcs[blamed.suspect]?.name ?? 'Someone'} is blamed for it)`);
@@ -235,6 +246,22 @@ export function choose(g: Game, id: string, key: string): Conversation {
         ended = true;
         doJob(g, npc, key);
         return;
+      case 'firebug-tell': {
+        ended = true;
+        const culprit = w.npcs[firebugActive(w)!.culprit];
+        const paid = tellOnFirebug(w);
+        return g.say(`${npc.name} listens, grim. "${culprit.name}? ... I'll see to it." ${paid}`);
+      }
+      case 'firebug-confront': {
+        w.flags.firebugConfronted = true;
+        const f = firebugActive(w)!;
+        return g.say(`${npc.name} goes white. Then it all comes out:`, motive(w, f));
+      }
+      case 'firebug-keep': {
+        ended = true;
+        keepFirebugSecret(w);
+        return g.say(`${npc.name} nods, shaking. "No more. I swear it. ...Thank you."`);
+      }
       case 'confess-arson': {
         const a = confess(w, npc.location)!;
         const sev = 7 * 8;

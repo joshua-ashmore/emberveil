@@ -33,6 +33,7 @@ import * as interior from './scene/interior.ts';
 import * as props from './scene/props.ts';
 import * as lamps from './scene/lamps.ts';
 import * as fire from './scene/fire.ts';
+import * as firebug from './scene/firebug.ts';
 
 export type Tone = 'ink' | 'mid' | 'faint' | 'bold' | 'dim' | 'ember';
 export interface Cell {
@@ -782,6 +783,7 @@ export class Scene {
       if (!this.monstersAct()) return;
       this.moveTownsfolk();
       lamps.catchUpRounds(this, minutes);
+      firebug.prowlCatchUp(this, minutes);
       fire.fireTurn(this);
     } else {
       if (this.wild && this.wild.populationKey(this.g.w) !== this.popKey) this.populate();

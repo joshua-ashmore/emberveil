@@ -69,3 +69,49 @@ test('a fire nobody saw you set: the law blames someone, and you can own up', ()
   assert.ok((g.w.player.bounty?.ashford ?? 0) > 0, 'fined');
   assert.ok(suspect.opinion > before, 'grateful');
 });
+
+test('the night fires: stay up, see who it is, and tell the law (or keep their secret)', async () => {
+  const { firebug, saveFirebug } = await import('../src/content/firebug.ts');
+  const { firebugTarget } = await import('../src/game/scene/firebug.ts');
+  const g = newGame(64, 'ashford', 23 * 60 + 40);
+  g.w.weather = 'clear';
+  const culprit = living(g.w).find((n) => n.location === 'ashford' && n.role === 'shepherd')!;
+  saveFirebug(g.w, { loc: 'ashford', culprit: culprit.id, began: g.w.day - 6, fires: 1, last: g.w.day - 4 });
+  const s = g.getScene()!;
+  s.syncPeople(true);
+  const target = firebugTarget(s)!;
+  assert.ok(target !== undefined, 'something to burn tonight');
+  // Wait by the target, where you'll see.
+  const W = s.grid.w;
+  const at = { x: target % W, y: Math.floor(target / W) };
+  const spot = s.nearestFree({ x: at.x + 2, y: at.y }, true);
+  [s.px, s.py] = [spot.x, spot.y];
+  s.updateView();
+  for (let i = 0; i < 40 && !firebug(g.w)!.seen; i++) g.perform(() => s.move(0, 0));
+  assert.ok(firebug(g.w)!.seen, `you saw ${culprit.name} at it`);
+  assert.equal(firebug(g.w)!.fires, 2);
+  // Tell the law.
+  const law = living(g.w).find((n) => n.role === 'elder' && n.home === 'ashford')!;
+  law.location = 'ashford';
+  const gold = g.w.player.gold;
+  assert.ok(keys(startConversation(g, law.id)).includes('firebug-tell'));
+  choose(g, law.id, 'firebug-tell');
+  assert.equal(firebug(g.w)!.over, 'told');
+  assert.equal(g.w.player.gold, gold + 15);
+});
+
+test('night fires while you are away: the lamplighter gets the blame; keep the secret and it stays that way', async () => {
+  const { firebug, firebugFire, saveFirebug, keepFirebugSecret } = await import('../src/content/firebug.ts');
+  const { lamplighterIn } = await import('../src/content/lamplighter.ts');
+  const g = newGame(65, 'millbrook', 12 * 60);
+  const keeper = lamplighterIn(g.w, 'ashford')!;
+  const culprit = living(g.w).find((n) => n.home === 'ashford' && n.role === 'shepherd')!;
+  saveFirebug(g.w, { loc: 'ashford', culprit: culprit.id, began: 1, fires: 1, last: 1 });
+  firebugFire(g.w, firebug(g.w)!, 'a woodpile');
+  assert.equal(accusation(g.w, 'ashford')?.suspect, keeper.id, 'the lamplighter is blamed');
+  const f = firebug(g.w)!;
+  f.seen = true;
+  saveFirebug(g.w, f);
+  keepFirebugSecret(g.w);
+  assert.equal(firebug(g.w)!.over, 'kept');
+});
