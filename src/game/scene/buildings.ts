@@ -36,6 +36,7 @@ export function findDoors(scene: Scene) {
 
 /** Roof over every standing building; a burned one is open to the sky (and walkable ash). */
 export function roofOver(scene: Scene) {
+  scene.pathVersion++;
   const plan = scene.floorPlan!;
   for (const [pt, cells] of Object.entries(scene.buildings)) {
     const open = scene.burned(pt) || !scene.doors[pt];

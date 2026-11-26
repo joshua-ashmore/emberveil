@@ -266,8 +266,13 @@ export function syncPeople(scene: Scene, reposition: boolean) {
   scene.checkRaid();
 }
 
+const routes = new WeakMap<Scene, { version: number; fields: Map<string, Int16Array> }>();
+
 export function moveTownsfolk(scene: Scene) {
-  const fields = new Map<string, Int16Array>();
+  // Routes to each target are kept between turns; they only change when the ground does (a fire, a rebuild).
+  let cache = routes.get(scene);
+  if (!cache || cache.version !== scene.pathVersion || cache.fields.size > 400) routes.set(scene, (cache = { version: scene.pathVersion, fields: new Map() }));
+  const fields = cache.fields;
   const rng = scene.g.rng;
   emergeAll(scene);
   for (const a of [...scene.actors]) {

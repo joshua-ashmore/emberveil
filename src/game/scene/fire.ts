@@ -169,6 +169,7 @@ function burnOut(scene: Scene, b: Blaze) {
   }
   const i = b.cell!;
   if (scene.props.has(i)) {
+    scene.pathVersion++;
     scene.props.set(i, { kind: 'ash', v: scene.props.get(i)!.v });
     (mem.ash ??= {})[i] = w.day;
   } else {

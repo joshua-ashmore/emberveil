@@ -151,6 +151,8 @@ export class Scene {
   playerBucket = false;
   fireHelp = 0;
   fireSetByYou = false;
+  /** Bumped whenever the walkable ground changes, so cached routes are worked out afresh. */
+  pathVersion = 0;
   churchyard: Point[] = [];
   up?: Point;
   down?: Point;
