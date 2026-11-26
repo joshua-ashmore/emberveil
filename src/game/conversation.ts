@@ -2,6 +2,7 @@
 // right now — their request, their feud, what you're carrying, what they think of you.
 // UI-agnostic: a front-end shows `lines` and `choices`, and calls choose() with a choice's key.
 
+import { leadFor } from '../content/leads.ts';
 import { HOUSE, HOUSE_PRICE, buyHouse, owns } from './home.ts';
 import type { NPC } from '../engine/types.ts';
 import { expose, renounce } from '../content/rules/cult.ts';
@@ -98,6 +99,7 @@ function choicesFor(g: Game, npc: NPC): Choice[] {
     if (npc.role === 'captain') add('resist', '[Resist]');
   }
   // Companions.
+  if (npc.role === 'hermit' && !w.flags[`taught:${npc.id}`]) add('learn', '"They say you know the old ways. Would you teach me?"', npc.opinion >= -10);
   if (p.companion === npc.id) add('dismiss', '"Go home. I\'ll manage from here."');
   if (p.companion === npc.id && p.home && owns(w, p.home) && !w.flags[`housemate:${p.home}`] && npc.opinion >= 50) {
     add('move-in', `"Come and live with me — in my house in ${w.locations[p.home].name}."`);
@@ -225,6 +227,23 @@ export function choose(g: Game, id: string, key: string): Conversation {
         g.getScene()?.refresh();
         ended = true;
         return g.say(`${npc.name} looks at you a long moment, then shoulders a pack. "All right. Where are we going?"`);
+      }
+      case 'learn': {
+        w.flags[`taught:${npc.id}`] = true;
+        const lead = leadFor(w, npc.id);
+        if (lead) lead.done = true;
+        remember(w, npc, { weight: 10, text: 'you climbed all this way to learn from me', id: 'taught' });
+        if (npc.home === 'pass') {
+          p.maxHp += 6;
+          p.hp += 6;
+          p.attack += 1;
+          record(w, `${npc.name}, the old soldier above the pass, taught you to fight like one.`);
+          return g.say(`${npc.name} makes you stand, and breathe, and stand again, until the sun's down. "Guard high. Breathe low. Don't die." (+6 health, +1 attack)`);
+        }
+        w.flags.herbcraft = true;
+        p.herbs += 2;
+        record(w, `${npc.name}, the hermit of the Old Stones, taught you the herbs of the wood.`);
+        return g.say(`${npc.name} walks you round the stones, naming every leaf. "Feverwort grows where the light comes slant. Look there." (+2 feverwort; you'll find more when you forage)`);
       }
       case 'move-in': {
         const home = p.home!;

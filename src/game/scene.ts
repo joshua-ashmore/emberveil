@@ -4,7 +4,7 @@
 // Walking moves the clock a minute per step; the daily simulation runs when midnight passes.
 
 import { burgled } from './standing.ts';
-import { closeLead } from '../content/leads.ts';
+import { closeLead, leadFor } from '../content/leads.ts';
 import { makeItem } from '../content/items.ts';
 import type { DungeonDef, MonsterSpec, PickupKind, Point, TownDef, WildDef, WildLayout } from '../engine/map.ts';
 import { DIRS, Grid, PASSABLE, buildingRegion, distanceField, fieldOfView, parseTown } from '../engine/map.ts';
@@ -487,6 +487,12 @@ export class Scene {
       return this.endTurn(1);
     }
     if (a?.kind === 'npc') {
+      const lost = this.kind === 'wild' ? leadFor(this.g.w, a.id) : undefined;
+      if (lost?.kind === 'lost') {
+        this.actors = this.actors.filter((x) => x !== a);
+        this.g.say(...closeLead(this.g.w, lost.id));
+        return this.endTurn(1);
+      }
       this.opening = { talk: a.id }; // talking takes no time
       return;
     }

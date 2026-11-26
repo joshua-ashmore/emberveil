@@ -95,7 +95,10 @@ export function populate(scene: Scene) {
   for (const l of openLeads(w).filter((x) => x.loc === scene.loc)) {
     const lr = new Rng({ rngState: (w.seed ^ Math.imul(l.id + 7, 0x2c1b3c6d)) >>> 0 });
     const at = scene.nearestFree(scene.randomOpen(lr, 12), true);
-    if (l.kind === 'cache') scene.pickups.push({ x: at.x, y: at.y, id: `lead:${l.id}`, kind: 'chest', owner: undefined });
+    if (l.kind === 'lost' || l.kind === 'hermit') {
+      const n = l.npc ? w.npcs[l.npc] : undefined;
+      if (n?.alive && n.location === scene.loc) scene.actors.push({ id: n.id, kind: 'npc', glyph: initial(n), name: n.name, x: at.x, y: at.y, hp: 1, maxHp: 1, attack: 0, gold: 0 });
+    } else if (l.kind === 'cache') scene.pickups.push({ x: at.x, y: at.y, id: `lead:${l.id}`, kind: 'chest', owner: undefined });
     else scene.actors.push({ id: `lead${l.id}`, kind: 'monster', x: at.x, y: at.y, glyph: 'w', name: 'the Old Grey', hp: 34, maxHp: 34, attack: 7, gold: 0, boss: true, spec: { name: 'the Old Grey', glyph: 'w', hp: 34, attack: 7, gold: 0, lead: l.id } });
   }
 }

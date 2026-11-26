@@ -380,7 +380,7 @@ export const commands: Command[] = [
     run(g) {
       if (!g.here.tags.includes('forage')) return g.say('Nothing useful grows here.');
       if (onMap(g, 'Look for pale feverwort (*) growing near the trees, and walk over it to gather it.')) return;
-      const found = g.rng.int(1, 2);
+      const found = g.rng.int(1, 2) + (g.w.flags.herbcraft ? 1 : 0);
       g.w.player.herbs += found;
       g.say(`You spend the day searching the hollows and find ${plural(found, 'sprig')} of feverwort.`);
       if (g.rng.chance(0.15)) {

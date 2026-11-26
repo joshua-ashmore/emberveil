@@ -40,8 +40,8 @@ export const stones: WildDef = {
   },
   onKill: () => [],
   onPickup(w) {
-    w.player.herbs += 1;
-    return 'Feverwort grows thick around the stones. (+1 herbs)';
+    w.player.herbs += w.flags.herbcraft ? 2 : 1;
+    return `Feverwort grows thick around the stones. (+${w.flags.herbcraft ? 2 : 1} herbs)`;
   },
 };
 

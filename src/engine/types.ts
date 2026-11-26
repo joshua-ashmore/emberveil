@@ -125,10 +125,11 @@ export interface NewsItem {
 /** A rumour of something to be found out in the wilds. */
 export interface Lead {
   id: number;
-  kind: 'cache' | 'beast';
+  kind: 'cache' | 'beast' | 'lost' | 'hermit';
   loc: string; // where it is
   town: string; // where the talk started
   news: number; // the news item that tells of it
+  npc?: string; // who's lost, or who the hermit is
   day: number;
   known?: boolean;
   done?: boolean;

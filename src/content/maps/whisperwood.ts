@@ -51,7 +51,7 @@ export const whisperwood: WildDef = {
     return ['You take its pelt.', ...before.filter((n) => n.request!.progress >= 1).map((n) => `That should thin the pack. ${n.name} will want to hear of this.`)];
   },
   onPickup(w) {
-    w.player.herbs += 1;
-    return 'You gather a sprig of pale feverwort. (+1 herbs)';
+    w.player.herbs += w.flags.herbcraft ? 2 : 1;
+    return w.flags.herbcraft ? 'You gather pale feverwort, the way the hermit showed you — root and all. (+2 herbs)' : 'You gather a sprig of pale feverwort. (+1 herbs)';
   },
 };
