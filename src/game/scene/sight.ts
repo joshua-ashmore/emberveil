@@ -80,8 +80,9 @@ export function computeView(scene: Scene) {
     const edge = Math.min(1, Math.max(0, (reach - d) / 4));
     scene.view[i] = Math.min(1, cone * Math.min(1, light * 1.6) * edge);
   }
-  // You always know where you stand.
+  // You always know where you stand; and others see you by the light that falls on you.
   scene.view[g.idx(scene.px, scene.py)] = 1;
+  scene.lightOnYou = lightAt(scene, lights.filter((l) => !(l.x === scene.px && l.y === scene.py && (l as { kind?: string }).kind === 'torch')), sky, scene.px, scene.py);
   computeHearing(scene);
 }
 

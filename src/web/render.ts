@@ -419,6 +419,20 @@ export class MapView {
     }
   }
 
+  /** While you sneak: ? over the suspicious, ! over those who've seen you. */
+  private drawAware(ctx: CanvasRenderingContext2D, aware: string, X: number, Y: number, k: number, t: number) {
+    const { ch } = this.metrics;
+    const bob = this.still ? 0 : Math.round(Math.sin(t / 220) * k);
+    const x = Math.round(X);
+    const y = Math.round(Y - ch * 0.62 + bob);
+    const c = aware === 'noticed' ? '#e2673c' : '#f7c25c';
+    ctx.fillStyle = 'rgba(20,14,30,0.8)';
+    ctx.fillRect(x - 2 * k, y - 5 * k, 5 * k, 8 * k);
+    ctx.fillStyle = c;
+    if (aware === 'noticed') (ctx.fillRect(x - k, y - 4 * k, 2 * k, 4 * k), ctx.fillRect(x - k, y + k, 2 * k, k));
+    else (ctx.fillRect(x - k, y - 4 * k, 3 * k, k), ctx.fillRect(x + k, y - 3 * k, k, k), ctx.fillRect(x, y - 2 * k, k, 2 * k), ctx.fillRect(x, y + k, k, k));
+  }
+
   /** What a foe means to do next, over its head: a blade to strike, chevrons closing in, stars when reeling. */
   private drawIntent(ctx: CanvasRenderingContext2D, intent: string, X: number, Y: number, k: number, t: number) {
     const { ch } = this.metrics;
@@ -665,9 +679,15 @@ export class MapView {
         if (d.tone === 'dim') ctx.globalAlpha = 0.5;
         const px = Math.round(X - cw / 2 + art.dx * k);
         const py = Math.round(Y - ch / 2 + art.dy * k);
-        ctx.drawImage(art.img, px, py, art.w * k, art.h * k);
+        if (d.crouched) {
+          // Crouched: lower, a little squashed, a little darker.
+          ctx.globalAlpha = 0.85;
+          ctx.drawImage(art.img, px, py + 3 * k, art.w * k, (art.h - 3) * k);
+          ctx.globalAlpha = 1;
+        } else ctx.drawImage(art.img, px, py, art.w * k, art.h * k);
         if (d.holding === 'torch') this.drawTorch(ctx, d.id, X, Y, k, t);
         if (d.intent) this.drawIntent(ctx, d.intent, X, Y, k, t);
+        if (d.aware) this.drawAware(ctx, d.aware, X, Y, k, t);
         if (d.kind === 'player' && this.gesture) this.drawGesture(ctx, X, Y, k, t);
         if (d.bucket) {
           // A pail of water, swinging at their side.

@@ -8,6 +8,7 @@ import { Rng } from '../../engine/rng.ts';
 import { clamp, news, record, remember, residents } from '../../engine/world.ts';
 import { manhattan } from './util.ts';
 import { stunned } from './moves.ts';
+import { noticed } from './stealth.ts';
 import type { Scene, Actor, Spec } from '../scene.ts';
 
 /** If the simulation sent raiders while you're here, they come in along the roads. */
@@ -46,7 +47,7 @@ export function raidersAct(scene: Scene): boolean {
     if (stunned(scene, m)) continue;
     const dp = toPlayer[scene.grid.idx(m.x, m.y)];
     const running = m.carrying || (m.spec?.flees && m.hp <= m.maxHp * m.spec.flees);
-    if (!running && dp >= 0 && dp <= 4 && scene.visible[scene.grid.idx(m.x, m.y)]) m.awake = true;
+    if (!running && dp >= 0 && dp <= 6 && noticed(scene, m)) m.awake = true;
     if (m.awake && !running) {
       if (dp === 1) {
         if (!scene.hitPlayer(m)) return false;

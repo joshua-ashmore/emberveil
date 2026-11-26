@@ -2,6 +2,7 @@
 // rumour, and in a village with someone to keep the law, a fine goes on your head. Shops won't serve you
 // there until it's settled, and the captain (or the elder) comes to find you.
 
+import { awarenessOf, visibilityTo } from './scene/stealth.ts';
 import { lineClear } from '../engine/map.ts';
 import type { Point } from '../engine/map.ts';
 import type { NPC } from '../engine/types.ts';
@@ -16,17 +17,22 @@ export const SEVERITY: Record<CrimeKind, number> = { trespass: 1, pickpocket: 2,
 const PAST: Record<CrimeKind, string> = { trespass: 'broke into a house', pickpocket: 'picked the pocket of', theft: 'stole from', assault: 'attacked', arson: 'set fire to', murder: 'killed' };
 const SAW: Record<CrimeKind, string> = { trespass: 'breaking into a house', pickpocket: 'picking the pocket of', theft: 'stealing from', assault: 'attacking', arson: 'setting fire to', murder: 'killing' };
 
-/** Everyone awake who can see a spot. Night shortens sight; the sleeping see nothing. */
+/**
+ * Everyone who sees it happen: awake, in line of sight, and able to make you out — by the light on you,
+ * which way they're looking, how near, and whether you're crouched in the shadows (see scene/stealth.ts).
+ * Anyone already watching you closely sees it too.
+ */
 export function witnesses(scene: Scene, at: Point, exclude: string[] = []): NPC[] {
   const w = scene.g.w;
-  const r = scene.night ? 3 : 7;
   const out: NPC[] = [];
   for (const a of scene.actors) {
     if (a.kind !== 'npc' || a.ally || exclude.includes(a.id)) continue;
     const n = w.npcs[a.id];
     if (!n?.alive) continue;
-    if (scene.peopled && scene.activity(n).label === 'asleep') continue;
-    if (Math.abs(a.x - at.x) + Math.abs(a.y - at.y) <= r && lineClear(scene.grid, a.x, a.y, at.x, at.y)) out.push(n);
+    if (scene.peopled && /asleep|senseless/.test(scene.activity(n).label)) continue;
+    const here = at.x === scene.px && at.y === scene.py;
+    const sees = here ? visibilityTo(scene, a) >= 0.3 || awarenessOf(scene, a.id) >= 55 : Math.abs(a.x - at.x) + Math.abs(a.y - at.y) <= (scene.night ? 3 : 7) && lineClear(scene.grid, a.x, a.y, at.x, at.y);
+    if (sees) out.push(n);
   }
   return out;
 }

@@ -1,6 +1,7 @@
 // Eating, brewing feverwort and buying at the market and the forge.
 
 import { toggleTorch } from '../torch.ts';
+import { toggleSneak } from '../scene/stealth.ts';
 import { living } from '../../engine/world.ts';
 import { custom, foodPriceAt, standing } from '../standing.ts';
 import type { Command } from './shared.ts';
@@ -19,6 +20,16 @@ export const tradeCommands: Command[] = [
       const healed = Math.min(6, p.maxHp - p.hp);
       p.hp += healed;
       g.say(`You eat a hunk of bread and cheese. (+${healed} HP)`);
+    },
+  },
+  {
+    verbs: ['sneak', 'crouch'],
+    usage: 'sneak',
+    help: 'Crouch and move softly (or stand up again): slower, quieter, harder to see. C on the map.',
+    run(g) {
+      const s = g.mapMode ? g.getScene() : undefined;
+      if (!s) return g.say('Sneak where? (On the map: C.)');
+      toggleSneak(s);
     },
   },
   {

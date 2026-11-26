@@ -15,6 +15,7 @@ import { commands } from './commands.ts';
 import { Scene } from './scene.ts';
 import { comeOut } from './scene/buildings.ts';
 import { careerDay } from './careers.ts';
+import { guildDay } from './guild.ts';
 import { burnTorch } from './torch.ts';
 import { companionApproves, companionOf } from './companion.ts';
 
@@ -289,6 +290,8 @@ export class Game {
       if (fines) for (const k of Object.keys(fines)) fines[k] = Math.max(0, fines[k] - 1); // memories fade, slowly
       const slack = careerDay(this.w);
       if (slack) this.say(`✦ ${slack}`);
+      const job = guildDay(this.w);
+      if (job) this.say(`✦ ${job}`);
       if (!this.travelling) this.reportLocal();
     }
     const lines = morningBrief(this.w);

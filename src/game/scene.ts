@@ -36,7 +36,9 @@ import * as fire from './scene/fire.ts';
 import * as firebug from './scene/firebug.ts';
 import * as use from './scene/use.ts';
 import * as sight from './scene/sight.ts';
+import * as stealth from './scene/stealth.ts';
 import { torchLit } from './torch.ts';
+import { guildProgress } from './guild.ts';
 
 export type Tone = 'ink' | 'mid' | 'faint' | 'bold' | 'dim' | 'ember';
 export interface Cell {
@@ -102,6 +104,8 @@ export interface Drawable {
   bucket?: boolean; // carrying a pail of water
   holding?: 'torch'; // something lit in hand
   intent?: 'strike' | 'close' | 'flee' | 'stunned'; // what a foe means to do next
+  aware?: 'suspicious' | 'noticed'; // how much they've noticed you, while you sneak
+  crouched?: boolean; // you, sneaking
 }
 export interface Ambient {
   smoke: Point[];
@@ -169,6 +173,13 @@ export class Scene {
   heard: sight.Heard[] = [];
   /** When each loud thing was last mentioned in the log, by actor id. */
   announced = new Map<string, number>();
+  /** How aware each person and beast is of you (0–100), which way they last looked, and where they were. */
+  aware = new Map<string, number>();
+  facings = new Map<string, [number, number]>();
+  lastPos = new Map<string, [number, number]>();
+  sneakSteps = 0;
+  /** How much light falls where you stand (0–1), for being seen. */
+  lightOnYou = 1;
   /** People knocked senseless, and the world-minute they come round. */
   outCold = new Map<string, number>();
   /** The way you last moved (or tried to): what E uses first. */
@@ -587,7 +598,8 @@ export class Scene {
     if (this.kind === 'interior' && this.grid.get(nx, ny) === 'E') return this.g.leaveBuilding();
     this.px = nx;
     this.py = ny;
-    this.sounds.push(`step:${this.footing(nx, ny)}`);
+    if (!stealth.sneaking(this)) this.sounds.push(`step:${this.footing(nx, ny)}`);
+    this.moved = true;
     const critter = this.critters.find((c) => c.x === nx && c.y === ny);
     if (critter) {
       const hop = DIRS.map(([ddx, ddy]) => ({ x: nx + ddx, y: ny + ddy })).find((p) => this.free(p.x, p.y));
@@ -611,9 +623,9 @@ export class Scene {
       }
     }
     // A made road is quick going in town: every other step on it costs no time.
-    const road = this.kind === 'town' && (tile === ':' || tile === '=');
+    const road = this.kind === 'town' && (tile === ':' || tile === '=') && !stealth.sneaking(this);
     this.stride = road ? !this.stride : false;
-    this.endTurn(road && this.stride ? 0 : 1);
+    this.endTurn(road && this.stride ? 0 : stealth.stepMinutes(this));
   }
 
   /** Alternates on roads, so walking them costs half the time. */
@@ -651,6 +663,7 @@ export class Scene {
       if (this.g.rng.chance(0.2)) gain(this.g, makeItem(w, this.g.rng, 2), 'And');
       const owners = living(w).filter((n) => n.home === this.loc && this.homeOf(n) === p.owner);
       const seen = commitCrime(this.g, this, 'theft', owners[0], []);
+      guildProgress(this.g, 'box', { loc: this.loc, house: p.owner }, seen);
       burgled(w, this.loc, p.owner!);
       if (!seen) {
         const id = news(w, this.loc, `Someone broke into ${name} and took ${owners[0]?.name ?? 'the family'}'s savings. Nobody saw a thing.`);
@@ -852,6 +865,9 @@ export class Scene {
     return this.px === tx && this.py === ty ? 'arrived' : 'stepped';
   }
 
+  /** You stepped this turn (for being heard). */
+  moved = false;
+
   endTurn(minutes: number) {
     this.turnNo++;
     this.g.tick(minutes);
@@ -877,6 +893,8 @@ export class Scene {
     this.companionAct();
     this.moveCritters();
     this.updateView();
+    stealth.updateAwareness(this, this.moved);
+    this.moved = false;
     this.streetLife();
   }
 

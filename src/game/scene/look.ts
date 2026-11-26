@@ -14,6 +14,7 @@ import { PROP_GLYPH, bonfireAt, festoons, lampLights, propWords } from './props.
 import { burningAt, flames } from './fire.ts';
 import { torchLit } from '../torch.ts';
 import { bodiesHere } from './hunting.ts';
+import { awarenessOf } from './stealth.ts';
 
 /** Words for whatever is at (x, y) — and, where the simulation explains it, why it is that way. */
 export function describe(scene: Scene, x: number, y: number, tileOverride?: string): string | undefined {
@@ -294,9 +295,9 @@ export function drawables(scene: Scene): Drawable[] {
     if (!lit(a.x, a.y)) continue;
     const n = a.kind === 'npc' ? scene.g.w.npcs[a.id] : undefined;
     const torch = n && carriesTorch(scene, n);
-    out.push({ id: a.id, x: a.x, y: a.y, ch: a.glyph, tone: a.kind === 'monster' && a.awake && !a.fled ? 'ember' : 'bold', kind: a.kind, bucket: a.bucket || undefined, holding: torch ? 'torch' : undefined, intent: scene.intentOf(a) });
+    out.push({ id: a.id, x: a.x, y: a.y, ch: a.glyph, tone: a.kind === 'monster' && a.awake && !a.fled ? 'ember' : 'bold', kind: a.kind, bucket: a.bucket || undefined, holding: torch ? 'torch' : undefined, intent: scene.intentOf(a), aware: awareMark(scene, a) });
   }
-  out.push({ id: '@', x: scene.px, y: scene.py, ch: '@', tone: 'bold', kind: 'player', bucket: scene.playerBucket || undefined, holding: torchLit(scene.g.w) ? 'torch' : undefined });
+  out.push({ id: '@', x: scene.px, y: scene.py, ch: '@', tone: 'bold', kind: 'player', bucket: scene.playerBucket || undefined, holding: torchLit(scene.g.w) ? 'torch' : undefined, crouched: !!scene.g.w.player.sneaking || undefined });
   return out;
 }
 
@@ -387,6 +388,13 @@ export function bonfireLit(scene: Scene): boolean {
   const w = scene.g.w;
   const h = w.minute / 60;
   return scene.kind === 'town' && isBonfireDay(w.day) && h >= 18 && h < 23.5 && !['rain', 'storm', 'snow'].includes(w.weather);
+}
+
+/** While you sneak: a ? over anyone growing suspicious, a ! once they've seen you. */
+function awareMark(scene: Scene, a: Actor): 'suspicious' | 'noticed' | undefined {
+  if (!scene.g.w.player.sneaking || a.ally || (a.kind === 'monster' && a.awake)) return undefined;
+  const v = awarenessOf(scene, a.id);
+  return v >= 60 ? 'noticed' : v >= 20 ? 'suspicious' : undefined;
 }
 
 /** The lamplighter on their rounds, the watch on patrol: out after dark with a flame in hand. */

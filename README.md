@@ -332,6 +332,20 @@ longhouse and smokehouse…), the same every visit.
   pelt, if your hand's steady) and cut meat; cook it over a hearth, a campfire, or a fire you build at an
   old fire ring with a lit torch or a flint (it feeds you better than bread, and survival grows with it).
   A hunter tans pelts into leather (or buys them raw); the smith, weaver and peddler buy leather.
+- **Sneaking** (`src/game/scene/stealth.ts`, **C** to crouch): slower (until you've practised), silent,
+  and much harder to see. Whether anyone notices you depends on the light on you (a lit torch is a
+  beacon), which way they're looking, how near you are, and whether they hear your footsteps (beasts hear
+  further). Each person and beast grows aware of you while they can see or hear you, and forgets when
+  they can't; while you sneak, a **?** shows over the suspicious and a **!** over those who've seen you.
+  Witnesses to a crime are only those who actually make you out; sleeping wolves stay asleep if you creep
+  past; sleepers in a house you've broken into are less likely to wake. Stealth grows as you sneak near
+  people who might have seen you.
+- **The guild** (`src/game/guild.ts`): the fence in the Hollow takes on people with light fingers (lift a
+  purse or two first). Ask for work: cutpurses lift three purses in a town; burglars crack a particular
+  strongbox; shadows listen in on someone up close, unnoticed, or put them to sleep with no one seeing;
+  the Knife of the Hollow takes the contracts no one else will. Clean work is paid and, in time, promoted
+  (two lockpicks each rank); be seen, or miss the day, and the job's blown and the fence remembers. The
+  journal's Tasks tab shows the job in hand.
 - **Seeing and hearing** (`src/game/scene/sight.ts`): you see what's in line, in light, and in the
   direction you're facing — clearly ahead, less to the sides, only what's beside you behind your back.
   By day the sky lights everything; at night only lamps, windows, fires and your torch, with a little

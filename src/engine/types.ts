@@ -104,6 +104,10 @@ export interface Player {
   known?: string[];
   /** Ways you've already approached someone today (charm, flatter…), as "npc:way" → day. */
   approached?: Record<string, number>;
+  /** In with the fence: rank, jobs done, and the job in hand (see game/guild.ts). */
+  guild?: { rank: number; done: number; joined: number; contract?: { kind: 'purses' | 'burgle' | 'spy' | 'silence' | 'knife'; loc: string; target?: string; house?: string; need: number; done: number; due: number; reward: number; failed?: boolean } };
+  /** Crouched and moving softly. */
+  sneaking?: boolean;
   /** A torch in your hand: lit or not, and how many minutes it has left. Spares are goods.torch. */
   torch?: { lit: boolean; left: number };
   /** What each person has already told you, by topic key — so they don't say it twice. */

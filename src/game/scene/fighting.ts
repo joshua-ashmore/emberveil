@@ -6,9 +6,11 @@ import { DIRS, distanceField } from '../../engine/map.ts';
 import { clamp, is, kill, news } from '../../engine/world.ts';
 import { defeat } from '../combat.ts';
 import { commitCrime } from '../crime.ts';
+import { guildProgress } from '../guild.ts';
 import { gain } from '../gear.ts';
 import { cap } from './util.ts';
 import { stunned } from './moves.ts';
+import { noticed } from './stealth.ts';
 import { leaveBody } from './hunting.ts';
 import { check, practise } from '../skills.ts';
 import type { Scene, Actor } from '../scene.ts';
@@ -46,7 +48,8 @@ export function defeated(scene: Scene, m: Actor) {
     scene.actors = scene.actors.filter((a) => a !== m);
     kill(w, n, 'killed by the traveller', { byPlayer: true });
     scene.g.say(`${n.name} falls, and is still.`);
-    commitCrime(scene.g, scene, 'murder', n, []);
+    const seen = commitCrime(scene.g, scene, 'murder', n, []);
+    guildProgress(scene.g, 'kill', { loc: scene.loc, target: n.id }, seen);
     news(w, scene.loc, `${n.name} was killed in ${w.locations[scene.loc].name}.`);
     return;
   }
@@ -111,7 +114,7 @@ function monstersTurn(scene: Scene): boolean {
   for (const m of scene.hostiles) {
     if (m.spec?.raider) continue;
     const d = field[scene.grid.idx(m.x, m.y)];
-    if (!m.awake && d >= 0 && d <= 8 && scene.visible[scene.grid.idx(m.x, m.y)]) {
+    if (!m.awake && d >= 0 && d <= 9 && noticed(scene, m)) {
       m.awake = true;
       scene.g.say(`${cap(m.name)} ${m.glyph === 'w' && scene.kind === 'wild' ? 'catches your scent' : 'sees you'}, and comes on.`);
       continue;

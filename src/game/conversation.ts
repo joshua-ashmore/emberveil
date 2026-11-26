@@ -7,6 +7,7 @@ import { lifeTopics, newsLine, workTopic } from '../content/dialogue.ts';
 import { doJob, jobsFor } from './jobs.ts';
 import { approach, wayChoices } from './approach.ts';
 import { craftChoices, doCraft } from './craft.ts';
+import { doGuild, guildChoices } from './guild.ts';
 import type { Way } from './approach.ts';
 import { ACTIONS, learn, teachable } from './skills.ts';
 import { careerChoices, careerOf, hire, moreCareerChoices, quit, reportQuest, takeApprentice, takeQuest, transfer, workShift } from './careers.ts';
@@ -160,6 +161,7 @@ export function choicesFor(g: Game, npc: NPC): Choice[] {
 
   if (is(npc, 'bandit')) {
     const standing = p.outlaw ?? 0;
+    for (const c of guildChoices(g, npc)) add(c.key, c.label, c.enabled);
     if (npc.role === 'fence') add('trade', standing >= 10 ? '"Let\'s see what you\'ve got."' : '"Let\'s see what you\'ve got." (they don\'t know you yet)', standing >= 10);
     else if (!is(npc, 'leader')) add('persuade', `"Come home, ${npc.name}."`);
     if (is(npc, 'leader') && !p.goods['shard:hollow']) add('ask-shard', `"That shard round your neck. I need it." (needs the outlaws' trust)`, standing >= 40);
@@ -272,6 +274,7 @@ export function choose(g: Game, id: string, key: string): Conversation {
   let ended = false;
   const lines = g.perform(() => {
     if (key.startsWith('craft:')) return doCraft(g, npc, key);
+    if (key.startsWith('guild:')) return doGuild(g, npc, key);
     if (key === 'ways:open') return void waysOpen.add(npc.id);
     if (key === 'ways:back') return void waysOpen.delete(npc.id);
     if (key.startsWith('way:')) {

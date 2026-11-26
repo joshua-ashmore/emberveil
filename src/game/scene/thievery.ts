@@ -1,5 +1,6 @@
 // Locks, strongboxes, pockets — and raising your hand against townsfolk.
 
+import { guildProgress } from '../guild.ts';
 import { practise, skillLevel } from '../skills.ts';
 import { makeItem } from '../../content/items.ts';
 import type { Point } from '../../engine/map.ts';
@@ -109,7 +110,8 @@ export function pickpocket(scene: Scene, id: string) {
       w.flags[`known:${n.id}`] = true;
       scene.g.say(`Tucked in with the coins: a little token, warm to the touch, carved with a flame. ${n.name} is one of the Kindled.`);
     } else if (scene.g.rng.chance(0.12)) gain(scene.g, makeItem(w, scene.g.rng, 1, scene.g.rng.chance(0.5) ? 'potion' : 'trinket'), 'And');
-    commitCrime(scene.g, scene, 'pickpocket', n, []);
+    const seen = commitCrime(scene.g, scene, 'pickpocket', n, []);
+    guildProgress(scene.g, 'purse', { loc: scene.loc }, seen);
   } else {
     scene.g.say(`${n.name} catches your wrist. "What do you think you're doing?"`);
     commitCrime(scene.g, scene, 'pickpocket', n, [n]);

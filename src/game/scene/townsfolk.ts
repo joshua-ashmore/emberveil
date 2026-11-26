@@ -15,6 +15,7 @@ import { careerOf, titleOf, tradeOf } from '../careers.ts';
 import { bonfireLit } from './look.ts';
 import { onTheProwl, prowl, prowlSpot } from './firebug.ts';
 import { isOutCold } from './moves.ts';
+import { visibilityTo } from './stealth.ts';
 import { firefight, onFireDuty } from './fire.ts';
 
 export function homeOf(scene: Scene, n: NPC): string {
@@ -138,7 +139,7 @@ export function approaching(scene: Scene, n: NPC): boolean {
   if (!r || r.accepted || r.approached || scene.raid || scene.night) return false;
   if (r.progress >= scene.g.content.requests[r.kind].goal) return false;
   const a = scene.actors.find((x) => x.id === n.id);
-  return !!a && scene.visible[scene.grid.idx(a.x, a.y)] === 1 && manhattan(a, { x: scene.px, y: scene.py }) <= 40;
+  return !!a && visibilityTo(scene, a) >= 0.25 && manhattan(a, { x: scene.px, y: scene.py }) <= 40;
 }
 
 /** Where this person wants to be right now. Feuding neighbours keep out of each other's way. */

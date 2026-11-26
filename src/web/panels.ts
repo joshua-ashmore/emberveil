@@ -15,6 +15,7 @@ import { chronicleText, writeChronicle } from '../content/chronicle.ts';
 import { SHARDS, veilWords } from '../content/rules/veil.ts';
 import { icon } from './icons.ts';
 import { portraitOf } from './art/figures.ts';
+import { RANKS, describeContract } from '../game/guild.ts';
 import { ACTIONS, SKILLS, TEACHERS, knows, levelOf, nextAt, progressOf } from '../game/skills.ts';
 import type { Action, Skill } from '../game/skills.ts';
 import type { ShopItem } from '../game/shop.ts';
@@ -160,6 +161,13 @@ export function showJournal(ctx: Ctx, tab: Tab = 'tasks') {
 
   if (tab === 'tasks') {
     const known = Object.values(w.npcs).filter((n) => n.alive && n.request?.known);
+    // Work: your trade's big job, and the fence's.
+    const work: string[] = [];
+    const c = w.player.career;
+    if (c?.quest) work.push(`For ${w.npcs[c.employer]?.name ?? 'your master'}: ${c.quest.title} — due day ${c.quest.due}.`);
+    const job = w.player.guild?.contract;
+    if (job) work.push(`For the fence (${RANKS[w.player.guild!.rank]}): ${describeContract(w, job)}${job.done >= job.need && !job.failed ? ' Done — collect from the fence.' : ''}`);
+    if (work.length) body.append(h('h3', { text: 'Work' }), h('ul', { class: 'j-list' }, ...work.map((t) => h('li', { text: t }))));
     body.append(
       h('h3', { text: 'Asked of you' }),
       known.length
@@ -409,6 +417,7 @@ export function showHelp() {
     ['Doing', [
       ['Walk into…', 'enemies to fight them, doors to go in, your companion to swap places'],
       ['E', 'Use who or what is beside you — a person, a lamp, the well, a stall, the forge, a chest — and choose what to do (the key icon shows what)'],
+      ['C', 'Crouch and sneak: slower, quieter, harder to see (stand with C again)'],
       ['T', 'Light a torch, or put it out (it lights your way; the market sells them)'],
       ['F', 'Strike a flint: set fire to what’s beside you (asks first)'],
       ['Enter', 'Actions: talk, trade, pick a pocket, or worse'],

@@ -1,6 +1,7 @@
 // Inside a building: its rooms and furniture, who's home and what they're doing (asleep in bed, at the
 // table, at work), lamplight and firelight, and what happens if you're somewhere you shouldn't be at night.
 
+import { skillLevel } from '../skills.ts';
 import { torchLit } from '../torch.ts';
 import { dawnHour, duskHour } from '../../content/rules/calendar.ts';
 import { generateInterior, INSIDE_WALK, turnPlan } from '../../engine/interior.ts';
@@ -150,7 +151,9 @@ export function trespass(scene: Scene) {
   const me = { x: scene.px, y: scene.py };
   const sleepers = scene.actors.filter((a) => a.kind === 'npc' && !a.ally && manhattan(a, me) <= 5);
   for (const a of sleepers) {
-    if (!scene.g.rng.chance(manhattan(a, me) <= 2 ? 0.08 : 0.03)) continue;
+    const soft = w.player.sneaking ? Math.max(0.15, 0.4 - skillLevel(w, 'stealth') * 0.03) : 1;
+    const lit = w.player.torch?.lit ? 2 : 1;
+    if (!scene.g.rng.chance((manhattan(a, me) <= 2 ? 0.08 : 0.03) * soft * lit)) continue;
     const n = w.npcs[a.id];
     scene.woke = true;
     scene.say(a, 'Who\'s there?! Thief!', 8);

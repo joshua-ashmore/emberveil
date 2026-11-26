@@ -7,6 +7,7 @@ import { DIRS } from '../../engine/map.ts';
 import type { NPC } from '../../engine/types.ts';
 import { remember } from '../../engine/world.ts';
 import { commitCrime } from '../crime.ts';
+import { guildProgress } from '../guild.ts';
 import { check, knows, practise } from '../skills.ts';
 import type { Action } from '../skills.ts';
 import type { Scene, Actor } from '../scene.ts';
@@ -105,7 +106,8 @@ function knockout(scene: Scene, a: Actor) {
   }
   scene.outCold.set(n.id, w.day * 1440 + w.minute + 60);
   g.say(`One blow behind the ear, and ${n.name} folds without a sound. They'll come round in an hour, with a headache and no idea why.`);
-  commitCrime(g, scene, 'assault', n, []);
+  const seen = commitCrime(g, scene, 'assault', n, []);
+  guildProgress(g, 'knockout', { loc: scene.loc, target: n.id }, seen);
   scene.endTurn(1);
 }
 
