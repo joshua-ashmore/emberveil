@@ -94,6 +94,10 @@ export function approaching(scene: Scene, n: NPC): boolean {
 /** Where this person wants to be right now. Feuding neighbours keep out of each other's way. */
 export function targetFor(scene: Scene, n: NPC): Point {
   if (scene.approaching(n)) return { x: scene.px, y: scene.py };
+  // Children trail after a famous hero, at a respectful distance.
+  if (n.traits.includes('child') && famous(scene) && !scene.night && !scene.raid && manhattan({ x: scene.px, y: scene.py }, scene.actors.find((a) => a.id === n.id) ?? { x: -99, y: -99 }) <= 8) {
+    return { x: scene.px + (n.id.length % 2 ? 2 : -2), y: scene.py + 1 };
+  }
   let pt = scene.baseTarget(n);
   const feud = scene.feudScene && scene.turnNo < scene.feudScene.until ? scene.feudScene : undefined;
   if (!feud || (feud.a !== n.id && feud.b !== n.id)) {
@@ -175,6 +179,7 @@ export function moveTownsfolk(scene: Scene) {
       if (!scene.opening) scene.opening = { talk: n.id };
       continue;
     }
+    renown(scene, a, n);
     const options = DIRS.map(([dx, dy]) => ({ x: a.x + dx, y: a.y + dy }))
       .filter((p) => scene.free(p.x, p.y) && !scene.isExit(p.x, p.y))
       .map((p) => ({ ...p, d: field![scene.grid.idx(p.x, p.y)] }));
@@ -271,4 +276,26 @@ export function streetLife(scene: Scene) {
     scene.sounds.push('bell');
     scene.g.say(ctx.funeral ? `The bell tolls. ${ctx.funeral} is laid to rest in the churchyard.` : 'Bells ring out for the wedding!');
   }
+}
+
+/** You're someone, now: you have a name in the valley. */
+export function famous(scene: Scene): boolean {
+  const w = scene.g.w;
+  return w.player.titles.length >= 2 || !!w.flags.drakeSlain || !!w.flags.veilSealed;
+}
+
+/** People who know your name say it as you pass: a title, a greeting, a mutter, by what you are to them. */
+function renown(scene: Scene, a: Actor, n: NPC) {
+  const w = scene.g.w;
+  const p = w.player;
+  if (!p.titles.length || scene.night || scene.raid || scene.barks.has(a.id)) return;
+  if (manhattan(a, { x: scene.px, y: scene.py }) > 3 || !scene.g.rng.chance(0.04)) return;
+  const title = p.titles.at(-1)!;
+  const name = p.name ?? 'traveller';
+  const line =
+    n.traits.includes('child') ? `It's ${title}! It's really them!`
+    : n.opinion >= 40 ? scene.g.rng.pick([`Good day to you, ${name}!`, `${title}! Bless you.`, `There goes ${title}.`])!
+    : n.opinion <= -20 ? scene.g.rng.pick([`${title}, they call them. Hmph.`, 'Keep walking.'])!
+    : `That's ${title}, that is.`;
+  scene.say(a, line, 5);
 }

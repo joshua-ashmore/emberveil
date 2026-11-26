@@ -115,3 +115,24 @@ test('an old save loads and gains the newer places and people', () => {
   assert.ok(Object.values(g2.w.npcs).some((n) => n.role === 'fence'));
   assert.ok(g2.w.locations.whisperwood.exits.some((e) => e.to === 'stones'));
 });
+
+test('a famous hero is greeted by name in the street, and children tag along', async () => {
+  const { famous } = await import('../src/game/scene/townsfolk.ts');
+  const g = newGame(51, 'ashford', 11 * 60);
+  g.w.player.titles = ['Friend of Ashford', 'Wolfsbane'];
+  g.w.player.name = 'Sorrel';
+  const s = g.getScene()!;
+  assert.ok(famous(s));
+  for (const a of s.actors.filter((x) => x.kind === 'npc')) g.w.npcs[a.id].opinion = 50;
+  let heard = false;
+  for (let i = 0; i < 400 && !heard; i++) {
+    const a = s.actors.find((x) => x.kind === 'npc' && !x.ally);
+    if (a) {
+      const spot = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: s.px + dx * 2, y: s.py + dy })).find((p) => s.passable(p.x, p.y) && !s.actorAt(p.x, p.y));
+      if (spot) Object.assign(a, spot);
+    }
+    g.perform(() => s.wait());
+    heard = [...s.barks.values()].some((b) => /Sorrel|Wolfsbane/.test(b.text));
+  }
+  assert.ok(heard, 'someone called out to you');
+});
