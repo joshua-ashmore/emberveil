@@ -1,5 +1,6 @@
 // Locks, strongboxes, pockets — and raising your hand against townsfolk.
 
+import { practise, skillLevel } from '../skills.ts';
 import { makeItem } from '../../content/items.ts';
 import type { Point } from '../../engine/map.ts';
 import { is, living } from '../../engine/world.ts';
@@ -91,8 +92,9 @@ export function pickpocket(scene: Scene, id: string) {
   if (n.traits.includes('child')) return void scene.g.say('Not from a child.');
   if (a.ally) return void scene.g.say('Not from your own companion.');
   if (w.flags[`picked:${id}`] === w.day) return void scene.g.say(`${n.name}'s purse is already lighter today.`);
-  const asleep = scene.peopled && scene.activity(n).label === 'asleep';
-  const chance = Math.max(0.1, Math.min(0.95, 0.5 + (p.thief ?? 0) * 0.05 + (asleep ? 0.3 : 0) + (scene.night ? 0.1 : 0) - (n.traits.includes('brave') ? 0.1 : 0)));
+  const asleep = scene.peopled && /asleep|senseless/.test(scene.activity(n).label);
+  const chance = Math.max(0.1, Math.min(0.95, 0.5 + (p.thief ?? 0) * 0.05 + skillLevel(w, 'sleight') * 0.05 + (asleep ? 0.3 : 0) + (scene.night ? 0.1 : 0) - (n.traits.includes('brave') ? 0.1 : 0)));
+  practise(scene.g, 'sleight', 2);
   scene.prompt = undefined;
   scene.effects = [];
   if (scene.g.rng.chance(chance)) {

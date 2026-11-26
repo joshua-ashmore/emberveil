@@ -2,6 +2,7 @@
 // beside you, say what they think — and think about what you do. Crimes they dislike cost you their
 // regard; hurt their family and they leave. If they fall, they're gone for good.
 
+import { trustOf } from './approach.ts';
 import type { NPC } from '../engine/types.ts';
 import { clamp, record, remember, tag, untag } from '../engine/world.ts';
 import type { CrimeKind } from './crime.ts';
@@ -23,7 +24,7 @@ export function whyNot(g: Game, n: NPC): string | undefined {
   if (KEEPS_TOWN_RUNNING.includes(n.role)) return `${n.name} can't leave — the town needs its ${n.role}.`;
   if (n.status.includes('bandit')) return 'Not while they ride with the Hollow.';
   if (companionOf(g)) return `${companionOf(g)!.name} is already with you.`;
-  if (n.opinion < 30) return `${n.name} doesn't trust you enough yet.`;
+  if (trustOf(g.w, n) < 30) return `${n.name} doesn't trust you enough yet.${n.opinion >= 15 ? ' (Reason with them — it might tip it.)' : ''}`;
   return undefined;
 }
 

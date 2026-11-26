@@ -15,6 +15,8 @@ import { chronicleText, writeChronicle } from '../content/chronicle.ts';
 import { SHARDS, veilWords } from '../content/rules/veil.ts';
 import { icon } from './icons.ts';
 import { portraitOf } from './art/figures.ts';
+import { ACTIONS, SKILLS, TEACHERS, knows, levelOf, nextAt, progressOf } from '../game/skills.ts';
+import type { Action, Skill } from '../game/skills.ts';
 import type { ShopItem } from '../game/shop.ts';
 import { bar, h, s } from './dom.ts';
 import { closeModal, openModal } from './modal.ts';
@@ -412,6 +414,7 @@ export function showHelp() {
       ['Enter', 'Actions: talk, trade, pick a pocket, or worse'],
       ['/', 'Type a command (try “help” there)'],
       ['V', 'Show or hide who and what is in sight'],
+      ['K', 'Your skills, and the things you know how to do'],
       ['N', 'Write a note for the maker — it keeps this moment and the whole game with it'],
       ['Y / N', 'Answer a prompt'],
     ]],
@@ -589,6 +592,37 @@ export function showChronicle(ctx: Ctx) {
 }
 
 /** Violence is a choice you make deliberately. */
+/** Your skills (and how close the next level is), what you know how to do, and who could teach you more. */
+export function showSkills(ctx: Ctx) {
+  const w = ctx.game().w;
+  const rows = (Object.keys(SKILLS) as Skill[]).map((s) => {
+    const xp = w.player.skills?.[s] ?? 0;
+    const lvl = levelOf(xp);
+    const next = nextAt(xp);
+    return h('div', { class: 'skill-row' },
+      h('b', { text: `${SKILLS[s].name} ${lvl}` }),
+      h('span', { class: 'p-sub', text: SKILLS[s].about }),
+      h('span', { class: 'skill-bar', title: next ? `${xp}/${next}` : 'mastered' }, h('span', { style: `width:${Math.round(progressOf(xp) * 100)}%` })),
+    );
+  });
+  const known = (Object.keys(ACTIONS) as Action[]).map((a) => {
+    const k = knows(w, a);
+    const t = TEACHERS.find((x) => x.actions.includes(a));
+    return h('li', { class: k ? '' : 'dim', text: `${ACTIONS[a].name}${k ? '' : ` — learn from ${t ? t.roles.join(' or ') : 'someone'} (${t?.price ?? '?'} gold)`}: ${ACTIONS[a].about}` });
+  });
+  openModal(
+    [
+      h('h2', { text: 'Skills' }),
+      h('p', { class: 'p-sub', text: 'Skills grow as you use them. Actions are what you know how to do; ask the right people to teach you more.' }),
+      ...rows,
+      h('h3', { text: 'What you can do' }),
+      h('ul', { class: 'action-list' }, ...known),
+      h('div', { class: 'p-actions' }, closeButton('Close')),
+    ],
+    { label: 'Skills' },
+  );
+}
+
 /** What you can do with the thing beside you: a numbered list, the serious ones asking first. */
 export function showUse(ctx: Ctx, at: { x: number; y: number }) {
   const g = ctx.game();
@@ -610,17 +644,19 @@ export function showUse(ctx: Ctx, at: { x: number; y: number }) {
       { label },
     );
   const title = u.name.replace(/^./, (c) => c.toUpperCase());
+  const HEAD: Record<string, string> = { talk: '', hands: 'With your hands', crime: 'Against the law' };
   openModal(
     [
       h('h2', { text: title }),
-      h('ol', { class: 'p-choices' }, ...u.options.map((o, i) =>
+      h('ol', { class: 'p-choices' }, ...u.options.flatMap((o, i) => [
+        ...(o.group && o.group !== u.options[i - 1]?.group && HEAD[o.group] ? [h('li', { class: 'p-group', text: HEAD[o.group] })] : []),
         h('li', {}, h('button', {
           class: 'choice',
           'data-choice': true,
           disabled: !!o.why,
           onclick: () => (o.confirm ? (closeModal(), ask(o.confirm, o.label, o.run)) : go(o.run)),
         }, h('span', { class: 'k', text: String(i + 1) }), o.why ? `${o.label} — ${o.why}` : o.label)),
-      ), h('li', {}, h('button', { class: 'choice', 'data-choice': true, onclick: closeModal }, h('span', { class: 'k', text: String(u.options.length + 1) }), 'Never mind'))),
+      ]), h('li', {}, h('button', { class: 'choice', 'data-choice': true, onclick: closeModal }, h('span', { class: 'k', text: String(u.options.length + 1) }), 'Never mind'))),
     ],
     { label: title, onKey: numberKeys },
   );

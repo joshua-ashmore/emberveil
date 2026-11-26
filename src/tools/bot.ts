@@ -278,6 +278,10 @@ export function playBot(seed: number, days: number): BotReport {
             talkChoice(n.id, 'career:shift');
             if ((p.career?.rank ?? 0) > before) did.add(`promoted to ${p.career!.rank}`);
           }
+          // Ways of talking, and learning new ones.
+          if (rng(21 + n.id.length) < 0.08) talkChoice(n.id, rng(22) < 0.5 ? 'way:persuade' : 'way:intimidate');
+          const lesson = choices.find((c) => c.key.startsWith('learn:'));
+          if (lesson && p.gold > 70 && rng(23) < 0.15) (talkChoice(n.id, lesson.key), did.add(`learned ${lesson.key.slice(6)}`));
           const job = choices.find((c) => c.key.startsWith('job:') && c.key !== 'job:lamps');
           if (job && p.gold < 150 && rng(10) < 0.25) (talkChoice(n.id, job.key), did.add('odd job'));
           const dl = choices.filter((c) => c.key.startsWith('dl:'));

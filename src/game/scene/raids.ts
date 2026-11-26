@@ -7,6 +7,7 @@ import { DIRS, distanceField } from '../../engine/map.ts';
 import { Rng } from '../../engine/rng.ts';
 import { clamp, news, record, remember, residents } from '../../engine/world.ts';
 import { manhattan } from './util.ts';
+import { stunned } from './moves.ts';
 import type { Scene, Actor, Spec } from '../scene.ts';
 
 /** If the simulation sent raiders while you're here, they come in along the roads. */
@@ -42,6 +43,7 @@ export function raidersAct(scene: Scene): boolean {
   if (!raiders.length) return true;
   const toPlayer = distanceField(scene.grid, { x: scene.px, y: scene.py }, (x, y) => scene.passable(x, y));
   for (const m of raiders) {
+    if (stunned(scene, m)) continue;
     const dp = toPlayer[scene.grid.idx(m.x, m.y)];
     const running = m.carrying || (m.spec?.flees && m.hp <= m.maxHp * m.spec.flees);
     if (!running && dp >= 0 && dp <= 4 && scene.visible[scene.grid.idx(m.x, m.y)]) m.awake = true;

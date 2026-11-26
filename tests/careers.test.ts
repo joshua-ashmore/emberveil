@@ -140,7 +140,9 @@ test('people too: walking into someone only says who they are; E offers talk, tr
   assert.equal(s.opening, undefined, 'no conversation just from walking into them');
   const u = useTarget(s)!;
   assert.equal(u.name, smith.name);
-  assert.deepEqual(u.options.map((o) => o.key).slice(0, 2), ['talk', 'trade']);
+  const ks = u.options.map((o) => o.key);
+  assert.equal(ks[0], 'talk');
+  assert.ok(ks.includes('trade') && ks.includes('examine') && ks.includes('shove'));
   assert.ok(u.options.some((o) => o.key === 'pickpocket' && o.confirm), 'the bad ideas ask first');
   useOption(s, a.x, a.y, 'talk');
   assert.deepEqual(s.opening, { talk: smith.id });

@@ -5,6 +5,7 @@
 // end let go. Crimes in the town cost you standing; hurt your master, or set the town alight, and you're
 // out on the spot. One trade at a time; you can always give notice.
 
+import { trustOf } from './approach.ts';
 import type { NPC, WorldState } from '../engine/types.ts';
 import { clamp, living, news, record, remember } from '../engine/world.ts';
 import type { Game } from './game.ts';
@@ -164,7 +165,7 @@ export function careerChoices(g: Game, n: NPC): Array<{ key: string; label: stri
   }
   if (c && c.trade === t.id) return out; // another master of your own trade: see moreCareerChoices
   const fine = g.w.player.bounty?.[n.location] ?? 0;
-  const why = c ? `you already work at ${tradeOf(c).name} in ${g.w.locations[c.loc].name}` : fine ? 'not with a fine on your head' : n.opinion < 5 ? `${n.name} doesn't know you well enough` : '';
+  const why = c ? `you already work at ${tradeOf(c).name} in ${g.w.locations[c.loc].name}` : fine ? 'not with a fine on your head' : trustOf(g.w, n) < 5 ? `${n.name} doesn't know you well enough` : '';
   out.push({ key: 'career:hire', label: `"Would you take me on?" [${cap(t.ranks[0].title)} at ${t.name}: ${t.ranks[0].pay} gold a shift${why ? ` — ${why}` : ''}]`, enabled: !why });
   return out;
 }

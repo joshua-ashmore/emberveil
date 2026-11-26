@@ -1,5 +1,9 @@
 // Talking, promising, giving, peacemaking and taking sides; mercy or death for the beaten.
 
+import { BRIBE, approach, triedToday } from '../approach.ts';
+import type { Way } from '../approach.ts';
+import { knows } from '../skills.ts';
+import type { Action } from '../skills.ts';
 import { askAbout } from '../conversation.ts';
 import { bond, clamp, endFeud, feudsOf, hasTrait, is, kill, living, news, npcsAt, otherSide, record, remember, residents, shiftBond, tag, untag, villages } from '../../engine/world.ts';
 import { commitCrime } from '../crime.ts';
@@ -19,6 +23,20 @@ export const peopleCommands: Command[] = [
         return;
       }
       talkTo(g, npc);
+    },
+  },
+  {
+    verbs: ['persuade', 'charm', 'flatter', 'intimidate', 'deceive', 'bribe'],
+    usage: 'charm <name> (or persuade, flatter, intimidate, deceive, bribe)',
+    help: 'Speak to someone a particular way. People take each differently; each draws on a skill.',
+    run(g, args) {
+      const way = g.lastVerb as Way;
+      const npc = g.findHere(args.join(' '));
+      if (!npc) return g.say(`${way[0].toUpperCase()}${way.slice(1)} whom?`);
+      if (!knows(g.w, way as Action)) return g.say(`You don't know how to ${way} well enough to try. Someone could teach you.`);
+      if (triedToday(g.w, npc, way)) return g.say(`You've tried that on ${npc.name} today.`);
+      if (way === 'bribe' && g.w.player.gold < BRIBE) return g.say('Not enough gold.');
+      approach(g, npc, way);
     },
   },
   {

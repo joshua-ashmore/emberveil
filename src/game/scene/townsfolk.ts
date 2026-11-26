@@ -14,6 +14,7 @@ import { nextLamp, onRounds, tendLamp } from './lamps.ts';
 import { careerOf, titleOf, tradeOf } from '../careers.ts';
 import { bonfireLit } from './look.ts';
 import { onTheProwl, prowl, prowlSpot } from './firebug.ts';
+import { isOutCold } from './moves.ts';
 import { firefight, onFireDuty } from './fire.ts';
 
 export function homeOf(scene: Scene, n: NPC): string {
@@ -68,6 +69,7 @@ export function activity(scene: Scene, n: NPC): { spot: string; label: string } 
   if (scene.panicUntil > scene.turnNo) return { spot: home, label: 'running home in fear' };
   if (is(n, 'sick')) return { spot: home, label: 'in bed with a fever' };
   if (is(n, 'injured')) return { spot: home, label: 'resting a wound' };
+  if (scene.outCold.has(n.id)) return { spot: home, label: 'lying senseless' };
   const fire = onFireDuty(scene, n);
   if (fire) return fire;
   if (onTheProwl(scene, n)) return { spot: 'prowl', label: 'out late, for some reason' };
@@ -284,6 +286,7 @@ export function moveTownsfolk(scene: Scene) {
   for (const a of [...scene.actors]) {
     if (a.kind !== 'npc' || a.ally) continue;
     const n = scene.g.w.npcs[a.id];
+    if (isOutCold(scene, a.id)) continue; // lying senseless where they fell
     if (firefight(scene, a, n)) continue;
     if (prowl(scene, a, n)) continue;
     if (tendLamp(scene, a, n)) continue;

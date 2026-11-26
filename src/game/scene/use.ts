@@ -12,6 +12,9 @@ import { shiftHere, workShift } from '../careers.ts';
 import { burnable, burningAt, beatFlames, fillPail, throwWater } from './fire.ts';
 import { playerToggle } from './lamps.ts';
 import { propWords } from './props.ts';
+import { doMove, movesOn } from './moves.ts';
+import { examine, search } from './perceive.ts';
+import { ACTIONS } from '../skills.ts';
 import type { PropKind } from './props.ts';
 import type { Scene } from '../scene.ts';
 
@@ -22,6 +25,8 @@ export interface UseOption {
   why?: string;
   /** Ask before doing it (it's serious). */
   confirm?: string;
+  /** Which heading it sits under: talk, hands, crime. */
+  group?: 'talk' | 'hands' | 'crime';
   run: () => void;
 }
 
@@ -48,11 +53,12 @@ function drink(scene: Scene, from: string) {
   scene.g.say(`You drink from the ${from}. Cold, and good.${healed ? ' (+1 HP)' : ''}`);
 }
 
-const look = (scene: Scene, x: number, y: number, words?: string): UseOption => ({
-  key: 'look',
-  label: 'Look',
-  run: () => void scene.g.say(words ?? scene.describe(x, y) ?? 'Nothing more to see.'),
+const look = (scene: Scene, x: number, y: number, _words?: string): UseOption => ({
+  key: 'examine',
+  label: 'Examine',
+  run: () => examine(scene, x, y),
 });
+const rummage = (scene: Scene, x: number, y: number): UseOption => ({ key: 'search', label: 'Search it', run: () => search(scene, x, y) });
 
 /** Set it alight — the fire module does the work; this only offers it, and asks first. */
 function burnOption(scene: Scene, x: number, y: number): UseOption | undefined {
@@ -75,7 +81,7 @@ function personAt(scene: Scene, x: number, y: number): Usable | undefined {
   const g = scene.g;
   const n = g.w.npcs[a.id];
   if (!n) return undefined;
-  const opts: UseOption[] = [{ key: 'talk', label: `Talk to ${n.name}`, run: () => void (scene.opening = { talk: n.id }) }];
+  const opts: UseOption[] = [{ key: 'talk', label: `Talk to ${n.name}`, run: () => void (scene.opening = { talk: n.id }) }, { key: 'examine', label: `Examine ${n.name}`, run: () => examine(scene, x, y) }];
   if (a.ally) {
     opts.push({ key: 'swap', label: 'Swap places', run: () => scene.move(x - scene.px, y - scene.py) });
     return { x, y, name: n.name, options: opts };
@@ -86,11 +92,25 @@ function personAt(scene: Scene, x: number, y: number): Usable | undefined {
     const s = shiftHere(g, undefined);
     if (s) opts.push({ key: 'shift', label: s.label, why: s.why, run: () => workShift(g) });
   }
+  for (const o of opts) o.group ??= 'talk';
+  for (const mv of movesOn(scene, a)) {
+    if (mv === 'knockout') opts.push({ key: 'knockout', group: 'crime', label: `Knock ${n.name} out (from behind)`, confirm: `Knock ${n.name} out? If anyone sees, it's assault. Better if they're asleep, busy, or it's dark.`, run: () => doMove(scene, a, 'knockout') });
+    else opts.push({ key: mv, group: 'hands', label: `${ACTIONS[mv].name} ${n.name}`, run: () => doMove(scene, a, mv) });
+  }
   if (!n.traits.includes('child')) {
-    opts.push({ key: 'pickpocket', label: `Pick ${n.name}'s pocket`, confirm: `Pick ${n.name}'s pocket? If you're seen, it's a crime — and they may feel it.`, run: () => scene.pickpocket(n.id) });
-    opts.push({ key: 'attack', label: `Attack ${n.name}…`, confirm: `Attack ${n.name}? They'll fight back. Anyone who sees will remember it; if you kill them, it's murder.`, run: () => scene.attackPerson(n.id) });
+    opts.push({ key: 'pickpocket', group: 'crime', label: `Pick ${n.name}'s pocket`, confirm: `Pick ${n.name}'s pocket? If you're seen, it's a crime — and they may feel it.`, run: () => scene.pickpocket(n.id) });
+    opts.push({ key: 'attack', group: 'crime', label: `Attack ${n.name}…`, confirm: `Attack ${n.name}? They'll fight back. Anyone who sees will remember it; if you kill them, it's murder.`, run: () => scene.attackPerson(n.id) });
   }
   return { x, y, name: n.name, options: opts };
+}
+
+/** A foe beside you: strike, or one of the moves you know. */
+function foeAt(scene: Scene, x: number, y: number): Usable | undefined {
+  const a = scene.actorAt(x, y);
+  if (!a || a.kind !== 'monster') return undefined;
+  const opts: UseOption[] = [{ key: 'strike', group: 'hands', label: `Strike ${a.name}`, run: () => scene.move(x - scene.px, y - scene.py) }];
+  for (const mv of movesOn(scene, a)) opts.push({ key: mv, group: 'hands', label: `${ACTIONS[mv].name}${mv === 'shove' ? ' it back' : ''} — ${ACTIONS[mv].about.split(/[.:]/)[0].toLowerCase()}`, run: () => doMove(scene, a, mv) });
+  return { x, y, name: a.name, options: opts };
 }
 
 /** Everything you could do with what's at (x, y), if anything. */
@@ -98,7 +118,7 @@ export function usableAt(scene: Scene, x: number, y: number): Usable | undefined
   const g = scene.g;
   const w = g.w;
   if (!scene.grid.inside(x, y)) return undefined;
-  const person = personAt(scene, x, y);
+  const person = personAt(scene, x, y) ?? foeAt(scene, x, y);
   if (person) return person;
   const i = scene.grid.idx(x, y);
   const tile = scene.grid.get(x, y);
@@ -186,6 +206,7 @@ export function usableAt(scene: Scene, x: number, y: number): Usable | undefined
         break;
     }
     if (SIT.has(prop.kind)) add({ key: 'sit', label: `Sit a while`, run: () => sitAWhile(scene, prop.kind === 'table' ? 'bench by the table' : prop.kind) });
+    if (prop.kind !== 'lamp' && prop.kind !== 'flowerbed') add(rummage(scene, x, y));
     add(burnOption(scene, x, y));
     add(look(scene, x, y, words));
     return at(name);
@@ -330,7 +351,7 @@ export function useTarget(scene: Scene): Usable | undefined {
   spots.push({ x: scene.px, y: scene.py });
   for (const p of spots) {
     const a = scene.actorAt(p.x, p.y);
-    if (a && a.kind !== 'npc') continue;
+    if (a?.ally) continue;
     const u = usableAt(scene, p.x, p.y);
     if (u) return u;
   }

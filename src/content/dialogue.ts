@@ -12,8 +12,8 @@ import { feudsOf, is, knownNews, living, otherSide, partnerIn, romanceOf } from 
 import { requests } from './requests.ts';
 import { seasonOf } from './rules/calendar.ts';
 
-type Voice = 'proud' | 'kind' | 'gossip' | 'brave' | 'desperate' | 'plain' | 'child';
-const voiceOf = (n: NPC): Voice =>
+export type Voice = 'proud' | 'kind' | 'gossip' | 'brave' | 'desperate' | 'plain' | 'child';
+export const voiceOf = (n: NPC): Voice =>
   n.traits.includes('child') ? 'child' : ((['proud', 'kind', 'gossip', 'brave', 'desperate'] as const).find((t) => n.traits.includes(t)) ?? 'plain');
 
 const GREET: Record<Voice, [string[], string[], string[]]> = {

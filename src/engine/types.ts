@@ -98,6 +98,12 @@ export interface Player {
   home?: string; // a village where you've settled
   titles: string[]; // what people have come to call you
   bounty?: Record<string, number>; // fines owed, by village
+  /** How practised you are at each skill (experience points; see game/skills.ts). */
+  skills?: Record<string, number>;
+  /** Actions you've learned beyond the ones everyone knows. */
+  known?: string[];
+  /** Ways you've already approached someone today (charm, flatter…), as "npc:way" → day. */
+  approached?: Record<string, number>;
   /** A torch in your hand: lit or not, and how many minutes it has left. Spares are goods.torch. */
   torch?: { lit: boolean; left: number };
   /** What each person has already told you, by topic key — so they don't say it twice. */
@@ -145,6 +151,7 @@ export interface MapMemory {
   lampsAt?: number; // when they were last looked at (world minutes)
   ash?: Record<string, number>; // towns: cells where something burned, and the day
   scorched?: Record<string, number>; // towns: field cells burned black, and the day
+  found?: number[]; // things found hidden in or behind props, by cell
 }
 
 export interface NewsItem {

@@ -5,6 +5,9 @@
 import { accusation, confess } from '../content/arson.ts';
 import { lifeTopics, newsLine, workTopic } from '../content/dialogue.ts';
 import { doJob, jobsFor } from './jobs.ts';
+import { approach, wayChoices } from './approach.ts';
+import type { Way } from './approach.ts';
+import { ACTIONS, learn, teachable } from './skills.ts';
 import { careerChoices, careerOf, hire, moreCareerChoices, quit, reportQuest, takeApprentice, takeQuest, transfer, workShift } from './careers.ts';
 import { firebugActive, keepFirebugSecret, motive, tellOnFirebug } from '../content/firebug.ts';
 import { dilemmaChoices, resolveDilemma } from '../content/dilemmas.ts';
@@ -140,11 +143,19 @@ export function askAbout(g: Game, npc: NPC, about: string) {
   answer(g, npc, key);
 }
 
+/** Talking a different way (charm, flatter, lean on them…): the list of ways, while it's open. */
+const waysOpen = new Set<string>();
+
 export function choicesFor(g: Game, npc: NPC): Choice[] {
   const w = g.w;
   const p = w.player;
   const out: Choice[] = [];
   const add = (key: string, label: string, enabled = true) => out.push({ key, label, enabled });
+  if (waysOpen.has(npc.id)) {
+    for (const c of wayChoices(g, npc)) add(c.key, c.label, c.enabled);
+    add('ways:back', '(Back)');
+    return out;
+  }
 
   if (is(npc, 'bandit')) {
     const standing = p.outlaw ?? 0;
@@ -231,6 +242,8 @@ export function choicesFor(g: Game, npc: NPC): Choice[] {
   if (is(npc, 'kindled') && w.flags[`known:${npc.id}`]) add('confront', p.goods[`token:${npc.id}`] ? '[Show them the ember token]' : '"I saw you at the Old Stones."');
   // Asking: one answer at a time; greyed out once you've heard all they have to say.
   for (const a of askChoices(g, npc)) add(a.key, a.label, a.enabled);
+  if (!is(npc, 'bandit')) add('ways:open', '(Speak to them differently…)');
+  for (const t of teachable(w, npc)) add(`learn:${t.action}`, `"Could you teach me to ${ACTIONS[t.action].name.toLowerCase()}?" [${t.price} gold, an afternoon${p.gold < t.price ? ' — not enough gold' : npc.opinion < 0 ? ` — ${npc.name} won't` : ''}]`, p.gold >= t.price && npc.opinion >= 0);
   if (npc.role === 'smith' && w.player.location === npc.location) add('trade', '"Show me your wares."');
   if (npc.role === 'innkeeper' && w.player.location === npc.location) add('trade', '"I need a bed."');
   if (!npc.traits.includes('child') && p.companion !== npc.id) add('attack', '[Attack them]');
@@ -244,6 +257,7 @@ function wrap(g: Game, npc: NPC, lines: string[], extra: Partial<Conversation> =
 
 export function startConversation(g: Game, id: string): Conversation {
   const npc = g.w.npcs[id];
+  waysOpen.delete(id);
   return wrap(g, npc, g.perform(() => talkTo(g, npc)));
 }
 
@@ -255,6 +269,17 @@ export function choose(g: Game, id: string, key: string): Conversation {
   let attack: string | undefined;
   let ended = false;
   const lines = g.perform(() => {
+    if (key === 'ways:open') return void waysOpen.add(npc.id);
+    if (key === 'ways:back') return void waysOpen.delete(npc.id);
+    if (key.startsWith('way:')) {
+      waysOpen.delete(npc.id);
+      return approach(g, npc, key.slice(4) as Way);
+    }
+    if (key.startsWith('learn:')) {
+      const t = teachable(w, npc).find((x) => x.action === key.slice(6));
+      if (t) learn(g, npc, t.action, t.price);
+      return;
+    }
     if (key.startsWith('dl:')) {
       ended = true;
       return g.say(...resolveDilemma(w, npc, key.slice(3)));

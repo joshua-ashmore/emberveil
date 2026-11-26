@@ -10,7 +10,7 @@ import { dawnHour, duskHour } from '../content/rules/calendar.ts';
 import type { Scene } from '../game/scene.ts';
 import { bar, h } from './dom.ts';
 import { closeModal, modalKey, modalOpen, openModal } from './modal.ts';
-import { confirmBurn, showUse, showActions, showBag, showChronicle, showConversation, showDigest, showHelp, showJournal, showShop, showWorldMap } from './panels.ts';
+import { confirmBurn, showSkills, showUse, showActions, showBag, showChronicle, showConversation, showDigest, showHelp, showJournal, showShop, showWorldMap } from './panels.ts';
 import type { Ctx } from './panels.ts';
 import { showDev } from './dev.ts';
 import { showCreation } from './create.ts';
@@ -587,6 +587,7 @@ function refresh() {
     button(`Nearby${wanting ? ' !' : ''} (${seen})`, 'Who and what is in sight (V)', toggleNearby),
     button('Journal', 'Tasks, people and the chronicle (J)', () => showJournal(ctx)),
     button('Pack', 'Eat, use feverwort (I)', () => showBag(ctx)),
+    button('Skills', 'What you\'re good at, and what you can do (K)', () => showSkills(ctx)),
     button('Map', 'The region — travel (M)', () => showWorldMap(ctx)),
     ...(scene && (scene.kind === 'town' || scene.kind === 'interior') ? [button('Go to', 'Walk to a place in town (G)', showGoTo)] : []),
     button('Rest', 'Sleep until dawn', () => command('rest')),
@@ -789,7 +790,7 @@ document.addEventListener('keydown', (e) => {
     scene.prompt = undefined;
     return log(['You stay where you are.']);
   }
-  const panels: Record<string, () => void> = { v: toggleNearby, n: showNote, g: showGoTo, j: () => showJournal(ctx), i: () => showBag(ctx), m: () => showWorldMap(ctx), '?': showHelp, o: showSettings, '`': () => showDev(ctx) };
+  const panels: Record<string, () => void> = { k: () => showSkills(ctx), v: toggleNearby, n: showNote, g: showGoTo, j: () => showJournal(ctx), i: () => showBag(ctx), m: () => showWorldMap(ctx), '?': showHelp, o: showSettings, '`': () => showDev(ctx) };
   if (panels[key]) {
     e.preventDefault();
     return panels[key]();

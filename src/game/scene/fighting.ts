@@ -8,12 +8,14 @@ import { defeat } from '../combat.ts';
 import { commitCrime } from '../crime.ts';
 import { gain } from '../gear.ts';
 import { cap } from './util.ts';
+import { stunned } from './moves.ts';
 import type { Scene, Actor } from '../scene.ts';
 
 export function attack(scene: Scene, m: Actor) {
   const w = scene.g.w;
   const p = w.player;
-  const dmg = Math.max(1, scene.g.rng.int(p.attack - 2, p.attack + 2));
+  const dmg = Math.max(1, scene.g.rng.int(p.attack - 2, p.attack + 2)) + (m.dazed ? 3 : 0);
+  m.dazed = false;
   m.hp -= dmg;
   m.awake = true;
   // Someone you've turned on always gets the chance to beg before the killing blow.
@@ -100,6 +102,7 @@ export function monstersAct(scene: Scene): boolean {
       continue;
     }
     if (!m.awake || d < 0) continue;
+    if (stunned(scene, m)) continue; // held fast, or picking itself up
     // The wounded may run: a gap opens, and you choose whether to chase.
     if (m.spec?.flees && m.hp <= m.maxHp * m.spec.flees) {
       const away = DIRS.map(([dx, dy]) => ({ x: m.x + dx, y: m.y + dy })).find((p) => field[scene.grid.idx(p.x, p.y)] > d && scene.free(p.x, p.y));

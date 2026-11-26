@@ -79,7 +79,7 @@ export function openShop(g: Game, kind: ShopKind): Shop | undefined {
     if (!smith || hour < 7 || hour >= 19 || w.flags[`burned:${loc.id}:g`] !== undefined) return undefined;
     const rank = rankIn(w, 'smithy', loc.id);
     const discount = smith.opinion >= 30 || rank >= 1;
-    const cut = rank >= 3 ? 0.5 : discount ? 0.75 : 1;
+    const cut = (rank >= 3 ? 0.5 : discount ? 0.75 : 1) * (w.flags[`fooled:${smith.id}`] === w.day ? 0.85 : 1);
     const items: ShopItem[] = smithStock(w).map((it) => {
       const price = Math.round(it.value * 1.6 * cut * (w.flags.oreDeal === 'highmoor' ? 1.15 : 1));
       const why = p.gold < price ? 'Not enough gold' : undefined;

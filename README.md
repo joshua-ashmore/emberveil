@@ -212,6 +212,28 @@ longhouse and smokehouse…), the same every visit.
   question gets one answer; ask again for the next. Once you've heard all they know, the question greys
   out ("nothing you haven't heard") until something new happens. Someone who came looking for you, or
   whose trouble can't wait, tells you straight out. Typed: `ask edda news`.
+- **Skills and actions** (`src/game/skills.ts`, K for the panel). Nine skills grow as you use them:
+  persuasion, intimidation, deception, charm, athletics, sleight of hand, stealth, perception, survival.
+  Everyone can shove, pick a pocket, persuade, intimidate, examine and search; the rest are taught, for a
+  price and an afternoon — the captain or a guard teaches grappling and disarming, the urchin how to trip a
+  man and knock him cold, the innkeeper charm and flattery, the peddler how to lie and grease a palm, the
+  hunter how to search properly. Ask them in conversation.
+- **Ways of talking** (`src/game/approach.ts`): "Speak to them differently…" — reason, be warm, flatter,
+  lean on them, lie, offer coin. People take each their own way: the proud lap up flattery and bristle at
+  threats; the kind warm to warmth; the brave respect a straight argument and see through praise; the
+  desperate fold to menace and take any coin; children believe anything. Persuaded, someone trusts you
+  more for the day (enough, perhaps, to travel with you or take you on); threatened, they tell you what
+  they know — and remember it; lied to and catching you, they won't forget. Once a day per way per person.
+- **Hands** (`src/game/scene/moves.ts`): in the E menu, grouped — with your hands (shove anyone; in a
+  fight grapple a foe so it can't strike, trip it so your next blow lands harder, disarm the armed) and
+  against the law (pick a pocket, knock someone out from behind for an hour, attack).
+- **Examine and search** (`src/game/scene/perceive.ts`): Examine replaces Look; a sharper eye sees more —
+  how old a thing is, who's been at it, a token under someone's shirt, smoke on someone's sleeves — and
+  spots what's hidden. Search a woodpile, a crate, a hollow log: coins, a torch, feverwort, or things worth
+  keeping (rope, nails, flint, cloth, scrap iron). Rummaging by someone's house, seen, is theft.
+- **Tales travel** (`src/content/tales.ts`): once a deed is the talk of one village it travels to the
+  next within a week, fainter and taller with each telling — so a hero is greeted warmly where they've
+  never been, and a murderer finds doors shut.
 - **Rumours are real information.** People who were there know what happened; they tell their friends;
   the peddler carries news between villages. You hear what the people around you know — by asking, on
   arrival, or by **overhearing** two people chatting near you.

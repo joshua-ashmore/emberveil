@@ -65,6 +65,10 @@ export interface Actor {
   carrying?: boolean; // raiders: running off with loot
   ally?: boolean; // your companion
   bucket?: boolean; // fighting a fire: carrying water to it
+  held?: number; // grappled: turns before they break free
+  prone?: number; // tripped: turns before they're up
+  dazed?: boolean; // tripped or stunned: your next blow lands harder
+  disarmed?: boolean; // their weapon knocked away: they hit softer
   citizen?: boolean; // a townsperson you've turned on: they can beg for mercy
   yielded?: boolean;
 }
@@ -164,6 +168,8 @@ export class Scene {
   heard: sight.Heard[] = [];
   /** When each loud thing was last mentioned in the log, by actor id. */
   announced = new Map<string, number>();
+  /** People knocked senseless, and the world-minute they come round. */
+  outCold = new Map<string, number>();
   /** The way you last moved (or tried to): what E uses first. */
   facing?: [number, number];
   /** World time at the last turn on the map, to notice hours that passed without turns. */
@@ -693,8 +699,8 @@ export class Scene {
     const u = use.usableAt(this, x, y);
     if (!u) return;
     const name = u.name.replace(/^the /, 'The ').replace(/^./, (c) => c.toUpperCase());
-    const what = u.options.filter((o) => o.key !== 'look').slice(0, 3).map((o) => o.label.replace(/…$/, '').toLowerCase());
-    this.g.say(`${name}. (E: ${what.length ? what.join(', ') : 'look'}.)`);
+    const what = u.options.filter((o) => o.key !== 'examine').slice(0, 3).map((o) => o.label.replace(/…$/, '').toLowerCase());
+    this.g.say(`${name}. (E: ${what.length ? what.join(', ') : 'examine'}.)`);
   }
 
   /** What E would use now, and the things you can do with it. */
