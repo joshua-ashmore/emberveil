@@ -3,6 +3,7 @@
 import type { PickupKind } from '../../engine/map.ts';
 import { feudsOf, is, living, otherSide, partnerIn, romanceOf } from '../../engine/world.ts';
 import { foodPriceAt } from '../standing.ts';
+import { dayOfSeason, seasonOf } from '../../content/rules/calendar.ts';
 import { feelingWord } from '../conversation.ts';
 import { cap, hash, NEIGHBOURS8, WALLS, bar, CRITTER_NAMES } from './util.ts';
 import { whoInside } from './buildings.ts';
@@ -179,7 +180,9 @@ export function terrain(scene: Scene, x: number, y: number): Cell {
     return { ch: c, tone: 'bold' }; // stairs
   }
   if (scene.kind === 'interior') return terrainInside(scene, x, y);
-  if (c === 'R') return { ch: '╱', tone: 'faint' };
+  const season = seasonOf(scene.g.w.day);
+  const deep = dayOfSeason(scene.g.w.day) > 4; // a few days in before the season shows
+  if (c === 'R') return season === 'winter' && deep ? { ch: '░', tone: 'ink' } : { ch: '╱', tone: 'faint' }; // snow on the roofs
   if (scene.kind === 'wild') {
     switch (c) {
       case '^':
@@ -212,14 +215,23 @@ export function terrain(scene: Scene, x: number, y: number): Cell {
     case ':':
       return { ch: scene.isExit(x, y) ? '◇' : '·', tone: 'mid' };
     case ' ':
+      if (season === 'winter' && deep && h % 3 !== 2) return { ch: h % 7 === 0 ? '∙' : '·', tone: h % 2 ? 'mid' : 'faint' }; // snow lying
       if (scene.g.w.weather === 'snow' && h % 5 === 0) return { ch: '·', tone: 'faint' };
+      if (season === 'spring' && h % 19 === 0) return { ch: '•', tone: h % 2 ? 'ember' : 'mid' }; // flowers in the grass
+      if (season === 'autumn' && deep && h % 13 === 0) return { ch: ',', tone: 'ember' }; // fallen leaves
       return { ch: h % 17 === 0 ? "'" : h % 17 === 1 ? ',' : ' ', tone: 'faint' };
     case 'T':
+      if (season === 'autumn' && deep && h % 3 !== 0) return { ch: h % 3 === 1 ? '♣' : '♠', tone: h % 2 ? 'ember' : 'mid' }; // turning
+      if (season === 'winter' && deep && h % 3 !== 0) return { ch: '♣', tone: 'mid' }; // bare and frosted
       return { ch: h % 3 === 0 ? '♠' : '♣', tone: 'ink' };
     case '~':
+      if (season === 'winter' && deep && scene.kind === 'town') return { ch: h % 3 ? '─' : ' ', tone: 'faint' }; // iced over
       return { ch: h % 3 === 0 ? '~' : '≈', tone: 'mid' };
-    case '"': // crops wither in a famine
-      return loc.food >= 35 ? { ch: '"', tone: 'mid' } : { ch: h % 2 ? ',' : ' ', tone: 'faint' };
+    case '"': // crops wither in a famine; ripen gold in autumn; under snow in winter
+      if (season === 'winter' && deep) return { ch: h % 2 ? '·' : ' ', tone: 'faint' };
+      if (loc.food < 35) return { ch: h % 2 ? ',' : ' ', tone: 'faint' };
+      if (season === 'spring') return { ch: h % 3 ? ',' : '"', tone: 'faint' }; // new shoots
+      return { ch: '"', tone: season === 'autumn' ? 'ember' : 'mid' };
     case 'o':
       return { ch: 'o', tone: 'ink' };
     case '_':

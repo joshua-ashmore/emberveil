@@ -86,6 +86,7 @@ export const economyRules: Rule[] = [
     when: ({ loc }) => loc!.kind === 'village' && loc!.food > 75 && loc!.prosperity > 60,
     fire({ w, loc }) {
       const rs = residents(w, loc!.id);
+      w.flags[`feast:${loc!.id}`] = w.day;
       for (const r of rs) r.mood = clamp(r.mood + 15);
       const fans = rs.filter((r) => r.opinion >= 30);
       news(

@@ -3,6 +3,7 @@
 // input calls move() / wait() / interact() / walkStep().
 // Walking moves the clock a minute per step; the daily simulation runs when midnight passes.
 
+import { dayOfSeason } from '../content/rules/calendar.ts';
 import { burgled } from './standing.ts';
 import { closeLead, leadFor } from '../content/leads.ts';
 import { makeItem } from '../content/items.ts';
@@ -360,10 +361,12 @@ export class Scene {
     return this.g.w.flags[`burned:${this.loc}:${pt}`] !== undefined;
   }
 
-  /** A wedding in the last day, or one about to happen here. */
+  /** A wedding in the last day, or one about to happen; a harvest feast; the fair at each season's turning. */
   get festive(): boolean {
     if (this.kind !== 'town') return false;
     const w = this.g.w;
+    if (w.flags[`feast:${this.loc}`] === w.day) return true;
+    if (dayOfSeason(w.day) === 1 && this.g.here.food >= 30 && this.g.here.safety >= 30) return true;
     const last = w.flags[`wedding:${this.loc}`];
     if (typeof last === 'number' && w.day - last <= 1) return true;
     return w.romances.some((r) => r.stage === 'betrothed' && r.weddingDay! - w.day <= 1 && w.npcs[r.a].home === this.loc);
