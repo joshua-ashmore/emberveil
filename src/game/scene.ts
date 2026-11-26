@@ -31,6 +31,8 @@ import * as look from './scene/look.ts';
 import * as buildings from './scene/buildings.ts';
 import * as interior from './scene/interior.ts';
 import * as props from './scene/props.ts';
+import * as lamps from './scene/lamps.ts';
+import * as fire from './scene/fire.ts';
 
 export type Tone = 'ink' | 'mid' | 'faint' | 'bold' | 'dim' | 'ember';
 export interface Cell {
@@ -58,6 +60,7 @@ export interface Actor {
   goal?: Point; // raiders: what they're after
   carrying?: boolean; // raiders: running off with loot
   ally?: boolean; // your companion
+  bucket?: boolean; // fighting a fire: carrying water to it
   citizen?: boolean; // a townsperson you've turned on: they can beg for mercy
   yielded?: boolean;
 }
@@ -88,6 +91,7 @@ export interface Drawable {
   ch: string;
   tone: Tone;
   kind: 'player' | 'npc' | 'monster' | 'critter' | 'pickup';
+  bucket?: boolean; // carrying a pail of water
 }
 export interface Ambient {
   smoke: Point[];
@@ -95,6 +99,8 @@ export interface Ambient {
   embers: Point[];
   /** Pools of light; `kind` warms them and says where the flame sits (a lamp's is up on its post). */
   lights: Array<Point & { r: number; kind?: 'lamp' | 'lantern' | 'fire' }>;
+  /** Things burning: where, and how fiercely (0–100). */
+  flames?: Array<Point & { heat: number }>;
   /** Indoors: how dark it is away from the lights (0 = broad day). */
   darkness?: number;
 }
@@ -135,6 +141,12 @@ export class Scene {
   chimneys: Record<string, Point> = {};
   /** Lamps, barrels, woodpiles, bushes: what stands about the town, by cell. */
   props = new Map<number, props.Prop>();
+  /** Street lamps burning, by cell. */
+  lit = new Set<number>();
+  /** Whatever's on fire: a prop or a field cell (`c:<cell>`) or a building (`b:<spot>`). */
+  blazes = new Map<string, fire.Blaze>();
+  /** The bell's been rung for a fire. */
+  fireAlarm = false;
   churchyard: Point[] = [];
   up?: Point;
   down?: Point;
@@ -210,6 +222,8 @@ export class Scene {
       buildings.findDoors(this);
       buildings.roofOver(this);
       props.decorate(this);
+      fire.applyBurns(this);
+      lamps.settleLamps(this);
       const n = this.grid.w * this.grid.h;
       this.visible = new Uint8Array(n);
       this.seen = new Uint8Array(n).fill(1); // you know your way around a town
@@ -440,7 +454,10 @@ export class Scene {
 
   resolveRaid(abandoned: boolean) { return raids.resolveRaid(this, abandoned); }
 
-  abandon() { return raids.abandon(this); }
+  abandon() {
+    fire.abandonFires(this);
+    return raids.abandon(this);
+  }
 
   // ---------- Animals ----------
 
@@ -510,8 +527,14 @@ export class Scene {
       this.endTurn(1);
       return;
     }
+    const blaze = this.kind === 'town' && this.grid.inside(nx, ny) ? fire.burningAt(this, nx, ny) : undefined;
+    if (blaze) return fire.beatFlames(this, blaze);
     if (!this.passable(nx, ny)) {
       const prop = this.grid.inside(nx, ny) ? this.props.get(this.grid.idx(nx, ny)) : undefined;
+      if (prop?.kind === 'lamp') {
+        lamps.playerToggle(this, this.grid.idx(nx, ny));
+        return this.endTurn(1);
+      }
       if (prop) return void this.g.say(props.propWords(prop, this));
       this.bump(this.grid.get(nx, ny));
       return;
@@ -606,7 +629,7 @@ export class Scene {
     this.prompt = undefined;
     this.effects = [];
     this.sounds = [];
-    this.endTurn(this.peopled && !this.raid ? 10 : 1);
+    this.endTurn(this.peopled && !this.raid && !this.blazes.size ? 10 : 1);
   }
 
   /** Accept the pending prompt: set out on a road, or pick a lock. */
@@ -628,6 +651,9 @@ export class Scene {
     const name = this.g.w.locations[to].name;
     this.g.say(`The way to ${name} (${e.days} day${e.days === 1 ? '' : 's'}). Press Y or Enter to set out.${this.raid ? ' (The raiders will have the town to themselves.)' : ''}`);
   }
+
+  /** Strike a flint by whatever's beside you. */
+  burn() { return fire.playerBurn(this); }
 
   bump(tile: string) {
     const g = this.g;
@@ -742,6 +768,7 @@ export class Scene {
       if (!this.raidersAct()) return;
       if (!this.monstersAct()) return;
       this.moveTownsfolk();
+      fire.fireTurn(this);
     } else {
       if (this.wild && this.wild.populationKey(this.g.w) !== this.popKey) this.populate();
       this.updateView();

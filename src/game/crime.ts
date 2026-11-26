@@ -10,10 +10,10 @@ import { companionReacts } from './companion.ts';
 import type { Game } from './game.ts';
 import type { Scene } from './scene.ts';
 
-export type CrimeKind = 'trespass' | 'pickpocket' | 'theft' | 'assault' | 'murder';
-export const SEVERITY: Record<CrimeKind, number> = { trespass: 1, pickpocket: 2, theft: 3, assault: 5, murder: 10 };
-const PAST: Record<CrimeKind, string> = { trespass: 'broke into a house', pickpocket: 'picked the pocket of', theft: 'stole from', assault: 'attacked', murder: 'killed' };
-const SAW: Record<CrimeKind, string> = { trespass: 'breaking into a house', pickpocket: 'picking the pocket of', theft: 'stealing from', assault: 'attacking', murder: 'killing' };
+export type CrimeKind = 'trespass' | 'pickpocket' | 'theft' | 'assault' | 'arson' | 'murder';
+export const SEVERITY: Record<CrimeKind, number> = { trespass: 1, pickpocket: 2, theft: 3, assault: 5, arson: 7, murder: 10 };
+const PAST: Record<CrimeKind, string> = { trespass: 'broke into a house', pickpocket: 'picked the pocket of', theft: 'stole from', assault: 'attacked', arson: 'set fire to', murder: 'killed' };
+const SAW: Record<CrimeKind, string> = { trespass: 'breaking into a house', pickpocket: 'picking the pocket of', theft: 'stealing from', assault: 'attacking', arson: 'setting fire to', murder: 'killing' };
 
 /** Everyone awake who can see a spot. Night shortens sight; the sleeping see nothing. */
 export function witnesses(scene: Scene, at: Point, exclude: string[] = []): NPC[] {
@@ -51,7 +51,7 @@ export function commitCrime(g: Game, scene: Scene, kind: CrimeKind, victim?: NPC
   const seen = [...new Set([...witnesses(scene, { x: scene.px, y: scene.py }, unseeing), ...alsoSaw])].filter((n) => n.alive);
   if (!seen.length) return false;
   const sev = SEVERITY[kind];
-  const whom = victim && kind !== 'trespass' ? ` ${victim.name}` : '';
+  const whom = kind === 'arson' ? (victim ? ` ${victim.name}'s house` : ' the town') : victim && kind !== 'trespass' ? ` ${victim.name}` : '';
   const id = `crime:${kind}:${victim?.id ?? 'x'}:${w.day}`;
   for (const n of seen) remember(w, n, { weight: -Math.min(40, (n === victim ? 6 : 3) * sev), text: `you ${PAST[kind]}${whom}`, id });
   const place = w.locations[scene.loc];
@@ -68,6 +68,6 @@ export function commitCrime(g: Game, scene: Scene, kind: CrimeKind, victim?: NPC
     (p.bounty ??= {})[scene.loc] = (p.bounty[scene.loc] ?? 0) + sev * 8;
     g.say(`✦ ${seen[0].name} saw you. There's a fine of ${p.bounty[scene.loc]} gold on your head in ${place.name} — ${law.name} will want a word.`);
   } else g.say(`✦ ${seen[0].name} saw you.`);
-  if (kind === 'murder' || kind === 'assault') record(w, `You ${PAST[kind]}${whom}, and were seen.`);
+  if (kind === 'murder' || kind === 'assault' || kind === 'arson') record(w, `You ${PAST[kind]}${whom}, and were seen.`);
   return true;
 }

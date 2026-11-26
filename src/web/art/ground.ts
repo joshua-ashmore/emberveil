@@ -124,6 +124,16 @@ function crops(s: Season, ok: boolean, v: number): HTMLCanvasElement {
   });
 }
 
+/** A field cell burned to black stubble. */
+function scorched(v: number): HTMLCanvasElement {
+  return sprite(`scorched:${v % 4}`, (p) => {
+    p.rect(0, 0, 16, 16, C.soil0);
+    for (let y = 1; y < 16; y += 4) p.rect(0, y + 2, 16, 1, C.ink);
+    for (let i = 0; i < 14; i++) p.px(Math.floor(noise(v, i, 11) * 16), Math.floor(noise(v, i, 12) * 16), i % 4 ? C.stone0 : C.stone1);
+    p.px(Math.floor(noise(v, 3, 13) * 16), Math.floor(noise(v, 4, 13) * 16), C.ember);
+  });
+}
+
 function fence(m: string, s: Season): HTMLCanvasElement {
   return sprite(`fence:${m}:${s}`, (p) => {
     p.ctx.drawImage(grass(s, 4), 0, 0);
@@ -833,7 +843,8 @@ export function artCell(scene: Scene, x: number, y: number, c: Cell, frame: numb
       out.push({ img: tree(c.ch === '♠' ? 'pine' : 'oak', s, v), dy: -8 });
       return out;
     case '"':
-      base(crops(s, scene.g.here.food >= 35, v % 3));
+      if (scene.g.w.maps[scene.loc]?.scorched?.[i] !== undefined) base(scorched(v));
+      else base(crops(s, scene.g.here.food >= 35, v % 3));
       propOn(scene, i, s, out);
       return out;
     case '-':
@@ -882,8 +893,7 @@ function underEave(scene: Scene, x: number, y: number): boolean {
 function propOn(scene: Scene, i: number, s: Season, out: Layer[]) {
   const prop = scene.props.get(i);
   if (!prop) return;
-  const dark = scene.hour < 7 || scene.hour >= 18;
-  out.push({ img: propArt(prop.kind, prop.v, s, prop.kind === 'lamp' && dark), dy: -8 });
+  out.push({ img: propArt(prop.kind, prop.v, s, prop.kind === 'lamp' && scene.lit.has(i)), dy: -8 });
 }
 
 function interiorCell(scene: Scene, x: number, y: number, c: Cell, raw: string, v: number, out: Layer[]): Layer[] {

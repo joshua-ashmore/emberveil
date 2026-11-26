@@ -16,7 +16,7 @@ export type PropKind =
   | 'lamp' | 'signpost' | 'bench' | 'noticeboard' | 'barrel' | 'crates' | 'sacks' | 'woodpile' | 'chopblock'
   | 'haystack' | 'cart' | 'trough' | 'flowerbed' | 'pots' | 'herbs' | 'washing' | 'loomframe' | 'hides'
   | 'anvil' | 'quench' | 'nets' | 'fishrack' | 'dummy' | 'weapons' | 'banner' | 'keg' | 'table' | 'millsacks'
-  | 'bush' | 'flowers' | 'stump' | 'stones' | 'scarecrow' | 'birdbath';
+  | 'bush' | 'flowers' | 'stump' | 'stones' | 'scarecrow' | 'birdbath' | 'ash';
 
 export interface Prop {
   kind: PropKind;
@@ -24,7 +24,7 @@ export interface Prop {
 }
 
 /** Walk over these; everything else is in the way. */
-const FLAT = new Set<PropKind>(['flowers', 'flowerbed', 'herbs']);
+const FLAT = new Set<PropKind>(['flowers', 'flowerbed', 'herbs', 'ash']);
 export const solidProp = (p: Prop | undefined) => !!p && !FLAT.has(p.kind);
 
 /** What each trade leaves about its door. */
@@ -80,9 +80,10 @@ const NAMES: Record<PropKind, string> = {
   stones: 'A few stones.',
   scarecrow: 'A scarecrow in an old coat.',
   birdbath: 'A stone birdbath.',
+  ash: 'Ash and charred wood. Something burned here.',
 };
 export const propWords = (p: Prop, scene: Scene) => {
-  if (p.kind === 'lamp') return scene.hour >= 18 || scene.hour < 7 ? 'A street lamp, burning.' : NAMES.lamp;
+  if (p.kind === 'lamp') return scene.lit.has(lampIndex(scene, p)) ? 'A street lamp, burning. (Walk into it to put it out.)' : 'A street lamp, unlit. (Walk into it to light it.)';
   return NAMES[p.kind];
 };
 
@@ -91,7 +92,7 @@ export const PROP_GLYPH: Record<PropKind, string> = {
   lamp: '¡', signpost: '¶', bench: '┬', noticeboard: '▤', barrel: '◘', crates: '▪', sacks: '▪', woodpile: '≡', chopblock: '▫',
   haystack: '⌂', cart: 'ö', trough: '▬', flowerbed: '*', pots: '◦', herbs: '"', washing: '╥', loomframe: '╥', hides: '╥',
   anvil: '▼', quench: '▬', nets: '#', fishrack: '╥', dummy: '¥', weapons: '¦', banner: '¶', keg: '◘', table: '┬', millsacks: '▪',
-  bush: '♣', flowers: '*', stump: '°', stones: '°', scarecrow: '¥', birdbath: 'Ŷ',
+  bush: '♣', flowers: '*', stump: '°', stones: '°', scarecrow: '¥', birdbath: 'Ŷ', ash: ',',
 };
 
 export function decorate(scene: Scene) {
@@ -244,9 +245,11 @@ export function decorate(scene: Scene) {
   }
 }
 
-/** Lamps lit from dusk to dawn. */
+const lampIndex = (scene: Scene, p: Prop) => [...scene.props].find(([, q]) => q === p)?.[0] ?? -1;
+
+/** The lamps that are lit. */
 export function lampLights(scene: Scene): Array<Point & { r: number; kind: 'lamp' }> {
   const out: Array<Point & { r: number; kind: 'lamp' }> = [];
-  for (const [i, p] of scene.props) if (p.kind === 'lamp') out.push({ x: i % scene.grid.w, y: Math.floor(i / scene.grid.w), r: 3.4, kind: 'lamp' });
+  for (const [i, p] of scene.props) if (p.kind === 'lamp' && scene.lit.has(i)) out.push({ x: i % scene.grid.w, y: Math.floor(i / scene.grid.w), r: 3.4, kind: 'lamp' });
   return out;
 }

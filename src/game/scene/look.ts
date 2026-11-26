@@ -10,6 +10,7 @@ import { whoInside } from './buildings.ts';
 import { ambientInside, describeInside, terrainInside } from './interior.ts';
 import type { Scene, Actor, Cell, Drawable, Ambient, Tone } from '../scene.ts';
 import { PROP_GLYPH, lampLights, propWords } from './props.ts';
+import { burningAt, flames } from './fire.ts';
 
 /** Words for whatever is at (x, y) — and, where the simulation explains it, why it is that way. */
 export function describe(scene: Scene, x: number, y: number, tileOverride?: string): string | undefined {
@@ -39,6 +40,8 @@ export function describe(scene: Scene, x: number, y: number, tileOverride?: stri
       const n = w.npcs[grave.npc];
       return `Here lies ${n.name}, ${n.role} — ${n.causeOfDeath}. Day ${grave.day}.`;
     }
+    const blaze = scene.kind === 'town' ? burningAt(scene, x, y) : undefined;
+    if (blaze) return `${blaze.pt ? cap(scene.town!.buildings[blaze.pt]) : 'It'} is on fire${blaze.heat > 70 ? ' — and burning fiercely' : ''}! (Walk into it to beat at the flames.)`;
     const prop = scene.props.get(scene.grid.idx(x, y));
     if (prop) return propWords(prop, scene);
     if (scene.churchyard.some((p) => p.x === x && p.y === y)) return 'The churchyard.';
@@ -204,9 +207,10 @@ export function terrain(scene: Scene, x: number, y: number): Cell {
     return { ch: h % 3 ? '▒' : '░', tone: 'faint' };
   }
   if (scene.graveAt(x, y)) return { ch: '†', tone: 'ink' };
+  if (scene.kind === 'town' && burningAt(scene, x, y) && (!scene.cellBuilding.has(scene.grid.idx(x, y)) || hash(x, y) % 3 === 0)) return { ch: '▲', tone: 'ember' };
   const prop = scene.props.get(scene.grid.idx(x, y));
   if (prop) {
-    if (prop.kind === 'lamp') return { ch: PROP_GLYPH.lamp, tone: scene.hour >= 18 || scene.hour < 7 ? 'ember' : 'ink' };
+    if (prop.kind === 'lamp') return { ch: PROP_GLYPH.lamp, tone: scene.lit.has(scene.grid.idx(x, y)) ? 'ember' : 'ink' };
     if ((prop.kind === 'flowers' || prop.kind === 'flowerbed') && season === 'winter') return { ch: '·', tone: 'faint' };
     return { ch: PROP_GLYPH[prop.kind], tone: prop.kind === 'flowers' || prop.kind === 'flowerbed' ? 'ember' : prop.kind === 'bush' ? 'mid' : 'ink' };
   }
@@ -237,6 +241,7 @@ export function terrain(scene: Scene, x: number, y: number): Cell {
       if (season === 'winter' && deep && scene.kind === 'town') return { ch: h % 3 ? '─' : ' ', tone: 'faint' }; // iced over
       return { ch: h % 3 === 0 ? '~' : '≈', tone: 'mid' };
     case '"': // crops wither in a famine; ripen gold in autumn; under snow in winter
+      if (scene.g.w.maps[scene.loc]?.scorched?.[scene.grid.idx(x, y)] !== undefined) return { ch: '.', tone: 'faint' };
       if (season === 'winter' && deep) return { ch: h % 2 ? '·' : ' ', tone: 'faint' };
       if (loc.food < 35) return { ch: h % 2 ? ',' : ' ', tone: 'faint' };
       if (season === 'spring') return { ch: h % 3 ? ',' : '"', tone: 'faint' }; // new shoots
@@ -279,7 +284,7 @@ export function drawables(scene: Scene): Drawable[] {
   });
   for (const a of scene.actors) {
     if (!lit(a.x, a.y)) continue;
-    out.push({ id: a.id, x: a.x, y: a.y, ch: a.glyph, tone: a.kind === 'monster' && a.awake && !a.fled ? 'ember' : 'bold', kind: a.kind });
+    out.push({ id: a.id, x: a.x, y: a.y, ch: a.glyph, tone: a.kind === 'monster' && a.awake && !a.fled ? 'ember' : 'bold', kind: a.kind, bucket: a.bucket || undefined });
   }
   out.push({ id: '@', x: scene.px, y: scene.py, ch: '@', tone: 'bold', kind: 'player' });
   return out;
@@ -327,6 +332,14 @@ export function ambient(scene: Scene): Ambient {
         if (c === 'o' || (c === 'S' && (x + y) % 2 === 0)) out.lights.push({ x, y, r: 2.6, kind: 'lantern' });
       });
     if (outdoorsDark) out.lights.push(...lampLights(scene));
+    if (scene.blazes.size) {
+      out.flames = flames(scene);
+      for (const f of out.flames) {
+        if (hash(f.x, f.y) % 2 === 0) out.smoke.push({ x: f.x, y: f.y - 1 });
+        if (f.heat > 30) out.sparks.push(f);
+      }
+      for (const b of scene.blazes.values()) out.lights.push({ x: b.x, y: b.y, r: 2 + b.heat / 18, kind: 'fire' });
+    }
   }
   if (scene.kind === 'wild' && scene.hostiles.length) {
     scene.grid.cells.forEach((c, i) => {

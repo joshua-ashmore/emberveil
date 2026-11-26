@@ -127,6 +127,10 @@ export interface MapMemory {
   killed?: string[]; // also gathered pickups ("pick:3")
   level?: number;
   key?: string; // population key the killed list belongs to (wild places)
+  lamps?: string; // towns: the street lamps lit, as cell indices
+  lampsAt?: number; // when they were last looked at (world minutes)
+  ash?: Record<string, number>; // towns: cells where something burned, and the day
+  scorched?: Record<string, number>; // towns: field cells burned black, and the day
 }
 
 export interface NewsItem {

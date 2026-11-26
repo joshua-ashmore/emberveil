@@ -493,6 +493,17 @@ export class MapView {
         const px = Math.round(X - cw / 2 + art.dx * k);
         const py = Math.round(Y - ch / 2 + art.dy * k);
         ctx.drawImage(art.img, px, py, art.w * k, art.h * k);
+        if (d.bucket) {
+          // A pail of water, swinging at their side.
+          const bx = Math.round(X + cw * 0.22);
+          const by = Math.round(Y + ch * 0.05 + (this.still ? 0 : Math.sin(t / 120) * k));
+          ctx.fillStyle = '#4a2e1c';
+          ctx.fillRect(bx, by, 4 * k, 4 * k);
+          ctx.fillStyle = '#8e5e3a';
+          ctx.fillRect(bx + k, by + k, 2 * k, 3 * k);
+          ctx.fillStyle = '#7ab8db';
+          ctx.fillRect(bx + k, by, 2 * k, k);
+        }
         const flash = this.flashes.get(d.id);
         if (flash !== undefined) {
           const f = (t - flash) / FLASH_MS;
@@ -506,6 +517,26 @@ export class MapView {
       ctx.fillRect(X - cw * 0.45, Y - ch * 0.45, cw * 0.9, ch * 0.9);
       ctx.fillStyle = this.palette[d.tone];
       this.glyph(ctx, d.ch, X, Y, d.tone === 'bold' || d.tone === 'ember');
+    }
+
+    // Fire: tongues of flame leaping from whatever's burning.
+    for (const [i, f] of (this.air.flames ?? []).entries()) {
+      const a = this.art ? cw / ART : cw / 16;
+      const tongues = 3 + Math.floor(f.heat / 25);
+      for (let k = 0; k < tongues; k++) {
+        const seed = rand(i * 13 + k * 7 + f.x);
+        const flick = this.still ? 0.8 : 0.65 + 0.35 * Math.abs(Math.sin(t / (70 + seed * 60) + seed * 9));
+        const h = Math.max(3, Math.round(((0.25 + (f.heat / 100) * 0.85) * ch * flick) / a));
+        const x0 = Math.round((this.sx(f.x) + (0.12 + seed * 0.7) * cw) / a) * a;
+        const y0 = Math.round((this.sy(f.y) + ch * 0.92) / a) * a;
+        for (let j = 0; j < h; j++) {
+          const u = j / h;
+          const w = u < 0.4 ? 3 : u < 0.75 ? 2 : 1;
+          ctx.fillStyle = u < 0.3 ? '#e2673c' : u < 0.65 ? '#f08a4b' : u < 0.9 ? '#f7c25c' : '#fff1b8';
+          const sway = this.still ? 0 : Math.round(Math.sin(t / 110 + seed * 7 + j * 0.5) * u * 1.5);
+          ctx.fillRect(x0 + (sway - Math.floor(w / 2)) * a, y0 - j * a, w * a, a);
+        }
+      }
     }
 
     // Smoke and sparks.

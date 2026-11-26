@@ -198,6 +198,18 @@ longhouse and smokehouse…), the same every visit.
   the fence) can snap. Anyone awake who sees you is a witness: they remember, the story spreads, and in a
   village a fine goes on your head — shops refuse you and the captain (or elder) comes for you: pay, serve
   three days, or resist. The beaten beg for mercy; killing is murder.
+- **Fire** (`src/game/scene/fire.ts`). Press **F** (or Enter → Set fire…, or type `burn`) beside a haystack,
+  a woodpile, a cart, a field of ripe wheat or the wall of a house, and strike a flint — it asks first.
+  Fire grows, leaps to whatever's beside it, and burns it: things to ash (for a dozen days), fields to black
+  stubble (and the town's food with them), a house to a shell (rebuilt in time, if the town can afford it).
+  Rain damps it down and nothing catches in a downpour. When the bell rings the town turns out: the able
+  run to the well, the river, a trough or a water butt and throw pails on the flames; children and the old
+  stand back and watch. Walk into flames to beat at them yourself. Seen setting it, it's arson — a big
+  fine, and a family burned out of their home won't forget. Leave town mid-blaze and the big fires take
+  what they were taking.
+- **Street lamps** (`src/game/scene/lamps.ts`): each town has a lamplighter who goes round at dusk lighting
+  them and at dawn putting them out; lose the lamplighter and the lamps stay however they were left. Walk
+  into a lamp to light or snuff it — putting the town's lamps out after dark gets you told off.
 - **Companion.** Ask someone who trusts you to travel with you. They follow, fight beside you, comment on
   what happens and judge what you do — hurt their family and they leave. Walk into them to swap places.
   If they fall, they're buried at home.

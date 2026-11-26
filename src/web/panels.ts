@@ -9,6 +9,7 @@ import type { Conversation, ShopKind } from '../game/conversation.ts';
 import type { Game } from '../game/game.ts';
 import { drink, equip, unequip } from '../game/gear.ts';
 import { openShop } from '../game/shop.ts';
+import { burnTarget } from '../game/scene/fire.ts';
 import { itemStats } from '../content/items.ts';
 import { chronicleText, writeChronicle } from '../content/chronicle.ts';
 import { SHARDS, veilWords } from '../content/rules/veil.ts';
@@ -396,6 +397,7 @@ export function showHelp() {
     ['Doing', [
       ['Walk into…', 'people to talk, stalls, forge or counter to trade, enemies to fight'],
       ['E', 'Use what’s next to you'],
+      ['F', 'Strike a flint: set fire to what’s beside you (asks first)'],
       ['Enter', 'Actions: talk, trade, pick a pocket, or worse'],
       ['/', 'Type a command (try “help” there)'],
       ['Y / N', 'Answer a prompt'],
@@ -473,6 +475,8 @@ export function showActions(ctx: Ctx, typeCommand: () => void, extra: Array<[str
       })]);
       items.push([`Attack ${n.name}…`, then(() => confirmAttack(ctx, a.id))]);
     }
+    const fuel = burnTarget(scene);
+    if (fuel) items.push([`Set fire to ${fuel.name}…`, then(() => confirmBurn(ctx))]);
     items.push(['Use what’s next to me', then(() => {
       ctx.log(g.perform(() => scene.interact()));
       ctx.after();
@@ -572,6 +576,34 @@ export function showChronicle(ctx: Ctx) {
 }
 
 /** Violence is a choice you make deliberately. */
+/** Strike a flint — once you're sure. */
+export function confirmBurn(ctx: Ctx) {
+  const g = ctx.game();
+  const scene = g.getScene();
+  const fuel = scene && burnTarget(scene);
+  if (!scene || !fuel) {
+    ctx.log(['There\'s nothing beside you that would burn. (Stand next to a haystack, a woodpile, a field or a wall.)']);
+    return;
+  }
+  openModal(
+    [
+      h('h2', { text: `Set fire to ${fuel.name}?` }),
+      h('p', { class: 'p-sub', text: `Fire spreads to whatever's beside it. ${fuel.pt ? 'Left to burn, a house burns to a shell. ' : ''}If anyone sees you, it's arson — the worst crime short of murder.` }),
+      h(
+        'div',
+        { class: 'p-actions' },
+        h('button', { class: 'act', 'data-choice': true, onclick: () => {
+          closeModal();
+          ctx.log(g.perform(() => scene.burn()));
+          ctx.after();
+        } }, 'Strike the flint'),
+        closeButton('No'),
+      ),
+    ],
+    { label: `Set fire to ${fuel.name}?` },
+  );
+}
+
 export function confirmAttack(ctx: Ctx, id: string) {
   const g = ctx.game();
   const n = g.w.npcs[id];

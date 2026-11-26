@@ -10,6 +10,16 @@ import { plural, breakCamp, onMap } from './shared.ts';
 
 export const wildsCommands: Command[] = [
   {
+    verbs: ['burn', 'torch', 'ignite'],
+    usage: 'burn',
+    help: 'Strike a flint and set fire to whatever is beside you (in a town, on the map).',
+    run(g) {
+      const scene = g.mapMode ? g.getScene() : undefined;
+      if (!scene) return g.say('Burn what? (Walk up beside it on the map first.)');
+      scene.burn();
+    },
+  },
+  {
     verbs: ['hunt'],
     usage: 'hunt',
     help: 'Hunt wolves in the wilds (1 day).',

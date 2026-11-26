@@ -8,7 +8,7 @@ import { Game } from '../game/game.ts';
 import type { Scene } from '../game/scene.ts';
 import { bar, h } from './dom.ts';
 import { closeModal, modalKey, modalOpen, openModal } from './modal.ts';
-import { showActions, showBag, showChronicle, showConversation, showDigest, showHelp, showJournal, showShop, showWorldMap } from './panels.ts';
+import { confirmBurn, showActions, showBag, showChronicle, showConversation, showDigest, showHelp, showJournal, showShop, showWorldMap } from './panels.ts';
 import type { Ctx } from './panels.ts';
 import { showDev } from './dev.ts';
 import { showCreation } from './create.ts';
@@ -463,7 +463,7 @@ function refresh() {
       crowd: awake.length >= 2 ? awake.length : 0,
       anvil: inside && scene.plan?.kind === 'forge' && awake.some((a) => w.npcs[a.id].role === 'smith'),
       fireNear:
-        [...air.sparks, ...air.embers].some((f) => Math.abs(f.x - scene.px) + Math.abs(f.y - scene.py) <= 8) ||
+        [...air.sparks, ...air.embers, ...(air.flames ?? [])].some((f) => Math.abs(f.x - scene.px) + Math.abs(f.y - scene.py) <= 8) ||
         (inside && !!scene.plan?.lights.some((l) => (l.kind === 'hearth' || l.kind === 'forge') && Math.abs(l.x - scene.px) + Math.abs(l.y - scene.py) <= 7)),
     });
   } else {
@@ -656,6 +656,7 @@ document.addEventListener('keydown', (e) => {
     return act(() => scene.move(m[0], m[1]));
   }
   if (key === 'e') return act(() => scene.interact());
+  if (key === 'f') return confirmBurn(ctx);
   if (key === ' ' || key === '.') {
     e.preventDefault();
     act(() => scene.wait());

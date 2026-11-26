@@ -321,6 +321,13 @@ const DRAW: Record<PropKind, (p: Pix, v: number, s: Season, lit: boolean) => voi
     p.rect(4, T - 7, 8, 1, C.soil1), p.rect(6, T - 9, 4, 2, C.soil1); // a hat
     snowcap(p, s, 4, T - 8, 8);
   },
+  ash: (p, v) => {
+    // What's left: a black smudge, charred sticks, a wisp of grey.
+    p.oval(8, T + 10, 6, 3.5, 'rgba(20,14,18,0.75)');
+    p.oval(8, T + 10, 4, 2.2, C.stone0);
+    p.rect(4 + (v % 3), T + 9, 6, 1, C.ink), p.rect(6, T + 11, 5, 1, C.wood0);
+    p.px(5, T + 10, C.stone2), p.px(10, T + 9, C.stone2), p.px(8, T + 11, C.ember);
+  },
   birdbath: (p, _v, s) => {
     shadow(p, 8, 4);
     p.rect(7, T + 5, 2, 7, C.stone2);

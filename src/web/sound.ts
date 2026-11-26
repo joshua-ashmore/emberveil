@@ -315,6 +315,10 @@ export class Sound {
   play(name: string) {
     if (!this.enabled || !this.ctx) return;
     switch (name) {
+      case 'splash':
+        this.burst(700, 0.09, 0.22);
+        this.burst(2400, 0.04, 0.12);
+        break;
       case 'bell':
         for (const [mult, g] of [[1, 0.18], [2, 0.08], [2.76, 0.06], [5.4, 0.03]] as const) this.tone(196 * mult, g, 3.5);
         break;

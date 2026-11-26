@@ -72,9 +72,9 @@ export function companionReacts(g: Game, scene: Scene | undefined, kind: CrimeKi
     if (g.rng.chance(0.5)) companionSays(g, scene, '"Ha. Needs must."');
     return;
   }
-  const cost = { trespass: 3, pickpocket: 5, theft: 8, assault: 15, murder: 30 }[kind];
-  remember(g.w, c, { weight: -cost, text: `you ${kind === 'murder' ? 'killed' : kind === 'assault' ? 'attacked' : 'robbed'} ${victim?.name ?? 'someone'} in front of me`, id: `seen:${kind}:${victim?.id ?? 'x'}:${g.w.day}` });
-  companionSays(g, scene, kind === 'murder' ? '"What have you done?"' : petty ? '"I didn\'t see that. I didn\'t."' : '"Stop! This isn\'t who I thought you were."');
+  const cost = { trespass: 3, pickpocket: 5, theft: 8, assault: 15, arson: 20, murder: 30 }[kind];
+  remember(g.w, c, { weight: -cost, text: kind === 'arson' ? 'you set a fire in front of me' : `you ${kind === 'murder' ? 'killed' : kind === 'assault' ? 'attacked' : 'robbed'} ${victim?.name ?? 'someone'} in front of me`, id: `seen:${kind}:${victim?.id ?? 'x'}:${g.w.day}` });
+  companionSays(g, scene, kind === 'arson' ? '"Are you mad? Put it out!"' : kind === 'murder' ? '"What have you done?"' : petty ? '"I didn\'t see that. I didn\'t."' : '"Stop! This isn\'t who I thought you were."');
   if (c.opinion < 5) dismiss(g, '"I can\'t follow you any more. I\'m going home."');
 }
 

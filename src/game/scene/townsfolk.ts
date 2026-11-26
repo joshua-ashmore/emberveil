@@ -10,6 +10,8 @@ import { patrolling } from '../standing.ts';
 import { initial, manhattan, WORK } from './util.ts';
 import { emergeAll, goIn, roofOver, wantBuilding } from './buildings.ts';
 import type { Scene, Actor } from '../scene.ts';
+import { nextLamp, onRounds, tendLamp } from './lamps.ts';
+import { firefight, onFireDuty } from './fire.ts';
 
 export function homeOf(scene: Scene, n: NPC): string {
   const t = scene.town!;
@@ -63,6 +65,10 @@ export function activity(scene: Scene, n: NPC): { spot: string; label: string } 
   if (scene.panicUntil > scene.turnNo) return { spot: home, label: 'running home in fear' };
   if (is(n, 'sick')) return { spot: home, label: 'in bed with a fever' };
   if (is(n, 'injured')) return { spot: home, label: 'resting a wound' };
+  const fire = onFireDuty(scene, n);
+  if (fire) return fire;
+  const rounds = onRounds(scene, n);
+  if (rounds) return { spot: 'lamps', label: rounds === 'light' ? 'lighting the street lamps' : 'putting out the street lamps' };
   // After a crime, the watch walks the town by night, from one open spot to the next.
   if ((n.role === 'captain' || n.role === 'guard') && patrolling(w, scene.loc) && (h >= 20 || h < 2)) {
     const beat = ['w', 'm', 'y', 's', 'p', 'f', 'l'].filter(has);
@@ -150,6 +156,8 @@ const areas = new WeakMap<Scene, Map<string, Point[]>>();
 export function spotFor(scene: Scene, pt: string, n: NPC): Point {
   const t = scene.town!;
   const fallback = scene.points[t.spawn];
+  if (pt === 'lamps') return nextLamp(scene, n) ?? scene.doorFronts[scene.homeOf(n)] ?? fallback;
+  if (pt === 'fire' || pt === 'watch-fire') return fallback; // moved by firefight()
   if (indoorSpot(scene, pt)) return scene.points[pt] ?? fallback;
   let cache = areas.get(scene);
   if (!cache) areas.set(scene, (cache = new Map()));
@@ -260,6 +268,8 @@ export function moveTownsfolk(scene: Scene) {
   for (const a of [...scene.actors]) {
     if (a.kind !== 'npc' || a.ally) continue;
     const n = scene.g.w.npcs[a.id];
+    if (firefight(scene, a, n)) continue;
+    if (tendLamp(scene, a, n)) continue;
     // Heading indoors: make for the door, and through it.
     const pt = wantBuilding(scene, n);
     if (pt && a.x === scene.doors[pt].x && a.y === scene.doors[pt].y) {
