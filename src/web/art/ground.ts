@@ -4,6 +4,7 @@
 
 import type { Cell, Scene } from '../../game/scene.ts';
 import { seasonOf } from '../../content/rules/calendar.ts';
+import { kindOf } from '../../game/scene/buildings.ts';
 import { C, Pix, mix, noise, sprite } from './pixels.ts';
 
 export interface Layer {
@@ -241,8 +242,8 @@ function rows(scene: Scene, pt: string): { top: number; bottom: number } {
   return b;
 }
 
-function facade(style: number, door: boolean, window: boolean, left: boolean, right: boolean, s: Season): HTMLCanvasElement {
-  return sprite(`facade:${style}:${door}:${window}:${left}:${right}:${s}`, (p) => {
+function facade(style: number, door: boolean, window: boolean, left: boolean, right: boolean, s: Season, lit = false): HTMLCanvasElement {
+  return sprite(`facade:${style}:${door}:${window}:${left}:${right}:${s}:${lit}`, (p) => {
     const [a, b] = ROOFS[style];
     // The eave: the roof's lower edge overhangs the wall.
     p.rect(0, 0, 16, 3, s === 'winter' ? C.snow : a);
@@ -264,8 +265,8 @@ function facade(style: number, door: boolean, window: boolean, left: boolean, ri
       p.px(9, 11, C.gold);
     } else if (window) {
       p.rect(5, 7, 6, 5, C.timber);
-      p.rect(6, 8, 4, 3, C.sky);
-      p.px(7, 8, C.white);
+      p.rect(6, 8, 4, 3, lit ? C.flame : C.sky);
+      p.px(7, 8, lit ? C.glow : C.white);
       p.rect(8, 8, 1, 3, C.timber);
       p.rect(5, 12, 6, 1, C.wood3);
     }
@@ -288,6 +289,57 @@ function sideDoor(d: Dir): HTMLCanvasElement {
     if (d === 'e') (p.rect(11, 4, 5, 8, C.wood1), p.rect(12, 5, 4, 6, C.ink), p.rect(9, 4, 2, 8, C.stone3));
     if (d === 'w') (p.rect(0, 4, 5, 8, C.wood1), p.rect(0, 5, 4, 6, C.ink), p.rect(5, 4, 2, 8, C.stone3));
   });
+}
+
+/** What hangs over the door, so you can tell the inn from the forge at a glance. */
+const SIGNS: Partial<Record<string, (p: Pix) => void>> = {
+  inn: (p) => (p.rect(3, 8, 4, 4, C.wheat), p.rect(3, 8, 4, 1, C.white), p.rect(7, 9, 1, 2, C.wood3)), // a tankard
+  forge: (p) => (p.rect(2, 9, 6, 2, C.stone3), p.rect(4, 11, 2, 1, C.stone2), p.px(2, 8, C.stone4)), // an anvil
+  healer: (p) => (p.rect(4, 8, 2, 4, C.moss3), p.rect(3, 9, 4, 2, C.moss3), p.px(4, 8, C.moss4)), // a green cross
+  hall: (p) => (p.rect(3, 8, 4, 4, C.red), p.px(4, 12, C.red), p.px(5, 12, C.red), p.px(4, 9, C.gold), p.px(5, 10, C.gold)), // a banner
+  guardhouse: (p) => (p.rect(3, 8, 4, 3, C.navy), p.rect(4, 11, 2, 1, C.navy), p.rect(4, 8, 2, 3, C.stone3)), // a shield
+  mill: (p) => (p.rect(4, 8, 2, 4, C.straw), p.px(3, 8, C.wheat), p.px(6, 8, C.wheat), p.px(3, 9, C.wheat), p.px(6, 9, C.wheat)), // a sheaf
+  weaver: (p) => (p.rect(3, 9, 4, 2, C.rose), p.rect(3, 8, 4, 1, C.wood2), p.rect(3, 11, 4, 1, C.wood2)), // a spool
+  hunter: (p) => (p.px(3, 8, C.cream), p.px(6, 8, C.cream), p.rect(3, 9, 1, 2, C.cream), p.rect(6, 9, 1, 2, C.cream), p.rect(4, 10, 2, 2, C.soil3)), // antlers
+  smokehouse: (p) => (p.rect(3, 9, 4, 2, C.stone3), p.px(7, 8, C.stone3), p.px(7, 11, C.stone3), p.px(3, 9, C.ink)), // a fish
+};
+const sign = (kind: string) =>
+  sprite(`sign:${kind}`, (p) => {
+    p.rect(0, 4, 8, 1, C.wood0); // the bracket under the eave
+    p.px(1, 5, C.stone1), p.px(8, 5, C.stone1);
+    p.rect(1, 6, 8, 7, C.wood1);
+    p.rect(2, 7, 6, 5, C.wood2);
+    SIGNS[kind]?.(p);
+  });
+const lantern = (lit: boolean) =>
+  sprite(`lantern:${lit}`, (p) => {
+    p.rect(12, 1, 1, 13, C.wood0), p.rect(10, 1, 3, 1, C.wood0);
+    p.rect(9, 2, 3, 4, C.ink), p.rect(10, 3, 1, 2, lit ? C.glow : C.stone2), p.px(10, 6, C.ink);
+  });
+
+/** Is anyone home with a lamp lit? Evenings and nights, where someone's in. */
+export function lamplit(scene: Scene, pt: string): boolean {
+  const h = scene.hour;
+  if (scene.kind !== 'town' || scene.burned(pt) || !(h < 7 || h >= 18) || (h >= 23 && pt !== 'i') || (h < 5 && pt !== 'i')) return false;
+  return pt === 'i' || [...scene.indoors.values()].includes(pt) || scene.g.w.player.inside === pt;
+}
+
+const frontWindow = (x: number, y: number, door: boolean, left: boolean, right: boolean) => !door && (x + y) % 3 === 0 && !left && !right;
+
+/** The windows glowing in the dark, for the renderer to let the light through. */
+export function litWindows(scene: Scene): Array<{ x: number; y: number }> {
+  const out: Array<{ x: number; y: number }> = [];
+  const g = scene.grid;
+  for (const [pt, cells] of Object.entries(scene.buildings)) {
+    if (!lamplit(scene, pt)) continue;
+    for (const i of cells) {
+      const x = i % g.w;
+      const y = Math.floor(i / g.w);
+      const inB = (dx: number, dy: number) => cells.has(g.idx(x + dx, y + dy)) && g.inside(x + dx, y + dy);
+      if (!inB(0, 1) && frontWindow(x, y, g.get(x, y) === '+', !inB(-1, 0), !inB(1, 0))) out.push({ x, y });
+    }
+  }
+  return out;
 }
 
 function ruin(v: number): HTMLCanvasElement {
@@ -605,7 +657,9 @@ export function artCell(scene: Scene, x: number, y: number, c: Cell, frame: numb
     if (!inB(0, 1)) {
       // The front wall, facing you.
       const door = raw === '+';
-      base(facade(style, door, !door && (x + y) % 3 === 0 && !left && !right, left, right, s));
+      base(facade(style, door, frontWindow(x, y, door, left, right), left, right, s, lamplit(scene, pt)));
+      // A sign beside the front door, for the trades.
+      if (!door && at(-1, 0) === '+' && !right && SIGNS[kindOf(scene, pt)]) base(sign(kindOf(scene, pt)));
       return out;
     }
     // Roof: far slope, ridge, near slope down to the eaves over the front wall.
@@ -670,8 +724,9 @@ export function artCell(scene: Scene, x: number, y: number, c: Cell, frame: numb
     const m = mask((dx, dy) => PATHISH.has(at(dx, dy)) || /[0-9]/.test(at(dx, dy)) || !g.inside(x + dx, y + dy));
     const cobble = scene.kind === 'town' && [-1, 0, 1].every((dy) => [-1, 0, 1].every((dx) => PATHISH.has(at(dx, dy)) || at(dx, dy) === ' '));
     base(path(m, cobble && noise(x, y, 4) < 0.9 && m === '1111', s));
-    if (raw === 'o') base(well());
-    if (raw === 'S') base(stall(c.ch === '■'));
+    const dark = scene.hour < 7 || scene.hour >= 18;
+    if (raw === 'o') (base(well()), base(lantern(dark)));
+    if (raw === 'S') (base(stall(c.ch === '■')), (x + y) % 2 === 0 && base(lantern(dark)));
     return out;
   }
   base(grass(s, v));
@@ -753,5 +808,76 @@ function interiorCell(scene: Scene, x: number, y: number, c: Cell, raw: string, 
       base(againstWall(raw, wallBeside(), c.ch === '☼' || raw === 'F'));
       break;
   }
+  return out;
+}
+
+// ---------------------------------------------------------------- the gallery
+
+/** Every piece of ground, building and furniture, named and grouped — for the sprite gallery. */
+export function groundSprites(): Array<{ group: string; name: string; img: HTMLCanvasElement }> {
+  const out: Array<{ group: string; name: string; img: HTMLCanvasElement }> = [];
+  const add = (group: string, name: string, img: HTMLCanvasElement) => out.push({ group, name, img });
+  const seasons: Season[] = ['spring', 'summer', 'autumn', 'winter'];
+  const masks = ['0000', '1010', '0101', '1111', '0110', '0011', '1001', '1100', '1110', '0111', '1011', '1101'];
+  for (const s of seasons) for (let v = 0; v < 3; v++) add('Grass', `${s} ${v}`, grass(s, v));
+  for (const m of masks) add('Paths', m, path(m, false, 'summer'));
+  add('Paths', 'cobbles', path('1111', true, 'summer'));
+  add('Paths', 'winter', path('1111', false, 'winter'));
+  for (const m of masks) add('Water', m, water(m, 0, false));
+  for (let f = 0; f < 3; f++) add('Water', `frame ${f}`, water('1111', f, false));
+  add('Water', 'ice', water('1111', 0, true));
+  for (const s of seasons) add('Crops', s, crops(s, true, 0));
+  add('Crops', 'withered', crops('summer', false, 0));
+  for (const m of masks) add('Fences', m, fence(m, 'summer'));
+  add('Rock', 'top', rock(false));
+  add('Rock', 'face', rock(true));
+  for (const k of ['oak', 'pine'] as const) for (const s of seasons) add('Trees', `${k} ${s}`, tree(k, s, 1));
+  for (let st = 0; st < 3; st++) {
+    for (const part of ['far', 'ridge', 'near'] as const) add('Roofs', `style ${st} ${part}`, roof(st, part, part === 'far', false, false, 'summer'));
+    add('Roofs', `style ${st} winter`, roof(st, 'near', false, false, false, 'winter'));
+    add('Walls', `style ${st} door`, facade(st, true, false, false, false, 'summer'));
+    add('Walls', `style ${st} window`, facade(st, false, true, false, false, 'summer'));
+    add('Walls', `style ${st} lit`, facade(st, false, true, false, false, 'summer', true));
+    add('Walls', `style ${st} corner`, facade(st, false, false, true, false, 'summer'));
+  }
+  add('Walls', 'chimney', chimney('summer'));
+  for (const d of ['n', 'e', 'w'] as Dir[]) add('Walls', `side door ${d}`, sideDoor(d));
+  for (const k of Object.keys(SIGNS)) add('Signs', k, sign(k));
+  add('Town', 'well', well());
+  add('Town', 'lantern', lantern(false));
+  add('Town', 'lantern lit', lantern(true));
+  add('Town', 'stall', stall(true));
+  add('Town', 'empty stall', stall(false));
+  add('Town', 'grave', grave());
+  add('Town', 'ruin', ruin(2));
+  add('Wilds', 'tent', tent());
+  add('Wilds', 'campfire', campfire(true));
+  add('Wilds', 'cold fire', campfire(false));
+  add('Wilds', 'palisade', palisade());
+  add('Dungeon', 'floor', dungeonFloor(1));
+  add('Dungeon', 'wall', dungeonWall(false));
+  add('Dungeon', 'wall face', dungeonWall(true));
+  add('Dungeon', 'bones', bones());
+  add('Dungeon', 'stairs down', stairs(true));
+  add('Dungeon', 'stairs up', stairs(false));
+  add('Indoors', 'boards', boards(1));
+  add('Indoors', 'wall', innerWall(false));
+  add('Indoors', 'wall face', innerWall(true));
+  for (const m of ['0000', '1111', '0110']) add('Indoors', `rug ${m}`, rug(m, C.red));
+  const dirs: Dir[] = ['n', 'e', 's', 'w'];
+  for (const d of dirs) add('Indoors', `window ${d}`, windowPane(d, true));
+  for (const d of dirs) add('Indoors', `door ${d}`, innerDoor(d));
+  for (const d of dirs) add('Furniture', `bed ${d}`, bed(d, 1));
+  for (const d of dirs) add('Furniture', `chair ${d}`, chair(d, 1));
+  for (const m of ['0000', '0101', '1010']) add('Furniture', `table ${m}`, table(m, false));
+  add('Furniture', 'desk', table('0000', true));
+  for (const k of ['L', 'H', 'F', 'J']) for (const d of dirs) add('Furniture', `${{ L: 'shelves', H: 'hearth', F: 'forge', J: 'rack' }[k]} ${d}`, againstWall(k, d, true));
+  add('Furniture', 'barrel', barrel());
+  add('Furniture', 'candle', candle(true));
+  add('Furniture', 'counter', counter('0101'));
+  add('Furniture', 'anvil', anvil());
+  add('Furniture', 'millstone', millstone());
+  add('Furniture', 'pew', pew('0101'));
+  add('Furniture', 'straw', straw(1));
   return out;
 }

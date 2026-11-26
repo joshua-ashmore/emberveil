@@ -13,7 +13,9 @@
 
 import type { Ambient, Cell, Drawable, Scene, Tone } from '../game/scene.ts';
 import { artCell } from './art/ground.ts';
-import { artThing } from './art/figures.ts';
+import { artThing, type Face } from './art/figures.ts';
+import { litWindows } from './art/ground.ts';
+import { seasonOf as seasonOfDay } from '../content/rules/calendar.ts';
 import { ART } from './art/pixels.ts';
 
 export interface Metrics {
@@ -37,7 +39,10 @@ const ARMS: Record<string, [boolean, boolean, boolean, boolean]> = {
   '─': [false, true, false, true], '│': [true, false, true, false],
 };
 const DOUBLE = new Set(['═', '║', '╔', '╗', '╚', '╝', '╠', '╣', '╦', '╩', '╬']);
-const TWEEN_MS = 110;
+const TWEEN_MS = 130;
+const STRIDE_MS = 220; // how long a step shows a stride
+const LUNGE_MS = 200;
+const FLASH_MS = 150;
 const rand = (i: number) => {
   const x = Math.sin(i * 12.9898) * 43758.5453;
   return x - Math.floor(x);
@@ -65,7 +70,15 @@ export class MapView {
   private palette!: Palette;
   private still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private widths = new Map<string, number>();
-  private facingLeft = new Map<string, boolean>();
+  private poses = new Map<string, { face: Face; left: boolean; steps: number; t: number }>();
+  private lunges = new Map<string, { dx: number; dy: number; t0: number }>();
+  private flashes = new Map<string, number>();
+  private whites = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+  private cam = { x: 0, y: 0, fx: 0, fy: 0, t0: 0 }; // the camera glides after you
+  private vx = 0; // the view's origin in cells — fractional while the camera glides
+  private vy = 0;
+  private windows: Array<{ x: number; y: number }> = [];
+  private waters: Array<{ x: number; y: number }> = [];
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -74,18 +87,25 @@ export class MapView {
 
   /** Call after every turn: re-read the scene, start any movement tweens, redraw the ground. */
   update(scene: Scene, phase: string, weather: string) {
-    if (scene !== this.scene) this.pos.clear();
+    const fresh = scene !== this.scene;
+    if (fresh) (this.pos.clear(), this.poses.clear());
     this.scene = scene;
     this.phase = scene.kind === 'dungeon' || scene.kind === 'interior' ? 'day' : phase;
     this.weather = weather;
     this.indoors = scene.kind === 'dungeon' || scene.kind === 'interior';
     this.readPalette();
-    this.layout(scene);
     const now = performance.now();
+    const before = { ...this.metrics };
+    this.layout(scene);
+    // The camera glides from where it was, unless you've jumped somewhere new.
+    const { ox, oy } = this.metrics;
+    const was = this.current(this.cam, now);
+    const near = !fresh && Math.abs(ox - before.ox) <= 2 && Math.abs(oy - before.oy) <= 2;
+    this.cam = near && !this.still && (ox !== this.cam.x || oy !== this.cam.y) ? { x: ox, y: oy, fx: was.x, fy: was.y, t0: now } : near && this.cam.t0 ? this.cam : { x: ox, y: oy, fx: ox, fy: oy, t0: 0 };
     const next = scene.drawables();
     for (const d of next) {
       const p = this.pos.get(d.id);
-      if (p && p.x !== d.x) this.facingLeft.set(d.id, d.x < p.x);
+      if (p && (p.x !== d.x || p.y !== d.y)) this.turn(d.id, d.x - p.x, d.y - p.y, now, true);
       if (p && (p.x !== d.x || p.y !== d.y) && Math.abs(p.x - d.x) + Math.abs(p.y - d.y) <= 2 && !this.still) {
         const cur = this.current(p, now);
         this.pos.set(d.id, { x: d.x, y: d.y, fx: cur.x, fy: cur.y, t0: now });
@@ -94,10 +114,55 @@ export class MapView {
     const ids = new Set(next.map((d) => d.id));
     for (const id of this.pos.keys()) if (!ids.has(id)) this.pos.delete(id);
     this.things = next;
+    // Blows: the striker lunges toward whoever they hit, and the one hit flashes.
+    for (const e of scene.effects) {
+      const hit = next.find((d) => d.x === e.x && d.y === e.y && (d.kind === 'player' || d.kind === 'npc' || d.kind === 'monster'));
+      if (hit) this.flashes.set(hit.id, now);
+      const by = e.by ? next.find((d) => d.id === e.by) : undefined;
+      if (by && !this.still) {
+        const dx = Math.sign(e.x - by.x);
+        const dy = Math.sign(e.y - by.y);
+        this.lunges.set(by.id, { dx, dy, t0: now });
+        this.turn(by.id, dx, dy, now, false);
+      }
+    }
     this.air = scene.ambient();
+    this.windows = this.art && scene.kind === 'town' ? litWindows(scene) : [];
     this.speech = [...scene.barks.entries()].filter(([, b]) => b.until >= scene.turnNo).map(([id, b]) => ({ id, text: b.text }));
     this.drawGround(Math.floor(now / 900));
     if (!this.raf) this.raf = requestAnimationFrame((t) => this.frame(t));
+  }
+
+  /** Someone moved (or struck) by dx, dy: face that way; a move is also a stride. */
+  private turn(id: string, dx: number, dy: number, now: number, stride: boolean) {
+    const pose = this.poses.get(id) ?? { face: 'down' as Face, left: false, steps: 0, t: 0 };
+    if (dx !== 0 && Math.abs(dx) >= Math.abs(dy)) (pose.face = dx < 0 ? 'left' : 'right'), (pose.left = dx < 0);
+    else if (dy !== 0) pose.face = dy < 0 ? 'up' : 'down';
+    if (stride) (pose.steps++, (pose.t = now));
+    this.poses.set(id, pose);
+  }
+
+  private poseOf(id: string, t: number) {
+    const p = this.poses.get(id);
+    if (!p) return undefined;
+    return { face: p.face, left: p.left, step: !this.still && t - p.t < STRIDE_MS ? (p.steps % 2 ? 1 : 2) : 0 };
+  }
+
+  /** A picture's silhouette in white, for the flash of a blow. */
+  private white(img: HTMLCanvasElement) {
+    let c = this.whites.get(img);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const x = c.getContext('2d')!;
+      x.drawImage(img, 0, 0);
+      x.globalCompositeOperation = 'source-atop';
+      x.fillStyle = '#fff8e8';
+      x.fillRect(0, 0, c.width, c.height);
+      this.whites.set(img, c);
+    }
+    return c;
   }
 
   private readPalette() {
@@ -135,8 +200,9 @@ export class MapView {
     const { cw, ch, cols, rows } = this.metrics;
     const dpr = window.devicePixelRatio || 1;
     for (const c of [this.canvas, this.ground, this.dark]) {
-      const w = Math.round(cols * cw * dpr);
-      const h = Math.round(rows * ch * dpr);
+      const m = c === this.ground ? 2 : 0; // the ground has a cell's margin all round, for the camera to glide over
+      const w = Math.round((cols + m) * cw * dpr);
+      const h = Math.round((rows + m) * ch * dpr);
       if (c.width !== w || c.height !== h) {
         c.width = w;
         c.height = h;
@@ -150,10 +216,10 @@ export class MapView {
     return this.look === 'art';
   }
   private sx(x: number) {
-    return (x - this.metrics.ox) * this.metrics.cw;
+    return (x - this.vx) * this.metrics.cw;
   }
   private sy(y: number) {
-    return (y - this.metrics.oy) * this.metrics.ch;
+    return (y - this.vy) * this.metrics.ch;
   }
 
   private get font() {
@@ -188,12 +254,17 @@ export class MapView {
     const ctx = this.ground.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = this.art ? '#141026' : this.palette.paper;
-    ctx.fillRect(0, 0, cols * cw, rows * ch);
+    ctx.fillRect(0, 0, (cols + 2) * cw, (rows + 2) * ch);
+    const [vx, vy] = [this.vx, this.vy];
+    this.vx = ox - 1; // drawn a cell wider all round than the view
+    this.vy = oy - 1;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    this.waters = [];
     const lines: Array<{ x: number; y: number; arms: [boolean, boolean, boolean, boolean]; double: boolean; tone: Tone }> = [];
-    for (let y = oy; y < oy + rows; y++) {
-      for (let x = ox; x < ox + cols; x++) {
+    for (let y = oy - 1; y <= oy + rows; y++) {
+      for (let x = ox - 1; x <= ox + cols; x++) {
+        if (!scene.grid.inside(x, y)) continue;
         const c: Cell = scene.ground(x, y);
         const X = this.sx(x);
         const Y = this.sy(y);
@@ -201,6 +272,7 @@ export class MapView {
         const raw = scene.grid.get(x, y);
         if (this.art) {
           if (!scene.seen[scene.grid.idx(x, y)]) continue; // unknown: leave it dark
+          if (raw === '~' && scene.kind !== 'dungeon' && scene.kind !== 'interior') this.waters.push({ x, y });
           const layers = artCell(scene, x, y, c, tick);
           if (layers) {
             ctx.imageSmoothingEnabled = false;
@@ -261,6 +333,8 @@ export class MapView {
     ctx.strokeStyle = this.palette.paper;
     ctx.lineWidth = gap;
     for (const l of lines) if (l.double) arm(l.x, l.y, l.arms, gap * 0.5);
+    this.vx = vx;
+    this.vy = vy;
   }
 
   private current(p: { x: number; y: number; fx: number; fy: number; t0: number }, now: number) {
@@ -278,13 +352,39 @@ export class MapView {
     const ctx = this.ctx;
     const dpr = window.devicePixelRatio || 1;
     if (Math.floor(t / 900) !== this.shimmerTick && !this.still) this.drawGround(Math.floor(t / 900));
+    const cam = this.current(this.cam, t);
+    this.vx = cam.x;
+    this.vy = cam.y;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.ground, 0, 0);
+    ctx.drawImage(this.ground, Math.round((this.metrics.ox - 1 - cam.x) * cw * dpr), Math.round((this.metrics.oy - 1 - cam.y) * ch * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const cx = (x: number) => this.sx(x) + cw / 2;
     const cy = (y: number) => this.sy(y) + ch / 2;
+
+    // Rings on the water: now and then a fish, or every few cells in the rain.
+    if (this.art && this.waters.length && !this.still && !(this.weather === 'snow' && this.scene.kind === 'town')) {
+      const k = cw / ART;
+      const rainy = this.weather === 'rain' || this.weather === 'storm';
+      const n = Math.min(this.waters.length, rainy ? 40 : 4);
+      ctx.fillStyle = '#cfe6f2';
+      for (let i = 0; i < n; i++) {
+        const period = rainy ? 900 : 3400;
+        const cyc = Math.floor((t + i * 977) / period);
+        const ph = ((t + i * 977) % period) / period;
+        const wc = this.waters[Math.floor(rand(cyc * 31 + i) * this.waters.length)];
+        const r = 1 + ph * (rainy ? 4 : 6);
+        ctx.globalAlpha = (1 - ph) * 0.7;
+        const X = this.sx(wc.x) + 8 * k;
+        const Y = this.sy(wc.y) + 8 * k;
+        for (let a = 0; a < 12; a++) {
+          const ang = (a / 12) * Math.PI * 2;
+          ctx.fillRect(Math.round(X + Math.cos(ang) * r * k), Math.round(Y + Math.sin(ang) * r * k * 0.6), k, k);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
 
     // Smouldering ruins.
     for (const [i, e] of this.air.embers.entries()) {
@@ -298,14 +398,28 @@ export class MapView {
     for (const d of this.things) {
       const p = this.pos.get(d.id);
       const at = p ? this.current(p, t) : d;
-      const X = cx(at.x);
-      const Y = cy(at.y);
-      const art = this.art ? artThing(this.scene, d, this.facingLeft.get(d.id) ?? false) : undefined;
+      let X = cx(at.x);
+      let Y = cy(at.y);
+      const lunge = this.lunges.get(d.id);
+      if (lunge) {
+        const k = (t - lunge.t0) / LUNGE_MS;
+        if (k >= 1) this.lunges.delete(d.id);
+        else (X += Math.sin(Math.PI * k) * lunge.dx * cw * 0.35), (Y += Math.sin(Math.PI * k) * lunge.dy * ch * 0.35);
+      }
+      const art = this.art ? artThing(this.scene, d, this.poseOf(d.id, t)) : undefined;
       if (art) {
         const k = cw / ART;
         ctx.imageSmoothingEnabled = false;
         if (d.tone === 'dim') ctx.globalAlpha = 0.5;
-        ctx.drawImage(art.img, X - cw / 2 + art.dx * k, Y - ch / 2 + art.dy * k, art.w * k, art.h * k);
+        const px = Math.round(X - cw / 2 + art.dx * k);
+        const py = Math.round(Y - ch / 2 + art.dy * k);
+        ctx.drawImage(art.img, px, py, art.w * k, art.h * k);
+        const flash = this.flashes.get(d.id);
+        if (flash !== undefined) {
+          const f = (t - flash) / FLASH_MS;
+          if (f >= 1) this.flashes.delete(d.id);
+          else (ctx.globalAlpha = 0.9 * (1 - f)), ctx.drawImage(this.white(art.img), px, py, art.w * k, art.h * k);
+        }
         ctx.globalAlpha = 1;
         continue;
       }
@@ -318,12 +432,24 @@ export class MapView {
     // Smoke and sparks.
     if (!this.still) {
       for (const [i, s] of this.air.smoke.entries()) {
-        for (let k = 0; k < 3; k++) {
-          const ph = (t / 2600 + k / 3 + rand(i * 7 + s.x)) % 1;
+        for (let k = 0; k < (this.art ? 5 : 3); k++) {
+          const ph = (t / 2600 + k / (this.art ? 5 : 3) + rand(i * 7 + s.x)) % 1;
+          const X = cx(s.x) + (Math.sin(ph * 5 + i) * 0.5 + ph * 0.6) * cw;
+          const Y = cy(s.y) - (0.2 + ph * 2.6) * ch;
+          if (this.art) {
+            // Pixel puffs, pale and thinning as they rise; blown sideways in a storm.
+            const a = cw / ART;
+            const size = Math.max(2, Math.round(2 + ph * 4)) * a;
+            const drift = this.weather === 'storm' ? ph * 1.6 * cw : 0;
+            ctx.globalAlpha = (1 - ph) * 0.55;
+            ctx.fillStyle = ph < 0.3 ? '#a9acb6' : '#d4d6da';
+            ctx.fillRect(Math.round((X + drift - size / 2) / a) * a, Math.round((Y - size / 2) / a) * a, size, size);
+            continue;
+          }
           ctx.globalAlpha = (1 - ph) * 0.45;
           ctx.fillStyle = this.palette.mid;
           ctx.beginPath();
-          ctx.arc(cx(s.x) + (Math.sin(ph * 5 + i) * 0.5 + ph * 0.6) * cw, cy(s.y) - (0.2 + ph * 2.6) * ch, cw * (0.14 + ph * 0.22), 0, Math.PI * 2);
+          ctx.arc(X, Y, cw * (0.14 + ph * 0.22), 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -359,6 +485,15 @@ export class MapView {
         dctx.fillStyle = g;
         dctx.fillRect(cx(l.x) - r, cy(l.y) - r, r * 2, r * 2);
       }
+      // Lamplit windows: a small warm square of light each.
+      for (const p of this.windows) {
+        const r = cw * 0.9;
+        const g = dctx.createRadialGradient(cx(p.x), cy(p.y), 0, cx(p.x), cy(p.y), r);
+        g.addColorStop(0, 'rgba(0,0,0,0.95)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        dctx.fillStyle = g;
+        dctx.fillRect(cx(p.x) - r, cy(p.y) - r, r * 2, r * 2);
+      }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(this.dark, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -391,6 +526,55 @@ export class MapView {
     if (!this.still) this.raf = requestAnimationFrame((tt) => this.frame(tt)); // a living map keeps moving
   }
 
+  /** Rain and snow in the pictures: square pixels, and splashes where the rain lands. */
+  private pixelWeather(ctx: CanvasRenderingContext2D, t: number, W: number, H: number) {
+    const k = this.metrics.cw / ART;
+    const w = this.weather;
+    if (w === 'snow') {
+      ctx.fillStyle = '#fbf8ef';
+      for (let i = 0; i < 110; i++) {
+        const big = rand(i + 3) < 0.3;
+        const y = (rand(i + 900) * H + t * (big ? 0.05 : 0.03)) % H;
+        const x = (rand(i) * W + Math.sin(t / 900 + i) * 14 + W) % W;
+        ctx.globalAlpha = big ? 0.95 : 0.7;
+        const s = (big ? 2 : 1) * k;
+        ctx.fillRect(Math.round(x / k) * k, Math.round(y / k) * k, s, s);
+      }
+      ctx.globalAlpha = 1;
+      return;
+    }
+    const storm = w === 'storm';
+    const n = storm ? 170 : 85;
+    const speed = storm ? 1.0 : 0.65;
+    ctx.fillStyle = this.scene?.g.w && seasonOfDay(this.scene.g.w.day) === 'winter' ? '#6f93bb' : '#a9c8e8'; // darker over snow
+    ctx.globalAlpha = 0.6;
+    for (let i = 0; i < n; i++) {
+      const y = (rand(i + 500) * H + t * speed) % H;
+      const x = (((rand(i) * (W + 100) - t * speed * (storm ? 0.45 : 0.2)) % (W + 100)) + W + 100) % (W + 100);
+      const X = Math.round(x / k) * k;
+      const Y = Math.round(y / k) * k;
+      for (let j = 0; j < 4; j++) ctx.fillRect(X - Math.round((j * (storm ? 1 : 0.5)) ) * k, Y + j * k * 1.5, k, k * 1.5);
+    }
+    // Splashes: a little crown of drops on the ground.
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = '#d8e8f4';
+    for (let i = 0; i < (storm ? 50 : 25); i++) {
+      const cyc = Math.floor((t + i * 131) / 260);
+      const ph = ((t + i * 131) % 260) / 260;
+      const X = Math.round((rand(cyc * 7 + i) * W) / k) * k;
+      const Y = Math.round((rand(cyc * 13 + i + 77) * H) / k) * k;
+      const r = Math.round(1 + ph * 2) * k;
+      ctx.fillRect(X - r, Y - k, k, k), ctx.fillRect(X + r, Y - k, k, k), ctx.fillRect(X, Y - r - k, k, k);
+    }
+    ctx.globalAlpha = 1;
+    if (storm && Math.floor(t / 1000) % 11 === 0 && t % 1000 < 90) {
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#eef3f4';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+  }
+
   private drawWeather(ctx: CanvasRenderingContext2D, t: number, W: number, H: number) {
     const w = this.weather;
     if (w === 'fog') {
@@ -411,6 +595,7 @@ export class MapView {
       return;
     }
     if (this.still) return;
+    if (this.art && (w === 'rain' || w === 'storm' || w === 'snow')) return this.pixelWeather(ctx, t, W, H);
     if (w === 'rain' || w === 'storm') {
       const n = w === 'storm' ? 150 : 70;
       const speed = w === 'storm' ? 0.9 : 0.55;

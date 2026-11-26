@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Emberveil sprites</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; padding: 16px; font: 13px/1.4 ui-monospace, Menlo, monospace; background: #141026; color: #e3d5b8; }
+      body[data-bg='grass'] { background: #447f3c; }
+      body[data-bg='light'] { background: #e3d5b8; color: #1b1420; }
+      header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; position: sticky; top: 0; background: inherit; padding: 8px 0; z-index: 1; }
+      h1 { font-size: 18px; margin: 0 12px 0 0; }
+      h2 { font-size: 14px; margin: 20px 0 8px; border-bottom: 1px solid currentColor; opacity: 0.85; }
+      .grid { display: flex; flex-wrap: wrap; gap: 10px; }
+      figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+      canvas { image-rendering: pixelated; outline: 1px dashed rgba(127, 127, 127, 0.35); }
+      figcaption { font-size: 11px; opacity: 0.8; max-width: 96px; text-align: center; }
+      input, select { font: inherit; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Emberveil sprites</h1>
+      <label>Zoom <select id="zoom"><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>
+      <label>Behind <select id="bg"><option value="dark">night</option><option value="grass">grass</option><option value="light">parchment</option></select></label>
+      <input id="filter" placeholder="Filter (e.g. smith, winter, bed)" />
+      <a href="./">Back to the game</a>
+    </header>
+    <main id="gallery"></main>
+    <script type="module" src="gallery.js"></script>
+  </body>
+</html>

@@ -18,7 +18,7 @@ export function showCreation(game: Game, done: () => void) {
     const x = portrait.getContext('2d')!;
     x.clearRect(0, 0, 96, 96);
     x.imageSmoothingEnabled = false;
-    x.drawImage(person(look, {}, false), 0, 0, 96, 96);
+    x.drawImage(person(look, {}, "down"), 0, 0, 96, 96);
   };
   const swatches = (label: string, colours: readonly string[], get: () => number, set: (i: number) => void) => {
     const row = h('div', { class: 'create-row', role: 'radiogroup', 'aria-label': label });

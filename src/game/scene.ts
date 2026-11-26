@@ -78,6 +78,7 @@ export interface Effect {
   y: number;
   text: string;
   kind: 'hit' | 'hurt' | 'heal';
+  by?: string; // who struck the blow ('@' for you), so the picture can lunge
 }
 export interface Drawable {
   id: string;

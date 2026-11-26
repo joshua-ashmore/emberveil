@@ -18,7 +18,7 @@ export function attack(scene: Scene, m: Actor) {
   m.awake = true;
   // Someone you've turned on always gets the chance to beg before the killing blow.
   if (m.citizen && !m.yielded && m.hp <= m.maxHp * 0.25) m.hp = Math.max(1, m.hp);
-  scene.effects.push({ x: m.x, y: m.y, text: `−${dmg}`, kind: 'hit' });
+  scene.effects.push({ x: m.x, y: m.y, text: `−${dmg}`, kind: 'hit', by: '@' });
   scene.sounds.push('hit');
   if (m.hp > 0 && !(m.citizen && m.hp <= m.maxHp * 0.25)) {
     scene.g.say(`You strike ${m.name}. (${dmg})`);
@@ -76,7 +76,7 @@ export function hitPlayer(scene: Scene, m: Actor): boolean {
   const w = scene.g.w;
   const hit = scene.g.rng.int(Math.ceil(m.attack / 2), m.attack);
   w.player.hp -= hit;
-  scene.effects.push({ x: scene.px, y: scene.py, text: `−${hit}`, kind: 'hurt' });
+  scene.effects.push({ x: scene.px, y: scene.py, text: `−${hit}`, kind: 'hurt', by: m.id });
   scene.sounds.push('hurt');
   scene.g.say(`${cap(m.name)} hits you. (${hit})`);
   if (w.player.hp > 0) return true;

@@ -26,7 +26,7 @@ export function companionAct(scene: Scene) {
     foe.hp -= dmg;
     foe.awake = true;
     if (foe.citizen && !foe.yielded && foe.hp <= foe.maxHp * 0.25) foe.hp = Math.max(1, foe.hp);
-    scene.effects.push({ x: foe.x, y: foe.y, text: `−${dmg}`, kind: 'hit' });
+    scene.effects.push({ x: foe.x, y: foe.y, text: `−${dmg}`, kind: 'hit', by: a.id });
     scene.g.say(`${c.name} strikes ${foe.name}. (${dmg})`);
     if (foe.hp <= 0 || (foe.citizen && foe.hp <= foe.maxHp * 0.25)) scene.defeated(foe);
     return;
@@ -46,7 +46,7 @@ export function hitAlly(scene: Scene, m: Actor): boolean {
   if (!a || !c?.fighter || manhattan(m, a) !== 1) return false;
   const hit = scene.g.rng.int(Math.ceil(m.attack / 2), m.attack);
   c.fighter.hp -= hit;
-  scene.effects.push({ x: a.x, y: a.y, text: `−${hit}`, kind: 'hurt' });
+  scene.effects.push({ x: a.x, y: a.y, text: `−${hit}`, kind: 'hurt', by: m.id });
   scene.g.say(`${cap(m.name)} hits ${c.name}. (${hit})`);
   if (c.fighter.hp <= c.fighter.maxHp * 0.3 && c.fighter.hp > 0 && scene.g.rng.chance(0.5)) companionSays(scene.g, scene, '"I can\'t take much more of this!"');
   if (c.fighter.hp <= 0) {

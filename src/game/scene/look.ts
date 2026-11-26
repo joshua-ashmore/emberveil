@@ -310,6 +310,13 @@ export function ambient(scene: Scene): Ambient {
       out.lights.push({ ...scene.doors.g, r: 3.5 }); // the glow of the forge through its open door
     }
     if (scene.festive && scene.points[scene.town!.social]) out.lights.push({ ...scene.points[scene.town!.social], r: 5 });
+    // Lanterns by the well and the market stalls.
+    if (outdoorsDark)
+      scene.grid.cells.forEach((c, i) => {
+        const x = i % scene.grid.w;
+        const y = Math.floor(i / scene.grid.w);
+        if (c === 'o' || (c === 'S' && (x + y) % 2 === 0)) out.lights.push({ x, y, r: 2.6 });
+      });
   }
   if (scene.kind === 'wild' && scene.hostiles.length) {
     scene.grid.cells.forEach((c, i) => {

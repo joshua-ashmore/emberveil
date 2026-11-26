@@ -4,7 +4,7 @@
 // you wear and what you've done show on you.
 
 import type { Drawable, Scene } from '../../game/scene.ts';
-import { CLOTHES, HAIR_COLOURS, SKINS, defaultPlayerLook, lookOf } from '../../game/looks.ts';
+import { CLOTHES, HAIR_COLOURS, HAIR_STYLES, SKINS, defaultPlayerLook, lookOf } from '../../game/looks.ts';
 import type { Look } from '../../engine/types.ts';
 import { C, Pix, mix, sprite } from './pixels.ts';
 
@@ -31,49 +31,141 @@ const ROLE: Record<string, Outfit> = {
   outlaw: { hat: 'hood', hatColour: C.shade, mask: true, tool: 'sword' }, fence: { hat: 'hood', hatColour: C.plum },
 };
 
-/** Draw a person: 16×16, facing you, turned a little left or right. */
-export function person(look: Look, o: Outfit, left: boolean): HTMLCanvasElement {
-  const key = `person:${JSON.stringify(look)}:${JSON.stringify(o)}:${left}`;
-  return sprite(key, (p) => {
-    const skin = SKINS[look.skin % SKINS.length];
-    const hair = HAIR_COLOURS[look.hairColour % HAIR_COLOURS.length];
-    const top = CLOTHES[look.top % CLOTHES.length];
-    const bottom = CLOTHES[look.bottom % CLOTHES.length];
-    const child = look.build === 'child';
-    const broad = look.build === 'broad';
-    const dy = child ? 3 : 0; // children stand shorter
-    const ink = C.ink;
-    const shade = (c: string) => mix(c, ink, 0.35);
-    p.oval(8, 14.5, 4.5, 1.3, 'rgba(0,0,0,0.28)');
-    if (o.cape) p.rect(4, 7 + dy, 8, child ? 4 : 6, shade(o.cape));
-    // Legs and boots.
-    const legTop = child ? 12 : 11;
-    p.rect(6, legTop, 2, 14 - legTop, bottom);
-    p.rect(9, legTop, 2, 14 - legTop, bottom);
-    p.rect(6, 13, 2, 1, C.wood0), p.rect(9, 13, 2, 1, C.wood0);
-    // Body.
-    const bx = broad ? 4 : 5;
-    const bw = broad ? 8 : 6;
-    const bodyTop = 7 + dy;
-    const bodyBot = child ? 12 : 11;
-    p.rect(bx, bodyTop, bw, bodyBot - bodyTop, top);
-    p.rect(bx, bodyBot - 1, bw, 1, shade(top));
-    if (o.robe) (p.rect(bx, bodyTop, bw, 13 - bodyTop, o.robe), p.rect(bx, 12, bw, 1, shade(o.robe)));
-    if (o.mail) for (let y = bodyTop; y < bodyBot; y++) for (let x = bx; x < bx + bw; x++) if ((x + y) % 2 === 0) p.px(x, y, C.stone3);
-    if (o.apron) (p.rect(bx + 1, bodyTop + 1, bw - 2, (o.robe ? 13 : bodyBot + 1) - bodyTop - 1, o.apron), p.rect(bx + 1, bodyTop + 1, bw - 2, 1, shade(o.apron)));
-    // Arms and hands.
-    p.rect(bx - 1, bodyTop + 1, 1, bodyBot - bodyTop - 1, shade(o.robe ?? top));
-    p.rect(bx + bw, bodyTop + 1, 1, bodyBot - bodyTop - 1, shade(o.robe ?? top));
-    p.px(bx - 1, bodyBot, skin), p.px(bx + bw, bodyBot, skin);
-    // Head.
-    const hy = 2 + dy;
-    p.rect(5, hy, 6, 5, skin);
-    p.rect(5, hy + 4, 6, 1, shade(skin));
-    const ex = left ? [6, 8] : [7, 9];
-    p.px(ex[0], hy + 2, ink), p.px(ex[1], hy + 2, ink);
-    if (look.beard) (p.rect(5, hy + 3, 6, 2, hair), p.px(left ? 7 : 8, hy + 3, shade(skin)));
-    // Hair.
-    if (o.hat !== 'hood' && o.hat !== 'helm') {
+/** Which way someone is facing: toward you, away, or to a side. */
+export type Face = 'down' | 'up' | 'left' | 'right';
+
+/**
+ * Draw a person: 16×16, facing `face`, at `step` of a walk (0 standing, 1 and 2 the two strides).
+ * Left is the right-facing picture mirrored.
+ */
+export function person(look: Look, o: Outfit, face: Face = 'down', step = 0): HTMLCanvasElement {
+  const key = `person:${JSON.stringify(look)}:${JSON.stringify(o)}`;
+  if (face === 'left') {
+    return sprite(`${key}:left:${step}`, (p) => {
+      p.ctx.translate(16, 0);
+      p.ctx.scale(-1, 1);
+      p.ctx.drawImage(person(look, o, 'right', step), 0, 0);
+    });
+  }
+  return sprite(`${key}:${face}:${step}`, (p) => (face === 'right' ? side(p, look, o, step) : frontOrBack(p, look, o, face === 'up', step)));
+}
+
+interface Body {
+  skin: string;
+  hair: string;
+  top: string;
+  bottom: string;
+  child: boolean;
+  broad: boolean;
+  dy: number;
+  hy: number;
+  bodyTop: number;
+  bodyBot: number;
+  legTop: number;
+}
+const shade = (c: string) => mix(c, C.ink, 0.35);
+
+function bodyOf(look: Look): Body {
+  const child = look.build === 'child';
+  const dy = child ? 3 : 0; // children stand shorter
+  return {
+    skin: SKINS[look.skin % SKINS.length],
+    hair: HAIR_COLOURS[look.hairColour % HAIR_COLOURS.length],
+    top: CLOTHES[look.top % CLOTHES.length],
+    bottom: CLOTHES[look.bottom % CLOTHES.length],
+    child,
+    broad: look.build === 'broad',
+    dy,
+    hy: 2 + dy,
+    bodyTop: 7 + dy,
+    bodyBot: child ? 12 : 11,
+    legTop: child ? 12 : 11,
+  };
+}
+
+/** What's in their hand, held at column hx; `out` is the way the hand points (+1 right, −1 left). */
+function tool(p: Pix, o: Outfit, hx: number, b: Body, out: number) {
+  const { bodyTop, dy } = b;
+  switch (o.tool) {
+    case 'sword':
+      p.rect(hx, bodyTop - 2, 1, 7, C.stone4), p.px(hx, bodyTop - 2, C.white), p.rect(hx - 1, bodyTop + 4, 3, 1, C.gold);
+      break;
+    case 'spear':
+      p.rect(hx, 1, 1, 13, C.wood2), p.px(hx, 0, C.stone4), p.px(hx, 1, C.stone3);
+      break;
+    case 'staff':
+      p.rect(hx, 3 + dy, 1, 11 - dy, C.wood1), p.px(hx, 2 + dy, C.wood2);
+      break;
+    case 'pick':
+      p.rect(hx, bodyTop, 1, 6, C.wood2), p.rect(hx - 2, bodyTop, 5, 1, C.stone2);
+      break;
+    case 'hammer':
+      p.rect(hx, bodyTop + 1, 1, 5, C.wood2), p.rect(hx - 1, bodyTop, 3, 2, C.stone1);
+      break;
+    case 'axe':
+      p.rect(hx, bodyTop, 1, 6, C.wood2), p.rect(out > 0 ? hx : hx - 1, bodyTop, 2, 3, C.stone3);
+      break;
+    case 'bow':
+      p.rect(hx, bodyTop - 1, 1, 7, C.wood1), p.px(hx - out, bodyTop - 1, C.wood1), p.px(hx - out, bodyTop + 5, C.wood1);
+      break;
+  }
+}
+
+/** Toward you, or (back) walking away. */
+function frontOrBack(p: Pix, look: Look, o: Outfit, back: boolean, step: number) {
+  const b = bodyOf(look);
+  const { skin, hair, top, bottom, child, broad, dy, hy, bodyTop, bodyBot, legTop } = b;
+  const ink = C.ink;
+  p.oval(8, 14.5, 4.5, 1.3, 'rgba(0,0,0,0.28)');
+  const bx = broad ? 4 : 5;
+  const bw = broad ? 8 : 6;
+  // From behind, the weapon is carried on the other side, half behind them.
+  if (back) tool(p, o, bx - 2, b, -1);
+  if (o.cape && !back) p.rect(4, bodyTop, 8, child ? 4 : 6, shade(o.cape));
+  // Legs and boots; a stride lifts one leg.
+  const lift = (leg: 0 | 1) => (step === 1 && leg === 0) || (step === 2 && leg === 1);
+  for (const [leg, x] of [[0, 6], [1, 9]] as const) {
+    const up = lift(leg) ? 1 : 0;
+    p.rect(x, legTop, 2, 14 - legTop - up, bottom);
+    p.rect(x, 13 - up, 2, 1, C.wood0);
+  }
+  // Body.
+  p.rect(bx, bodyTop, bw, bodyBot - bodyTop, top);
+  p.rect(bx, bodyBot - 1, bw, 1, shade(top));
+  if (o.robe) (p.rect(bx, bodyTop, bw, 13 - bodyTop, o.robe), p.rect(bx, 12, bw, 1, shade(o.robe)));
+  if (o.mail) for (let y = bodyTop; y < bodyBot; y++) for (let x = bx; x < bx + bw; x++) if ((x + y) % 2 === 0) p.px(x, y, C.stone3);
+  if (o.apron && !back) (p.rect(bx + 1, bodyTop + 1, bw - 2, (o.robe ? 13 : bodyBot + 1) - bodyTop - 1, o.apron), p.rect(bx + 1, bodyTop + 1, bw - 2, 1, shade(o.apron)));
+  if (o.apron && back) p.rect(bx, bodyTop + 3, bw, 1, o.apron); // just the ties
+  // Arms swing against the legs.
+  const sleeve = shade(o.robe ?? top);
+  for (const [side, x] of [[0, bx - 1], [1, bx + bw]] as const) {
+    const swing = lift(side === 0 ? 1 : 0) ? 1 : 0;
+    p.rect(x, bodyTop + 1, 1, bodyBot - bodyTop - 1 - swing, sleeve);
+    p.px(x, bodyBot - swing, skin);
+  }
+  if (back && o.cape) (p.rect(bx, bodyTop, bw, 13 - bodyTop - (child ? 1 : 0), o.cape), p.rect(bx, bodyTop, bw, 1, shade(o.cape)), p.rect(bx + bw / 2 - 1, bodyTop + 1, 1, 13 - bodyTop - 2, shade(o.cape)));
+  if (back && o.pack) (p.rect(bx + 1, bodyTop, bw - 2, 4, C.soil2), p.rect(bx + 1, bodyTop, bw - 2, 1, C.soil3), p.rect(bx + 2, bodyTop + 2, bw - 4, 1, C.soil1));
+  // Head.
+  p.rect(5, hy, 6, 5, skin);
+  p.rect(5, hy + 4, 6, 1, shade(skin));
+  if (!back) {
+    p.px(6, hy + 2, ink), p.px(9, hy + 2, ink);
+    if (look.beard) (p.rect(5, hy + 3, 6, 2, hair), p.rect(7, hy + 3, 2, 1, shade(skin)));
+  }
+  // Hair.
+  if (o.hat !== 'hood' && o.hat !== 'helm') {
+    if (back) {
+      if (look.hair === 'bald') p.px(7, hy, mix(skin, C.white, 0.3));
+      else {
+        const curlyish = look.hair === 'curly' || look.hair === 'shaggy';
+        p.rect(curlyish ? 4 : 5, hy - 1, curlyish ? 8 : 6, 5, hair);
+        p.rect(6, hy + 1, 1, 2, shade(hair));
+        if (look.hair === 'long') p.rect(5, hy + 4, 6, 3, hair), p.rect(5, hy + 6, 6, 1, shade(hair));
+        if (look.hair === 'braid') p.rect(7, hy + 4, 2, 5, hair), p.px(7, hy + 9, C.red), p.px(8, hy + 9, C.red);
+        if (look.hair === 'bun') p.rect(7, hy - 3, 2, 2, hair);
+        if (look.hair === 'tied') p.rect(7, hy + 4, 2, 2, hair);
+      }
+    } else {
       switch (look.hair) {
         case 'bald':
           p.px(6, hy, mix(skin, C.white, 0.3));
@@ -85,85 +177,155 @@ export function person(look: Look, o: Outfit, left: boolean): HTMLCanvasElement 
           p.rect(5, hy - 1, 6, 2, hair), p.rect(7, hy - 3, 2, 2, hair);
           break;
         case 'braid':
-          p.rect(5, hy - 1, 6, 2, hair), p.rect(left ? 11 : 4, hy + 1, 1, 6, hair), p.px(left ? 11 : 4, hy + 7, C.red);
+          p.rect(5, hy - 1, 6, 2, hair), p.rect(4, hy + 1, 1, 6, hair), p.px(4, hy + 7, C.red);
           break;
         case 'curly':
           p.rect(4, hy - 1, 8, 2, hair), p.px(4, hy + 1, hair), p.px(11, hy + 1, hair), p.px(5, hy - 2, hair), p.px(8, hy - 2, hair), p.px(10, hy - 2, hair);
           break;
         case 'tied':
-          p.rect(5, hy - 1, 6, 2, hair), p.px(left ? 11 : 4, hy + 1, hair), p.px(left ? 12 : 3, hy + 2, hair);
+          p.rect(5, hy - 1, 6, 2, hair), p.px(4, hy + 1, hair), p.px(3, hy + 2, hair);
           break;
         case 'shaggy':
-          p.rect(5, hy - 1, 6, 2, hair), p.rect(5, hy + 1, left ? 2 : 3, 1, hair), p.rect(4, hy, 1, 3, hair), p.rect(11, hy, 1, 3, hair);
+          p.rect(5, hy - 1, 6, 2, hair), p.rect(5, hy + 1, 3, 1, hair), p.rect(4, hy, 1, 3, hair), p.rect(11, hy, 1, 3, hair);
           break;
         default:
           p.rect(5, hy - 1, 6, 2, hair), p.px(4, hy, hair), p.px(11, hy, hair);
       }
     }
-    // Hats.
-    const hc = o.hatColour ?? C.soil2;
-    switch (o.hat) {
-      case 'straw':
-        p.rect(3, hy - 1, 10, 1, C.wheat), p.rect(5, hy - 3, 6, 2, C.straw), p.rect(5, hy - 2, 6, 1, C.roofThatch2);
+  }
+  // Hats.
+  const hc = o.hatColour ?? C.soil2;
+  switch (o.hat) {
+    case 'straw':
+      p.rect(3, hy - 1, 10, 1, C.wheat), p.rect(5, hy - 3, 6, 2, C.straw), p.rect(5, hy - 2, 6, 1, C.roofThatch2);
+      break;
+    case 'cap':
+      p.rect(5, hy - 2, 6, 2, hc);
+      if (!back) p.rect(5, hy, 6, 1, shade(hc));
+      break;
+    case 'helm':
+      p.rect(4, hy - 2, 8, 3, C.stone2), p.rect(4, hy - 2, 8, 1, C.stone3), p.rect(7, hy - 3, 2, 1, C.stone1), p.rect(4, hy + 1, 1, 2, C.stone2), p.rect(11, hy + 1, 1, 2, C.stone2);
+      if (back) p.rect(5, hy + 1, 6, 3, C.stone1);
+      break;
+    case 'hood':
+      p.rect(4, hy - 2, 8, 3, hc), p.rect(4, hy, 1, 5, hc), p.rect(11, hy, 1, 5, hc), p.rect(5, hy - 2, 6, 1, shade(hc));
+      if (back) p.rect(5, hy + 1, 6, 4, hc), p.rect(7, hy + 1, 2, 4, shade(hc));
+      break;
+    case 'coif':
+      p.rect(4, hy - 1, 8, 2, hc), p.rect(4, hy + 1, 1, 3, hc), p.rect(11, hy + 1, 1, 3, hc);
+      if (back) p.rect(5, hy + 1, 6, 3, hc);
+      break;
+    case 'crown':
+      p.rect(5, hy - 2, 6, 2, C.gold), p.px(5, hy - 3, C.gold), p.px(8, hy - 3, C.gold), p.px(10, hy - 3, C.gold), p.px(7, hy - 1, C.red);
+      break;
+  }
+  if (o.mask && !back) p.rect(5, hy + 3, 6, 2, C.shade);
+  if (o.pack && !back) (p.rect(2, bodyTop, 2, 4, C.soil2), p.rect(bx + 1, bodyTop, 1, 3, C.soil1), p.rect(bx + bw - 2, bodyTop, 1, 3, C.soil1));
+  if (!back) tool(p, o, bx + bw + 1, b, 1);
+}
+
+/** Side on, walking right. */
+function side(p: Pix, look: Look, o: Outfit, step: number) {
+  const b = bodyOf(look);
+  const { skin, hair, top, bottom, child, broad, hy, bodyTop, bodyBot, legTop } = b;
+  p.oval(8, 14.5, 4, 1.3, 'rgba(0,0,0,0.28)');
+  const bx = 6;
+  const bw = broad ? 6 : 5;
+  // A cape streams out behind.
+  if (o.cape) (p.rect(4, bodyTop, 2, 13 - bodyTop - (child ? 1 : 0), shade(o.cape)), step === 1 && p.px(3, 12, shade(o.cape)));
+  // Legs: together standing, apart mid-stride.
+  if (step === 1) {
+    p.rect(6, legTop, 2, 14 - legTop, shade(bottom)), p.rect(5, 13, 2, 1, C.wood0);
+    p.rect(9, legTop, 2, 14 - legTop, bottom), p.rect(10, 13, 2, 1, C.wood0);
+  } else if (step === 2) {
+    p.rect(7, legTop, 2, 14 - legTop, shade(bottom)), p.rect(7, 13, 3, 1, C.wood0);
+    p.rect(8, legTop, 2, 13 - legTop, bottom), p.rect(9, 12, 2, 1, C.wood0);
+  } else {
+    p.rect(7, legTop, 3, 14 - legTop, bottom), p.px(7, legTop, shade(bottom)), p.rect(7, 13, 4, 1, C.wood0);
+  }
+  if (o.pack) (p.rect(bx - 3, bodyTop, 3, 4, C.soil2), p.rect(bx - 3, bodyTop, 3, 1, C.soil3));
+  // Body.
+  p.rect(bx, bodyTop, bw, bodyBot - bodyTop, top);
+  p.rect(bx, bodyBot - 1, bw, 1, shade(top));
+  if (o.robe) (p.rect(bx, bodyTop, bw, 13 - bodyTop, o.robe), p.rect(bx, 12, bw, 1, shade(o.robe)));
+  if (o.mail) for (let y = bodyTop; y < bodyBot; y++) for (let x = bx; x < bx + bw; x++) if ((x + y) % 2 === 0) p.px(x, y, C.stone3);
+  if (o.apron) p.rect(bx + bw - 1, bodyTop + 1, 2, (o.robe ? 13 : bodyBot + 1) - bodyTop - 1, o.apron);
+  // The near arm, swinging.
+  const sleeve = shade(o.robe ?? top);
+  const ax = bx + 1 + (step === 1 ? 1 : step === 2 ? -1 : 0);
+  p.rect(ax, bodyTop + 1, 2, bodyBot - bodyTop - 1, sleeve);
+  p.px(ax + (step === 1 ? 1 : 0), bodyBot, skin);
+  // Head, looking ahead.
+  p.rect(6, hy, 5, 5, skin);
+  p.rect(6, hy + 4, 5, 1, shade(skin));
+  p.px(11, hy + 2, skin); // nose
+  p.px(9, hy + 2, C.ink);
+  if (look.beard) (p.rect(8, hy + 3, 3, 2, hair), p.px(11, hy + 3, hair));
+  if (o.hat !== 'hood' && o.hat !== 'helm') {
+    switch (look.hair) {
+      case 'bald':
+        p.px(7, hy, mix(skin, C.white, 0.3));
         break;
-      case 'cap':
-        p.rect(5, hy - 2, 6, 2, hc), p.rect(left ? 3 : 9, hy - 1, 4, 1, shade(hc));
+      case 'long':
+        p.rect(6, hy - 1, 5, 2, hair), p.rect(5, hy, 3, 6, hair);
         break;
-      case 'helm':
-        p.rect(4, hy - 2, 8, 3, C.stone2), p.rect(4, hy - 2, 8, 1, C.stone3), p.rect(7, hy - 3, 2, 1, C.stone1), p.rect(4, hy + 1, 1, 2, C.stone2), p.rect(11, hy + 1, 1, 2, C.stone2);
+      case 'bun':
+        p.rect(6, hy - 1, 5, 2, hair), p.rect(6, hy, 2, 3, hair), p.rect(4, hy - 1, 2, 2, hair);
         break;
-      case 'hood':
-        p.rect(4, hy - 2, 8, 3, hc), p.rect(4, hy, 1, 5, hc), p.rect(11, hy, 1, 5, hc), p.rect(5, hy - 2, 6, 1, shade(hc));
+      case 'braid':
+        p.rect(6, hy - 1, 5, 2, hair), p.rect(6, hy, 2, 3, hair), p.rect(5, hy + 2, 1, 6, hair), p.px(5, hy + 8, C.red);
         break;
-      case 'coif':
-        p.rect(4, hy - 1, 8, 2, hc), p.rect(4, hy + 1, 1, 3, hc), p.rect(11, hy + 1, 1, 3, hc);
+      case 'curly':
+        p.rect(5, hy - 2, 6, 3, hair), p.rect(5, hy, 3, 4, hair), p.px(10, hy - 2, mix(hair, C.ink, 0.2));
         break;
-      case 'crown':
-        p.rect(5, hy - 2, 6, 2, C.gold), p.px(5, hy - 3, C.gold), p.px(8, hy - 3, C.gold), p.px(10, hy - 3, C.gold), p.px(7, hy - 1, C.red);
+      case 'tied':
+        p.rect(6, hy - 1, 5, 2, hair), p.rect(6, hy, 2, 3, hair), p.px(5, hy + 1, hair), p.px(4, hy + 2, hair);
         break;
+      case 'shaggy':
+        p.rect(5, hy - 1, 6, 2, hair), p.rect(5, hy, 3, 4, hair), p.px(10, hy + 1, hair);
+        break;
+      default:
+        p.rect(6, hy - 1, 5, 2, hair), p.rect(6, hy, 2, 3, hair);
     }
-    if (o.mask) p.rect(5, hy + 3, 6, 2, C.shade);
-    if (o.pack) (p.rect(left ? 10 : 2, bodyTop, 4, 4, C.soil2), p.rect(left ? 10 : 2, bodyTop, 4, 1, C.soil3));
-    // What's in their hand.
-    const hx = left ? bx - 2 : bx + bw + 1;
-    switch (o.tool) {
-      case 'sword':
-        p.rect(hx, bodyTop - 2, 1, 7, C.stone4), p.rect(hx - 1, bodyTop + 4, 3, 1, C.gold);
-        break;
-      case 'spear':
-        p.rect(hx, 1, 1, 13, C.wood2), p.px(hx, 0, C.stone4), p.px(hx, 1, C.stone3);
-        break;
-      case 'staff':
-        p.rect(hx, 3 + dy, 1, 11 - dy, C.wood1), p.px(hx, 2 + dy, C.wood2);
-        break;
-      case 'pick':
-        p.rect(hx, bodyTop, 1, 6, C.wood2), p.rect(hx - 2, bodyTop, 5, 1, C.stone2);
-        break;
-      case 'hammer':
-        p.rect(hx, bodyTop + 1, 1, 5, C.wood2), p.rect(hx - 1, bodyTop, 3, 2, C.stone1);
-        break;
-      case 'axe':
-        p.rect(hx, bodyTop, 1, 6, C.wood2), p.rect(hx, bodyTop, 2, 3, C.stone3);
-        break;
-      case 'bow':
-        p.rect(hx, bodyTop - 1, 1, 7, C.wood1), p.px(hx + (left ? 1 : -1), bodyTop - 1, C.wood1), p.px(hx + (left ? 1 : -1), bodyTop + 5, C.wood1);
-        break;
-    }
-  });
+  }
+  const hc = o.hatColour ?? C.soil2;
+  switch (o.hat) {
+    case 'straw':
+      p.rect(4, hy - 1, 9, 1, C.wheat), p.rect(6, hy - 3, 5, 2, C.straw), p.rect(6, hy - 2, 5, 1, C.roofThatch2);
+      break;
+    case 'cap':
+      p.rect(6, hy - 2, 5, 2, hc), p.rect(10, hy - 1, 3, 1, shade(hc));
+      break;
+    case 'helm':
+      p.rect(5, hy - 2, 6, 3, C.stone2), p.rect(5, hy - 2, 6, 1, C.stone3), p.rect(5, hy + 1, 2, 3, C.stone1), p.px(10, hy + 1, C.stone2);
+      break;
+    case 'hood':
+      p.rect(5, hy - 2, 6, 3, hc), p.rect(5, hy, 3, 5, hc), p.rect(5, hy - 2, 6, 1, shade(hc));
+      break;
+    case 'coif':
+      p.rect(5, hy - 1, 6, 2, hc), p.rect(5, hy + 1, 2, 3, hc);
+      break;
+    case 'crown':
+      p.rect(6, hy - 2, 5, 2, C.gold), p.px(6, hy - 3, C.gold), p.px(8, hy - 3, C.gold), p.px(10, hy - 3, C.gold);
+      break;
+  }
+  if (o.mask) p.rect(8, hy + 3, 4, 2, C.shade);
+  tool(p, o, bx + bw, b, 1);
 }
 
 // ---------------------------------------------------------------- beasts
 
 const beast = (key: string, draw: (p: Pix) => void, w = 16, h = 16) => sprite(`beast:${key}`, draw, w, h);
 
-const wolf = (fur: string, big: boolean) =>
-  beast(`wolf:${fur}:${big}`, (p) => {
+const wolf = (fur: string, big: boolean, step = 0) =>
+  beast(`wolf:${fur}:${big}:${step}`, (p) => {
     const dark = mix(fur, C.ink, 0.4);
     p.oval(8, 14.5, 6, 1.3, 'rgba(0,0,0,0.28)');
     const s = big ? 1 : 0;
     p.rect(3 - s, 7 - s, 9 + s * 2, 5 + s, fur); // body
     p.rect(3 - s, 11, 9 + s * 2, 1, dark);
-    p.rect(3 - s, 12, 2, 2, dark), p.rect(10 + s, 12, 2, 2, dark), p.rect(6, 12, 1, 2, dark); // legs
+    const k = step === 1 ? 1 : step === 2 ? -1 : 0; // a lope: legs reach and gather
+    p.rect(3 - s - k, 12, 2, 2, dark), p.rect(10 + s + k, 12, 2, 2, dark), p.rect(6 + k, 12, 1, 2, dark), p.rect(8 - k, 12, 1, 2, dark); // legs
     p.rect(10 + s, 4 - s, 5, 5, fur); // head
     p.px(11 + s, 3 - s, fur), p.px(14 + s, 3 - s, fur); // ears
     p.px(13 + s, 6 - s, C.flame); // eye
@@ -202,7 +364,7 @@ const zombie = () =>
     p.rect(6, 11, 2, 3, C.soil0), p.rect(9, 11, 2, 3, C.soil0);
   });
 
-const hound = (fur: string) => wolf(fur, false);
+const hound = (fur: string, step = 0) => wolf(fur, false, step);
 
 const spider = () =>
   beast('spider', (p) => {
@@ -276,8 +438,6 @@ const critter = (kind: string) =>
       case 'chicken':
         p.oval(8, 10, 3.5, 3, C.white), p.rect(10, 5, 3, 3, C.white), p.px(13, 6, C.orange), p.px(11, 4, C.red), p.px(11, 6, C.ink), p.rect(7, 13, 1, 2, C.orange), p.rect(9, 13, 1, 2, C.orange);
         break;
-      case 'dog':
-        return void p.ctx.drawImage(wolf(C.soil3, false), 0, 0);
       case 'cat':
         p.oval(8, 11, 4, 2.5, C.stone1), p.rect(10, 6, 4, 4, C.stone1), p.px(10, 5, C.stone1), p.px(13, 5, C.stone1), p.px(11, 7, C.moss4), p.px(13, 7, C.moss4), p.rect(3, 8, 1, 4, C.stone1);
         break;
@@ -311,41 +471,69 @@ const pickup = (ch: string) =>
     }
   });
 
+/** How someone stands this moment: which way they face, and where they are in a stride. */
+export interface Pose {
+  face: Face;
+  left: boolean; // the last way they went sideways: beasts only turn left or right
+  step: number;
+}
+const STILL: Pose = { face: 'down', left: false, step: 0 };
+
+const flipped = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+/** A picture turned to face the other way. */
+export function mirror(img: HTMLCanvasElement): HTMLCanvasElement {
+  let m = flipped.get(img);
+  if (!m) {
+    m = document.createElement('canvas');
+    m.width = img.width;
+    m.height = img.height;
+    const c = m.getContext('2d')!;
+    c.translate(img.width, 0);
+    c.scale(-1, 1);
+    c.drawImage(img, 0, 0);
+    flipped.set(img, m);
+  }
+  return m;
+}
+
 /** The picture for anything that stands on the map, and how far it reaches past its cell. */
-export function artThing(scene: Scene, d: Drawable, left: boolean): { img: HTMLCanvasElement; w: number; h: number; dx: number; dy: number } | undefined {
+export function artThing(scene: Scene, d: Drawable, pose: Pose = STILL): { img: HTMLCanvasElement; w: number; h: number; dx: number; dy: number } | undefined {
   const w = scene.g.w;
+  const { face, left, step } = pose;
   const one = (img: HTMLCanvasElement) => ({ img, w: 16, h: 16, dx: 0, dy: 0 });
+  const beastly = (img: HTMLCanvasElement) => one(left ? mirror(img) : img);
+  const who = (look: Look, o: Outfit) => one(person(look, o, face, step));
   if (d.kind === 'pickup') return one(pickup(d.ch));
   if (d.kind === 'critter') {
     const c = scene.critters[Number(d.id.slice(7))];
-    return c ? one(critter(c.kind)) : undefined;
+    return c ? (c.kind === 'dog' ? beastly(wolf(C.soil3, false, step)) : beastly(critter(c.kind))) : undefined;
   }
-  if (d.kind === 'player') return one(person(w.player.look ?? defaultPlayerLook(), playerOutfit(scene), left));
+  if (d.kind === 'player') return who(w.player.look ?? defaultPlayerLook(), playerOutfit(scene));
   if (d.kind === 'npc') {
     const n = w.npcs[d.id];
     if (!n) return undefined;
-    return one(person(lookOf(w, n), outfitOf(n.role, n.status.includes('bandit')), left));
+    return who(lookOf(w, n), outfitOf(n.role, n.status.includes('bandit')));
   }
   // A foe.
   const a = scene.actors.find((x) => x.id === d.id);
   const n = a?.spec?.npc ? w.npcs[a.spec.npc] : undefined;
-  if (n) return one(person(lookOf(w, n), outfitOf(a?.boss ? 'outlaw' : n.role, true), left));
+  if (n) return who(lookOf(w, n), outfitOf(a?.boss ? 'outlaw' : n.role, true));
   const name = a?.name ?? '';
   const dungeon = scene.kind === 'dungeon';
   switch (d.ch) {
     case 'w':
       if (dungeon) return one(ghost(C.frost));
-      return one(name.includes('Old Grey') ? wolf(C.stone1, true) : wolf(name.includes('mountain') ? C.stone3 : C.stone2, false));
+      return beastly(name.includes('Old Grey') ? wolf(C.stone1, true, step) : wolf(name.includes('mountain') ? C.stone3 : C.stone2, false, step));
     case 'z':
-      return one(zombie());
+      return beastly(zombie());
     case 'h':
-      return one(hound(scene.loc === 'crag' ? C.ember : C.stone4));
+      return beastly(hound(scene.loc === 'crag' ? C.ember : C.stone4, step));
     case 'g':
       return one(ghost(C.ice));
     case 'K':
       return one(skeleton(true));
     case 'b':
-      return one(person({ skin: 2, hair: 'short', hairColour: 1, build: 'broad', top: 10, bottom: 3 }, { hat: 'hood', hatColour: C.shade, mask: true, tool: 'sword' }, left));
+      return who(BRIGAND, { hat: 'hood', hatColour: C.shade, mask: true, tool: 'sword' });
     case 'a':
       return one(spider());
     case 'v':
@@ -353,18 +541,22 @@ export function artThing(scene: Scene, d: Drawable, left: boolean): { img: HTMLC
     case 'j':
       return one(slime(scene.loc === 'emberdeep' ? C.ember : C.moss3));
     case 'i':
-      return one(imp());
+      return beastly(imp());
     case 'Ω':
       return one(heart());
     case 'e':
       return one(ghost(C.orange));
     case 'd':
-      return one(drakeling());
-    case 'D':
-      return { img: drake(), w: 32, h: 24, dx: -8, dy: -8 };
+      return beastly(drakeling());
+    case 'D': {
+      const img = drake();
+      return { img: left ? mirror(img) : img, w: 32, h: 24, dx: -8, dy: -8 };
+    }
   }
   return undefined;
 }
+
+const BRIGAND: Look = { skin: 2, hair: 'short', hairColour: 1, build: 'broad', top: 10, bottom: 3 };
 
 export function outfitOf(role: string, outlaw: boolean): Outfit {
   const o = { ...(ROLE[role] ?? {}) };
@@ -385,4 +577,39 @@ export function playerOutfit(scene: Scene): Outfit {
   else if (p.titles.length >= 2 || w.flags.drakeSlain) o.cape = C.red;
   if (w.player.goods['drake-scale']) o.pack = true;
   return o;
+}
+
+// ---------------------------------------------------------------- the gallery
+
+/** Everyone and everything that moves, for the sprite gallery. */
+export function figureSprites(): Array<{ group: string; name: string; img: HTMLCanvasElement }> {
+  const out: Array<{ group: string; name: string; img: HTMLCanvasElement }> = [];
+  const add = (group: string, name: string, img: HTMLCanvasElement) => out.push({ group, name, img });
+  const faces: Face[] = ['down', 'up', 'left', 'right'];
+  const you = defaultPlayerLook();
+  for (const f of faces) for (const st of [0, 1, 2]) add('Walking', `${f} ${st}`, person(you, {}, f, st));
+  for (const [role, o] of Object.entries(ROLE)) for (const f of faces) add('Trades', `${role} ${f}`, person({ ...you, top: role.length, bottom: role.length + 3, hairColour: role.length % 9 }, o, f));
+  for (const hair of HAIR_STYLES) for (const f of faces) add('Hair', `${hair} ${f}`, person({ ...you, hair, hairColour: 3 }, {}, f));
+  for (const build of ['slim', 'broad', 'child'] as const) for (const f of faces) add('Builds', `${build} ${f}`, person({ ...you, build }, {}, f));
+  for (let k = 0; k < SKINS.length; k++) add('Skin', `${k}`, person({ ...you, skin: k, beard: k % 2 === 0 }, {}, 'down'));
+  const renown: Array<[string, Outfit]> = [['sword', { tool: 'sword' }], ['mail', { tool: 'sword', mail: true }], ['outlaw', { hat: 'hood', hatColour: C.shade, tool: 'sword' }], ['hero', { tool: 'sword', mail: true, cape: C.red }], ['veil-sealer', { tool: 'sword', mail: true, cape: C.gold, pack: true }]];
+  for (const [name, o] of renown) for (const f of faces) add('You, as you become', `${name} ${f}`, person(you, o, f));
+  for (const st of [0, 1, 2]) add('Beasts', `wolf ${st}`, wolf(C.stone2, false, st));
+  add('Beasts', 'Old Grey', wolf(C.stone1, true));
+  add('Beasts', 'hellhound', hound(C.ember));
+  add('Beasts', 'skeleton king', skeleton(true));
+  add('Beasts', 'ghost', ghost(C.ice));
+  add('Beasts', 'zombie', zombie());
+  add('Beasts', 'spider', spider());
+  add('Beasts', 'bat', bat());
+  add('Beasts', 'slime', slime(C.moss3));
+  add('Beasts', 'ember slime', slime(C.ember));
+  add('Beasts', 'imp', imp());
+  add('Beasts', 'heart', heart());
+  add('Beasts', 'drakeling', drakeling());
+  add('Beasts', 'Cinderwing', drake());
+  for (const k of ['chicken', 'cat', 'crow', 'bird', 'rat']) add('Critters', k, critter(k));
+  add('Critters', 'dog', wolf(C.soil3, false));
+  for (const [ch, name] of [['*', 'feverwort'], ['¤', 'chest'], ['♦', 'heirloom'], ['◆', 'ember shard']]) add('Pickups', name, pickup(ch));
+  return out;
 }

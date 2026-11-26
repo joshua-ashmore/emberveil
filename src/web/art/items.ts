@@ -39,3 +39,4 @@ const DRAW: Record<number, (p: Pix) => void> = {
 export function itemArt(tile: number): HTMLCanvasElement {
   return sprite(`item:${tile}`, DRAW[tile] ?? ((p) => p.oval(8, 8, 4, 4, C.gold)));
 }
+export const ITEM_TILES = Object.keys(DRAW).map(Number);
