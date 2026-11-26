@@ -2,7 +2,7 @@
 // right now — their request, their feud, what you're carrying, what they think of you.
 // UI-agnostic: a front-end shows `lines` and `choices`, and calls choose() with a choice's key.
 
-import { HOUSE_PRICE, buyHouse } from './home.ts';
+import { HOUSE, HOUSE_PRICE, buyHouse, owns } from './home.ts';
 import type { NPC } from '../engine/types.ts';
 import { expose, renounce } from '../content/rules/cult.ts';
 import { LORE, sealVeil, shardsHeld } from '../content/rules/veil.ts';
@@ -99,6 +99,9 @@ function choicesFor(g: Game, npc: NPC): Choice[] {
   }
   // Companions.
   if (p.companion === npc.id) add('dismiss', '"Go home. I\'ll manage from here."');
+  if (p.companion === npc.id && p.home && owns(w, p.home) && !w.flags[`housemate:${p.home}`] && npc.opinion >= 50) {
+    add('move-in', `"Come and live with me — in my house in ${w.locations[p.home].name}."`);
+  }
   else if (!npc.traits.includes('child')) {
     const why = whyNot(g, npc);
     add('recruit', `"Come with me — travel with me."${why && !why.includes('already') ? ` (${why})` : ''}`, !why);
@@ -222,6 +225,15 @@ export function choose(g: Game, id: string, key: string): Conversation {
         g.getScene()?.refresh();
         ended = true;
         return g.say(`${npc.name} looks at you a long moment, then shoulders a pack. "All right. Where are we going?"`);
+      }
+      case 'move-in': {
+        const home = p.home!;
+        npc.home = home;
+        w.homes[npc.id] = HOUSE;
+        w.flags[`housemate:${home}`] = npc.id;
+        remember(w, npc, { weight: 15, text: 'you asked me to share your home', id: 'housemate' });
+        record(w, `${npc.name} came to live with you in ${w.locations[home].name}.`);
+        return g.say(`${npc.name} is quiet a moment, then smiles. "I'd like that. I'll bring my things." (They'll live in your house when they're not on the road with you.)`);
       }
       case 'dismiss':
         ended = true;

@@ -7,8 +7,8 @@ import { DIRS, distanceField } from '../../engine/map.ts';
 import type { NPC } from '../../engine/types.ts';
 import { is, living } from '../../engine/world.ts';
 import { commitCrime } from '../crime.ts';
-import { HOUSE, dressHouse, owns } from '../home.ts';
-import { KEPT, PUBLIC, emerge, kindOf, wantBuilding } from './buildings.ts';
+import { HOUSE, dressHouse, furnished, owns, trophiesOf } from '../home.ts';
+import { KEPT, PUBLIC, emerge, goIn, kindOf, wantBuilding } from './buildings.ts';
 import { cap, hash, initial, manhattan, WORK } from './util.ts';
 import type { Ambient, Cell, Scene } from '../scene.ts';
 
@@ -22,7 +22,7 @@ export function setupInterior(scene: Scene, parent: Scene, pt: string) {
   scene.town = parent.town;
   scene.plan = generateInterior((w.seed ^ strHash(`${scene.loc}:${pt}`)) >>> 0, kindOf(parent, pt));
   // The empty house: bare until someone buys it, then furnished with what they've brought.
-  if (pt === HOUSE) dressHouse(scene.plan, owns(w, scene.loc), String(w.flags[`furnish:${scene.loc}`] ?? '').split(',').filter(Boolean));
+  if (pt === HOUSE) dressHouse(scene.plan, owns(w, scene.loc), furnished(w, scene.loc), owns(w, scene.loc) ? trophiesOf(w) : []);
   // Turn the room so its door is in the wall you walked in through.
   const door = parent.doors[pt];
   const front = parent.doorFronts[pt];
@@ -41,6 +41,11 @@ export function setupInterior(scene: Scene, parent: Scene, pt: string) {
   parent.actors = parent.actors.filter((a) => !a.ally); // your companion comes in with you
   syncOccupants(scene, true);
   scene.placeStrongboxes();
+  const mine = pt === HOUSE && owns(w, scene.loc);
+  if (mine && furnished(w, scene.loc).includes('hound')) {
+    const p = scene.nearestFree(scene.plan.hearth ?? scene.plan.inside, false);
+    scene.critters.push({ kind: 'dog', ch: 'd', x: p.x, y: p.y, home: { ...p } });
+  }
   if (scene.plan.kind === 'inn' && scene.plan.hearth) {
     const p = scene.nearestFree(scene.plan.hearth, false);
     scene.critters.push({ kind: 'cat', ch: 'c', x: p.x, y: p.y, home: { ...p } });
@@ -165,9 +170,32 @@ export function isPrivateNow(scene: Scene): boolean {
 /** One turn indoors: the town outside moves on, people here move about. */
 export function interiorTurn(scene: Scene) {
   scene.parent!.background();
+  callOnYou(scene);
   syncOccupants(scene, false);
   moveOccupants(scene);
   trespass(scene);
+}
+
+/** At home by day, now and then a neighbour knocks and comes in for a while. */
+function callOnYou(scene: Scene) {
+  const w = scene.g.w;
+  const town = scene.parent!;
+  if (scene.building !== HOUSE || !owns(w, scene.loc) || scene.hour < 9 || scene.hour >= 20 || town.visits.size) return;
+  if (!scene.g.rng.chance(1 / 120)) return;
+  const friend = town.actors.find((a) => a.kind === 'npc' && !a.ally && w.npcs[a.id]?.opinion >= 25 && !w.npcs[a.id].traits.includes('child') && !scene.actors.some((b) => b.id === a.id));
+  if (!friend) return;
+  const n = w.npcs[friend.id];
+  town.visits.set(n.id, town.turnNo + 45);
+  goIn(town, n.id, HOUSE);
+  const lines = [
+    `"I was passing — thought I'd see how you're settling in."`,
+    `"Brought you something from my kitchen. Don't argue."`,
+    `"Have you heard the news? No? Sit down, then."`,
+    `"I'll not stay long. Well. Maybe one cup."`,
+  ];
+  const line = lines[(n.id.length + w.day) % lines.length];
+  scene.g.say(`A knock — ${n.name} lets themself in. ${line}`);
+  if (line.includes('kitchen')) w.player.food += 1;
 }
 
 const isDark = (scene: Scene) => scene.night || scene.hour < 7 || scene.hour >= 19;
@@ -176,12 +204,14 @@ function hearthLit(scene: Scene) {
   const kind = scene.plan!.kind;
   const people = scene.actors.some((a) => a.kind === 'npc' && !a.ally);
   if (kind === 'inn' || kind === 'smokehouse') return true;
+  if (scene.building === HOUSE && owns(scene.g.w, scene.loc)) return isDark(scene) || scene.hour < 9 || scene.g.w.weather !== 'clear'; // your own fire
   const cold = scene.g.w.weather === 'snow' || scene.g.w.weather === 'storm' || scene.g.w.weather === 'rain';
   return people && (isDark(scene) || scene.hour < 9 || cold);
 }
 
 function candlesLit(scene: Scene) {
   if (scene.plan!.kind === 'chapel') return true;
+  if (scene.building === HOUSE && owns(scene.g.w, scene.loc)) return isDark(scene);
   const w = scene.g.w;
   return isDark(scene) && scene.actors.some((a) => a.kind === 'npc' && !a.ally && !/asleep/.test(scene.activity(w.npcs[a.id]).label));
 }
@@ -273,6 +303,8 @@ export function describeInside(scene: Scene, x: number, y: number, tile?: string
   const c = tile ?? scene.grid.get(x, y);
   const kind = scene.plan!.kind;
   const t = scene.town!;
+  const trophy = scene.plan!.trophies?.find((p) => p.x === x && p.y === y);
+  if (trophy && c === 'J') return trophy.text;
   switch (c) {
     case 'B': {
       const owners = living(scene.g.w).filter((n) => n.home === scene.loc && scene.homeOf(n) === scene.building && !is(n, 'bandit'));

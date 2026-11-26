@@ -150,6 +150,8 @@ export class Scene {
   cellBuilding = new Map<number, string>();
   /** Who's indoors, and in which building. */
   indoors = new Map<string, string>();
+  /** Neighbours calling at your house, and until which turn. */
+  visits = new Map<string, number>();
   /** You're inside one of the buildings; the town carries on without you on its streets. */
   away = false;
   // ---- inside a building ----

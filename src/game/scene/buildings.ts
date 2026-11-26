@@ -49,6 +49,11 @@ export function roofOver(scene: Scene) {
 
 /** The building someone means to be inside right now, if any. */
 export function wantBuilding(scene: Scene, n: NPC): string | undefined {
+  const visit = scene.visits.get(n.id);
+  if (visit !== undefined) {
+    if (visit > scene.turnNo && scene.g.w.player.inside === 'n') return 'n'; // calling on you
+    scene.visits.delete(n.id);
+  }
   const t = scene.targetFor(n);
   const pt = scene.cellBuilding.get(scene.grid.idx(t.x, t.y));
   return pt && scene.doors[pt] && !scene.burned(pt) ? pt : undefined;

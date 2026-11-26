@@ -41,6 +41,7 @@ export interface InteriorPlan {
   box?: Point; // where a strongbox is kept
   lights: Array<Point & { kind: 'hearth' | 'candle' | 'forge' | 'window' }>;
   rooms: Room[];
+  trophies?: Array<Point & { text: string }>; // things on the walls of your own house
 }
 
 type Role =

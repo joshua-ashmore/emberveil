@@ -46,7 +46,24 @@ export const FURNISHINGS: Furnishing[] = [
   { id: 'barrels', name: 'a cask of ale', price: 9, ch: 'X', wall: true },
   { id: 'loom', name: 'a loom', price: 25, ch: 'G', wall: true },
   { id: 'trophies', name: 'a rack of wolf pelts', price: 0, needs: ['pelt', 2], ch: 'J', wall: true },
+  { id: 'lock', name: 'a stout lock on the door', price: 20, ch: '' },
+  { id: 'hound', name: 'a hound to keep the house', price: 15, ch: '' },
+  { id: 'garden', name: 'a vegetable plot out back', price: 10, ch: '' },
 ];
+
+export const furnished = (w: WorldState, loc: string) => String(w.flags[`furnish:${loc}`] ?? '').split(',').filter(Boolean);
+
+/** What you've done, hung on your walls. */
+export function trophiesOf(w: WorldState): string[] {
+  const out: string[] = [];
+  if (w.player.goods['drake-scale']) out.push("Cinderwing's scale, as big as a shield, hangs on the wall. Visitors always ask.");
+  if ((w.leads ?? []).some((l) => l.kind === 'beast' && l.done)) out.push("The Old Grey's pelt, stretched on a frame. Even dead it looks hungry.");
+  if (w.flags.barrowCleared) out.push("The Barrow-King's rusted circlet, on a peg by the door.");
+  if (w.flags.deepCleared) out.push('A lump of the Ember Heart, cold and black now, on a shelf.');
+  if (w.flags.passCleared) out.push("A brigand's notched blade, taken on the Greyfell Pass.");
+  if (w.flags.veilSealed) out.push('A pressed sprig of feverwort from the day the sky went out. You keep meaning to frame it.');
+  return out;
+}
 
 const STRIP = new Set(['N', 'h', 'L', 'X', '!', 'G', 'J', 'U', 'D', ',', 'R', 'B']);
 
@@ -69,7 +86,7 @@ function reachableAll(plan: InteriorPlan): boolean {
  * The empty house as it stands: swept bare (just the hearth and the walls), then whatever you've bought
  * set out in the rooms, in the order you bought it.
  */
-export function dressHouse(plan: InteriorPlan, owned: boolean, things: string[]) {
+export function dressHouse(plan: InteriorPlan, owned: boolean, things: string[], trophies: string[] = []) {
   const g = plan.grid;
   for (let i = 0; i < g.cells.length; i++) if (STRIP.has(g.cells[i])) g.cells[i] = '.';
   plan.lights = plan.lights.filter((l) => l.kind !== 'candle');
@@ -93,7 +110,7 @@ export function dressHouse(plan: InteriorPlan, owned: boolean, things: string[])
   };
   for (const id of things) {
     const f = FURNISHINGS.find((x) => x.id === id);
-    if (!f) continue;
+    if (!f || !f.ch) continue;
     if (f.id === 'rug') {
       const c = plan.hearth ?? plan.inside;
       for (let y = c.y; y <= c.y + 1; y++) for (let x = c.x - 1; x <= c.x + 1; x++) if (g.get(x, y) === '.') g.set(x, y, ',');
@@ -115,6 +132,12 @@ export function dressHouse(plan: InteriorPlan, owned: boolean, things: string[])
       if (f.id === 'loom') plan.work.push(p);
       break;
     }
+  }
+  // Trophies on the walls.
+  plan.trophies = [];
+  for (const text of trophies) {
+    const p = byWall.find((q) => g.get(q.x, q.y) === '.' && !keepClear(q) && place([[q, 'J']]));
+    if (p) plan.trophies.push({ ...p, text });
   }
   if (!plan.seats.length) plan.seats.push(plan.hearth ?? plan.inside);
   if (!plan.work.length) plan.work.push(plan.seats[0]);
@@ -196,7 +219,7 @@ function work(g: Game, args: string[]) {
 
 // ---------- Commands ----------
 
-const stashOf = (w: WorldState, loc: string) => ((w.player.stash ??= {})[loc] ??= { gold: 0, items: [] });
+export const stashOf = (w: WorldState, loc: string) => ((w.player.stash ??= {})[loc] ??= { gold: 0, items: [] });
 
 function atHome(g: Game): boolean {
   const w = g.w;
@@ -247,8 +270,15 @@ export const homeCommands: Command[] = [
         p.gold += n;
         return g.say(`You take ${n} gold from the stash. (${s.gold} left)`);
       }
+      if (args[0] === 'food') {
+        const n = Math.floor(s.food ?? 0);
+        if (!n) return g.say('Nothing ready in the garden yet.');
+        s.food = (s.food ?? 0) - n;
+        p.food += n;
+        return g.say(`You bring in ${n} from the garden: onions, beans, a cabbage or two. (+${n} food)`);
+      }
       const q = args.join(' ');
-      if (!q) return g.say(`In your stash: ${s.gold} gold${s.items.length ? `, ${s.items.map((it) => it.name).join(', ')}` : ''}.`);
+      if (!q) return g.say(`In your stash: ${s.gold} gold${s.items.length ? `, ${s.items.map((it) => it.name).join(', ')}` : ''}${(s.food ?? 0) >= 1 ? `; ${Math.floor(s.food!)} food from the garden` : ''}.`);
       const items = q === 'all' ? [...s.items] : s.items.filter((it) => it.name.toLowerCase().includes(q));
       if (!items.length) return g.say(`There's no "${q}" in your stash.`);
       s.items = s.items.filter((it) => !items.includes(it));
@@ -278,7 +308,12 @@ export const homeCommands: Command[] = [
       if (f.needs) p.goods[f.needs[0]] -= f.needs[1];
       have.push(f.id);
       w.flags[key] = have.join(',');
-      g.say(`You set out ${f.name}. It's starting to feel like home.`);
+      g.say(
+        f.id === 'lock' ? 'A smith fits a heavy lock to your door. Let them try now.'
+        : f.id === 'hound' ? 'A shaggy hound adopts your hearth as its own. It growls at strangers and thumps its tail for you.'
+        : f.id === 'garden' ? 'You dig a plot behind the house and plant it. In a few days there will be something to bring in (fetch food).'
+        : `You set out ${f.name}. It's starting to feel like home.`,
+      );
       if (g.mapMode) g.rebuildInterior();
     },
   },

@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { choose } from '../src/game/conversation.ts';
-import { HOUSE, owns } from '../src/game/home.ts';
-import { newGame, walkBeside, walkTo } from './helpers.ts';
+import { HOUSE, owns, stashOf } from '../src/game/home.ts';
+import { runDay } from '../src/engine/sim.ts';
+import { tag } from '../src/engine/world.ts';
+import { content, moveTo, newGame, walkBeside, walkTo } from './helpers.ts';
 
 test('a shift at the forge pays, and the smith remembers it; once a day', () => {
   const g = newGame(11, 'millbrook', 9 * 60);
@@ -44,4 +46,36 @@ test('buy the empty house from the elder, furnish it, stash things in it', () =>
   assert.equal(g.w.player.gold, gold - 20);
   g.exec('fetch gold 5');
   assert.equal(g.w.player.gold, gold - 15);
+});
+
+test('a house with a life: trophies on the wall, a garden, thieves for a fat stash, a friend who moves in', () => {
+  const g = newGame(12, 'ashford', 10 * 60);
+  const w = g.w;
+  w.flags['house:ashford'] = HOUSE;
+  w.player.home = 'ashford';
+  w.player.goods['drake-scale'] = 1;
+  w.flags.barrowCleared = true;
+  w.flags['furnish:ashford'] = 'bed,garden';
+  const town = g.getScene()!;
+  [town.px, town.py] = [town.doorFronts[HOUSE].x, town.doorFronts[HOUSE].y];
+  g.enterBuilding(HOUSE);
+  const s = g.getScene()!;
+  assert.equal(s.plan!.trophies?.length, 2, 'trophies hang on the wall');
+  assert.match(s.describe(s.plan!.trophies![0].x, s.plan!.trophies![0].y) ?? '', /scale|circlet/);
+  g.leaveBuilding();
+  // Away for a while: the garden grows; a stash this fat gets noticed.
+  stashOf(w, 'ashford').gold = 200;
+  moveTo(g, 'millbrook');
+  for (let d = 0; d < 40; d++) runDay(w, content);
+  assert.ok((stashOf(w, 'ashford').food ?? 0) >= 5, 'the garden grew');
+  assert.ok(stashOf(w, 'ashford').gold < 200, 'thieves came');
+  // A companion who likes you can move in.
+  const tomas = w.npcs.tomas;
+  tomas.opinion = 70;
+  tomas.location = 'millbrook';
+  w.player.companion = 'tomas';
+  tag(tomas, 'companion');
+  choose(g, 'tomas', 'move-in');
+  assert.equal(w.homes.tomas, HOUSE);
+  assert.equal(w.flags['housemate:ashford'], 'tomas');
 });
