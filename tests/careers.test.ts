@@ -69,3 +69,62 @@ test('stop turning up and you are put back a rank, then let go', () => {
   g.advance(8);
   assert.equal(careerOf(g.w), undefined, 'let go');
 });
+
+test('a big job from your master, a move to a rival smith, and an apprentice of your own', () => {
+  const g = newGame(75, 'millbrook', 9 * 60);
+  const smith = Object.values(g.w.npcs).find((n) => n.role === 'smith' && n.home === 'millbrook')!;
+  smith.opinion = 30;
+  walkBeside(g, smith.id);
+  choose(g, smith.id, 'career:hire');
+  const c = careerOf(g.w)!;
+  c.rank = 1;
+  assert.ok(keys(startConversation(g, smith.id)).includes('career:quest'));
+  choose(g, smith.id, 'career:quest');
+  assert.equal(c.quest?.kind, 'shifts');
+  for (let i = 0; i < 3; i++) {
+    g.w.minute = 9 * 60;
+    c.lastShift = g.w.day - 1;
+    choose(g, smith.id, 'career:shift');
+  }
+  const gold = g.w.player.gold;
+  choose(g, smith.id, 'career:report');
+  assert.equal(c.quest, undefined, 'done');
+  assert.ok(g.w.player.gold >= gold + 20, 'paid for the big job');
+
+  // Highmoor's smith would have you, at the same rank.
+  const rival = Object.values(g.w.npcs).find((n) => n.role === 'smith' && n.home === 'highmoor');
+  if (rival) {
+    rival.opinion = 25;
+    rival.location = g.w.player.location = 'highmoor';
+    g.getScene();
+    assert.ok(keys(startConversation(g, rival.id)).includes('career:transfer'));
+    choose(g, rival.id, 'career:transfer');
+    assert.equal(careerOf(g.w)!.employer, rival.id);
+    assert.equal(careerOf(g.w)!.rank, 1, 'kept your rank');
+    assert.ok(smith.memories.some((m) => /left me/.test(m.text)), 'the old master minds');
+  }
+});
+
+test('a master takes an apprentice, who learns the trade from your shifts', () => {
+  const g = newGame(76, 'millbrook', 9 * 60);
+  const smith = Object.values(g.w.npcs).find((n) => n.role === 'smith' && n.home === 'millbrook')!;
+  smith.opinion = 30;
+  walkBeside(g, smith.id);
+  choose(g, smith.id, 'career:hire');
+  const c = careerOf(g.w)!;
+  c.rank = 3;
+  const lad = Object.values(g.w.npcs).find((n) => n.alive && n.home === 'millbrook' && n.age >= 13 && n.age <= 25 && n.role !== 'smith')!;
+  assert.ok(lad, 'someone young in Millbrook');
+  lad.opinion = 20;
+  lad.location = 'millbrook';
+  assert.ok(keys(startConversation(g, lad.id)).includes('career:apprentice'));
+  choose(g, lad.id, 'career:apprentice');
+  for (let i = 0; i < 12; i++) {
+    g.w.minute = 9 * 60;
+    c.lastShift = g.w.day - 1;
+    smith.location = 'millbrook';
+    choose(g, smith.id, 'career:shift');
+  }
+  assert.equal(lad.role, 'smith', 'a smith in their own right');
+  assert.equal(c.apprentice, undefined);
+});

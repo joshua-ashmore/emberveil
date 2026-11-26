@@ -133,17 +133,7 @@ export const TRADES: Trade[] = [
   },
 ];
 
-export interface Career {
-  trade: string;
-  employer: string;
-  loc: string;
-  rank: number;
-  shifts: number;
-  standing: number;
-  lastShift: number;
-  hired: number;
-  missed: number;
-}
+export type Career = NonNullable<WorldState['player']['career']>;
 
 /** Standing needed to be promoted to each rank (index = the rank you'd reach). */
 const NEEDS = [0, 6, 16, 30];
@@ -172,6 +162,7 @@ export function careerChoices(g: Game, n: NPC): Array<{ key: string; label: stri
     out.push({ key: 'career:quit', label: `"I'm giving notice. I'm leaving ${t.name}."`, enabled: true });
     return out;
   }
+  if (c && c.trade === t.id) return out; // another master of your own trade: see moreCareerChoices
   const fine = g.w.player.bounty?.[n.location] ?? 0;
   const why = c ? `you already work at ${tradeOf(c).name} in ${g.w.locations[c.loc].name}` : fine ? 'not with a fine on your head' : n.opinion < 5 ? `${n.name} doesn't know you well enough` : '';
   out.push({ key: 'career:hire', label: `"Would you take me on?" [${cap(t.ranks[0].title)} at ${t.name}: ${t.ranks[0].pay} gold a shift${why ? ` — ${why}` : ''}]`, enabled: !why });
@@ -229,7 +220,7 @@ export function workShift(g: Game) {
   c.missed = 0;
   c.standing += 2 + (boss && boss.opinion >= 40 ? 1 : 0);
   const extra = t.effect?.(g, c.rank);
-  g.say(t.work[Math.min(c.rank, t.work.length - 1)], `${t.hours} hours later: ${r.pay} gold.${extra ? ` ${extra}` : ''}`);
+  g.say(t.work[Math.min(c.rank, t.work.length - 1)], `${t.hours} hours later: ${r.pay} gold.${extra ? ` ${extra}` : ''}`, ...afterShift(g, c));
   if (boss && c.shifts % 3 === 0) remember(g.w, boss, { weight: 2, text: 'you work hard for me', id: `worked:${Math.floor(c.shifts / 3)}` });
   const next = t.ranks[c.rank + 1];
   if (next && c.standing >= NEEDS[c.rank + 1] && (boss?.opinion ?? 0) >= 10 * c.rank) {
@@ -298,6 +289,13 @@ export function careerDay(w: WorldState): string | undefined {
     record(w, `Your work at ${tradeOf(c).name} ended when ${boss?.name ?? 'your master'} died.`);
     return `With ${boss?.name ?? 'your master'} gone, there's no more work for you at ${tradeOf(c).name}.`;
   }
+  if (c.quest && w.day > c.quest.due) {
+    const q = c.quest;
+    delete c.quest;
+    c.lastQuest = w.day;
+    c.standing -= 4;
+    return `You didn't see ${q.title} through in time. ${boss.name} isn't pleased.`;
+  }
   const away = w.day - c.lastShift;
   if (away >= 14) return demote(w, 'you stopped turning up', true);
   if (away >= 3) c.standing -= 1;
@@ -306,4 +304,132 @@ export function careerDay(w: WorldState): string | undefined {
     return demote(w, `you've not been in for ${away} days`);
   }
   return undefined;
+}
+
+// ---------------------------------------------------------------- bigger jobs, rivals, apprentices
+
+type Quest = NonNullable<Career['quest']>;
+
+/** The big job a master hands a trusted hand, by trade. */
+function questFor(g: Game, c: Career): Quest {
+  const day = g.w.day;
+  switch (c.trade) {
+    case 'smithy': return { kind: 'shifts', title: 'twenty spearheads for the watch', need: 3, done: 0, due: day + 5, reward: 20 };
+    case 'watch': return { kind: 'hollow', title: 'taking the fight to the Hollow', need: 10, done: 0, due: day + 8, reward: 25, start: g.w.threats.bandits ?? 0 };
+    case 'inn': return { kind: 'food', title: 'food for a feast', need: 5, done: 0, due: day + 6, reward: 15 };
+    case 'farm':
+    case 'mill':
+    case 'bakery':
+    case 'fishing': return { kind: 'shifts', title: 'getting the harvest in early', need: 3, done: 0, due: day + 4, reward: 15 };
+    default: return { kind: 'shifts', title: 'a big order', need: 3, done: 0, due: day + 5, reward: 12 };
+  }
+}
+
+const QUEST_ASK: Record<string, string> = {
+  smithy: '"The captain wants twenty spearheads by week\'s end. Three extra shifts at the anvil, and they\'re done. Can you do it?"',
+  watch: '"The Hollow\'s getting bold. I want them pushed back — hard. Go and break a few heads out there, and come back and tell me."',
+  inn: '"We\'re putting on a feast. I\'ll need five portions of food on top of what we\'ve got — bring them to me."',
+};
+
+/** More to say to your master: a bigger job, how it's going; and to others of your trade, or a likely lad. */
+export function moreCareerChoices(g: Game, n: NPC): Array<{ key: string; label: string; enabled: boolean }> {
+  const c = careerOf(g.w);
+  if (!c || n.location !== g.w.player.location) return [];
+  const t = tradeOf(c);
+  const out: Array<{ key: string; label: string; enabled: boolean }> = [];
+  if (c.employer === n.id) {
+    if (c.quest) out.push({ key: 'career:report', label: `"About ${c.quest.title}…" [${questProgress(g, c.quest)}]`, enabled: true });
+    else if (c.rank >= 1 && (c.lastQuest ?? -99) + 12 <= g.w.day) out.push({ key: 'career:quest', label: '"Is there anything bigger I could take on?"', enabled: true });
+    return out;
+  }
+  // Another master of the same trade: move to them, keeping your rank.
+  if (t.roles.includes(n.role) && n.home === n.location) {
+    const boss = g.w.npcs[c.employer];
+    out.push({ key: 'career:transfer', label: `"Would you take me on — as ${titleOf(c)}?" [Leave ${boss?.name ?? 'your master'} for ${n.name}${n.opinion < 20 ? ` — ${n.name} doesn't know you well enough` : ''}]`, enabled: n.opinion >= 20 });
+  }
+  // A master can take on an apprentice of their own.
+  const top = c.rank === t.ranks.length - 1;
+  if (top && c.loc === n.home && !c.apprentice && n.age >= 13 && n.age <= 25 && !t.roles.includes(n.role) && n.id !== c.employer && !n.status.includes('companion')) {
+    out.push({ key: 'career:apprentice', label: `"Would you like to learn ${t.name === 'the forge' ? 'smithing' : `the work at ${t.name}`} from me?"${n.opinion < 15 ? ` (${n.name} doesn't know you well enough)` : ''}`, enabled: n.opinion >= 15 });
+  }
+  return out;
+}
+
+function questProgress(g: Game, q: Quest): string {
+  const left = q.due - g.w.day;
+  const when = left > 0 ? `${left} day${left === 1 ? '' : 's'} left` : 'due today';
+  if (q.kind === 'shifts') return `${q.done}/${q.need} extra shifts, ${when}`;
+  if (q.kind === 'food') return `bring ${q.need} food (you have ${g.w.player.food}), ${when}`;
+  return `the Hollow pushed back ${Math.max(0, (q.start ?? 0) - (g.w.threats.bandits ?? 0))}/${q.need}, ${when}`;
+}
+
+export function takeQuest(g: Game, n: NPC) {
+  const c = careerOf(g.w)!;
+  c.quest = questFor(g, c);
+  g.say(`${n.name}: ${QUEST_ASK[c.trade] ?? `"There's a big order come in. Three extra shifts in the next few days and it's done. Up to it?"`}`, `(${c.quest.title}: ${questProgress(g, c.quest)}. ${c.quest.reward} gold when it's done.)`);
+}
+
+export function reportQuest(g: Game, n: NPC) {
+  const c = careerOf(g.w)!;
+  const q = c.quest!;
+  const p = g.w.player;
+  const done = q.kind === 'shifts' ? q.done >= q.need : q.kind === 'food' ? p.food >= q.need : (q.start ?? 0) - (g.w.threats.bandits ?? 0) >= q.need;
+  if (!done) return g.say(`${n.name}: "Not yet, then. ${questProgress(g, q)}."`);
+  if (q.kind === 'food') p.food -= q.need;
+  p.gold += q.reward;
+  c.standing += 6;
+  delete c.quest;
+  c.lastQuest = g.w.day;
+  remember(g.w, n, { weight: 8, text: `you saw ${q.title} through for me`, id: `quest:${g.w.day}` });
+  record(g.w, `You saw ${q.title} through for ${n.name} at ${tradeOf(c).name}.`);
+  if (c.trade === 'inn') g.w.flags[`feast:${c.loc}`] = g.w.day;
+  if (['farm', 'mill', 'bakery', 'fishing'].includes(c.trade)) g.here.food = clamp(g.here.food + 8);
+  g.say(`${n.name} counts out ${q.reward} gold. "Done, and done well. I won't forget it."${c.trade === 'inn' ? ' (The feast is tonight — the whole town will be there.)' : ''}`);
+}
+
+export function transfer(g: Game, n: NPC) {
+  const c = careerOf(g.w)!;
+  const old = g.w.npcs[c.employer];
+  if (old) remember(g.w, old, { weight: -10, text: `you left me to work for ${n.name}`, id: `left:${g.w.day}` });
+  c.employer = n.id;
+  c.loc = n.location;
+  c.lastShift = g.w.day;
+  delete c.quest;
+  delete c.apprentice;
+  record(g.w, `You left ${old?.name ?? 'your master'} to work for ${n.name} in ${g.here.name}, as ${titleOf(c)}.`);
+  g.say(`${n.name} grins. "${old ? `${old.name}'s loss.` : 'Welcome.'} ${cap(titleOf(c))} it is — same pay, and better company."`);
+}
+
+export function takeApprentice(g: Game, n: NPC) {
+  const c = careerOf(g.w)!;
+  c.apprentice = n.id;
+  c.taught = 0;
+  remember(g.w, n, { weight: 10, text: 'you offered to teach me a trade', id: `apprenticed:${g.w.day}` });
+  record(g.w, `You took ${n.name} on as your apprentice at ${tradeOf(c).name}.`);
+  g.say(`${n.name}'s face lights up. "Yes! When do I start?" (They'll work your shifts with you: a little more pay, and in time they'll know the trade.)`);
+}
+
+/** Called after each shift: the big job moves on; an apprentice learns, and one day stands on their own. */
+export function afterShift(g: Game, c: Career): string[] {
+  const lines: string[] = [];
+  if (c.quest?.kind === 'shifts') c.quest.done++;
+  const a = c.apprentice ? g.w.npcs[c.apprentice] : undefined;
+  if (c.apprentice && !a?.alive) delete c.apprentice;
+  else if (a) {
+    c.taught = (c.taught ?? 0) + 1;
+    g.w.player.gold += 2;
+    lines.push(`${a.name} works beside you. (+2 gold)`);
+    if (c.taught >= 12) {
+      const t = tradeOf(c);
+      const role = t.roles[0];
+      a.role = role;
+      remember(g.w, a, { weight: 25, text: 'you taught me my trade', id: 'taught' });
+      record(g.w, `${a.name}, your apprentice, became a ${t.ranks[1]?.title ?? role} in their own right.`);
+      news(g.w, c.loc, `${a.name} has finished their apprenticeship at ${t.name}, under the traveller.`);
+      lines.push(`✦ ${a.name} has learned all you can teach. They're a ${role} now, in their own right.`);
+      delete c.apprentice;
+      delete c.taught;
+    }
+  }
+  return lines;
 }
