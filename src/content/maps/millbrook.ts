@@ -33,6 +33,7 @@ export function millbrookTown(seed: number): TownDef {
       { side: 'w', digit: '1' },
       { side: 'n', digit: '2' },
       { side: 'e', digit: '3' },
+      { side: 's', digit: '4' },
     ],
   });
   t = {
@@ -58,7 +59,7 @@ export function millbrookTown(seed: number): TownDef {
       n: 'the empty townhouse',
       w: 'the well',
     },
-    exits: { 1: 'ashford', 2: 'whisperwood', 3: 'barrow' },
+    exits: { 1: 'ashford', 2: 'whisperwood', 3: 'barrow', 4: 'pass' },
     homes: { marta: 'i', osric: 'i', corin: 'i', ilse: 'h', pell: 'h', aldous: 'r', hale: 'q' },
     work: {
       elder: 'r', captain: 'p', innkeeper: 'k', smith: 'g', priest: 'h', urchin: 'm', peddler: 'm',

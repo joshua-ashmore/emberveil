@@ -16,8 +16,9 @@ export const KEY_ROLES: Record<string, string[]> = {
   ashford: ['elder', 'healer', 'farmer'],
   millbrook: ['elder', 'captain', 'innkeeper', 'smith', 'priest'],
   thornwick: ['elder', 'healer', 'fisher'],
+  highmoor: ['elder', 'healer', 'smith', 'miner'],
 };
-const TRADE: Record<string, string> = { ashford: 'farmhand', millbrook: 'apprentice', thornwick: 'fisher' };
+const TRADE: Record<string, string> = { ashford: 'farmhand', millbrook: 'apprentice', thornwick: 'fisher', highmoor: 'miner' };
 
 const holder = (w: WorldState, loc: string, role: string) => residents(w, loc).find((n) => n.role === role && !hasTrait(n, 'child'));
 

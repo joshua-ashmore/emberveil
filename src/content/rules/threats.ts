@@ -1,7 +1,7 @@
 import type { Rule } from '../../engine/rules.ts';
 import type { Rng } from '../../engine/rng.ts';
 import type { Location, NPC, WorldState } from '../../engine/types.ts';
-import { clamp, giveRequest, is, kill, living, news, progressRequests, record, residents, tag, untag, villages } from '../../engine/world.ts';
+import { clamp, giveRequest, is, kill, living, news, progressRequests, record, residents, tag, untag, valley } from '../../engine/world.ts';
 import { townFor } from '../maps/index.ts';
 import { makeNpc } from '../names.ts';
 
@@ -92,7 +92,7 @@ export const threatRules: Rule[] = [
     when: ({ w }) => w.threats.bandits > 0,
     fire({ w }) {
       // The Hollow grows while there's plenty to steal; when the valley is bare, men drift away.
-      const avgFood = villages(w).reduce((s, v) => s + v.food, 0) / villages(w).length;
+      const avgFood = valley(w).reduce((s, v) => s + v.food, 0) / valley(w).length;
       // Growth slows as the camp swells: there are only so many who'll take to the woods.
       const drift = avgFood > 30 ? (0.3 + (leaderOf(w)?.alive ? 0.25 : 0)) * (w.flags.watch ? 1 - w.threats.bandits / 90 : 1) : -0.4;
       w.threats.bandits = clamp(w.threats.bandits + drift);
@@ -106,7 +106,7 @@ export const threatRules: Rule[] = [
     // A village with nothing left in its stores isn't worth the ride.
     // Once the valley keeps a watch, raids come less often.
     chance: ({ w, loc }) => clamp(((w.threats.bandits - loc!.safety * (w.flags.watch ? 0.7 : 0.6)) / (w.flags.watch ? 150 : 100)) * (w.weather === 'fog' || w.weather === 'storm' ? 1.5 : 1) * (loc!.food < 15 ? 0.3 : 1), 0, 0.5),
-    when: ({ w, loc }) => loc!.kind === 'village' && w.threats.bandits > 20,
+    when: ({ w, loc }) => loc!.kind === 'village' && !loc!.tags.includes('highlands') && w.threats.bandits > 20,
     fire({ w, rng, loc }) {
       const l = loc!;
       // If you're in this town and walking its streets, the raid happens around you instead.
@@ -123,7 +123,7 @@ export const threatRules: Rule[] = [
     scope: 'world',
     cooldown: 20,
     chance: 0.04,
-    when: ({ w }) => w.threats.bandits > 50 && villages(w).reduce((s, v) => s + v.food, 0) / villages(w).length < 30,
+    when: ({ w }) => w.threats.bandits > 50 && valley(w).reduce((s, v) => s + v.food, 0) / valley(w).length < 30,
     fire({ w, rng }) {
       w.threats.bandits = clamp(w.threats.bandits - 25);
       const chief = leaderOf(w);
@@ -141,7 +141,7 @@ export const threatRules: Rule[] = [
     when: ({ w }) => !w.flags.watch && Number(w.flags.raids ?? 0) >= 12,
     fire({ w }) {
       w.flags.watch = w.day;
-      for (const v of villages(w)) news(w, v.id, `After so many raids, the villages of the valley have agreed to keep a watch on the roads, and to ride to each other's aid.`);
+      for (const v of valley(w)) news(w, v.id, `After so many raids, the villages of the valley have agreed to keep a watch on the roads, and to ride to each other's aid.`);
       record(w, 'The villages of the valley banded together to keep a watch against the Hollow.');
     },
   },

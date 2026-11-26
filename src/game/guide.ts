@@ -70,6 +70,8 @@ export function nextStep(g: Game): string | undefined {
   if (friend && !companionOf(g)) return `${friend.name} thinks well of you. Ask them to travel with you.`;
   if (!w.flags.barrowCleared) return 'The Old Barrow, past Millbrook, is said to hold treasure — and worse. Go armed.';
   if (!been('thornwick')) return 'Thornwick, the lake village, lies through the Whisperwood to the west.';
+  if (!been('highmoor')) return 'South of Millbrook, a pass climbs to the Greyfells and Highmoor, where a drake hunts the flocks.';
+  if (!w.flags.drakeSlain && p.maxHp + p.attack * 4 >= 70) return "Highmoor's drake, Cinderwing, nests in the Drake's Crag. You might be ready.";
   if (!p.home && p.gold >= 50) return 'Every town has an empty house. Ask an elder — you could put down roots.';
   return undefined;
 }

@@ -12,7 +12,7 @@ import type { Game } from './game.ts';
 
 /** The empty house in every town carries this marker. */
 export const HOUSE = 'n';
-export const HOUSE_PRICE: Record<string, number> = { ashford: 60, millbrook: 90, thornwick: 50 };
+export const HOUSE_PRICE: Record<string, number> = { ashford: 60, millbrook: 90, thornwick: 50, highmoor: 45 };
 
 export const owns = (w: WorldState, loc: string) => w.flags[`house:${loc}`] === HOUSE;
 
@@ -142,6 +142,7 @@ const JOBS: Job[] = [
   { id: 'fields', where: 'outdoors', role: 'farmer', town: 'ashford', doing: 'You spend the shift in the fields with {n}, hoeing and hauling.', pay: 4, food: 3 },
   { id: 'flock', where: 'outdoors', role: 'shepherd', town: 'ashford', doing: 'You walk the flock up to the high pasture with {n} and back.', pay: 4, food: 2 },
   { id: 'nets', where: 'outdoors', role: 'fisher', town: 'thornwick', doing: 'You haul nets on the lake with {n}. Your share of the catch is yours to keep.', pay: 3, food: 2, yours: 2 },
+  { id: 'mine', where: 'outdoors', role: 'miner', town: 'highmoor', doing: 'You go down the mine with {n} and swing a pick by lamplight till the bell.', pay: 7 },
   { id: 'carting', where: 'outdoors', role: 'carter', town: 'millbrook', doing: 'You load and unload {n}\'s cart from dawn to noon.', pay: 5 },
 ];
 

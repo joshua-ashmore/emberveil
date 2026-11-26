@@ -8,6 +8,7 @@ import type { Location, WorldState } from '../../engine/types.ts';
 import { makeNpc } from '../names.ts';
 import { STONES } from './stones.ts';
 import { addTownsfolk } from '../folk.ts';
+import { addHighlands } from './highlands.ts';
 
 const cache = new Map<number, TownDef>();
 
@@ -103,6 +104,7 @@ export const EMBER_DEEP: Location = {
 export function upgradeWorld(w: WorldState) {
   addThornwick(w);
   addTownsfolk(w);
+  addHighlands(w);
   if (!w.locations.stones) {
     w.locations.stones = structuredClone(STONES);
     const wood = w.locations.whisperwood;

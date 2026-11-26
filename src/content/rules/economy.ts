@@ -1,6 +1,6 @@
 import type { Rule } from '../../engine/rules.ts';
 import { growth, seasonOf } from './calendar.ts';
-import { clamp, hasTrait, is, kill, news, residents, tag, villages } from '../../engine/world.ts';
+import { clamp, hasTrait, is, kill, news, residents, tag, valley, villages } from '../../engine/world.ts';
 
 export const economyRules: Rule[] = [
   {
@@ -29,7 +29,7 @@ export const economyRules: Rule[] = [
       const c = Object.values(w.npcs).find((n) => hasTrait(n, 'traveller'));
       const peddler = !!c && c.alive && !is(c, 'bandit') && w.threats.bandits < 50;
       const amount = peddler ? 2.5 : 1.2;
-      const byFood = [...villages(w)].sort((a, b) => a.food - b.food);
+      const byFood = [...valley(w)].sort((a, b) => a.food - b.food);
       const poor = byFood[0];
       const rich = byFood[byFood.length - 1];
       if (rich.food - poor.food > 10) {
@@ -47,7 +47,7 @@ export const economyRules: Rule[] = [
     when: ({ npc }) => hasTrait(npc!, 'traveller') && !is(npc!, 'bandit'),
     fire({ w, rng, npc }) {
       const n = npc!;
-      const dest = villages(w).find((v) => v.id !== n.location) ?? w.locations[n.home];
+      const dest = valley(w).find((v) => v.id !== n.location) ?? w.locations[n.home];
       const ambush = w.threats.bandits / 250;
       if (rng.chance(ambush)) {
         if (w.threats.bandits > 50 && rng.chance(0.3)) {

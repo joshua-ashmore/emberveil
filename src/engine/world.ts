@@ -10,6 +10,8 @@ export const npcsAt = (w: WorldState, loc: string) => living(w).filter((n) => n.
 export const residents = (w: WorldState, loc: string) =>
   living(w).filter((n) => n.home === loc && n.location === loc && !is(n, 'bandit'));
 export const villages = (w: WorldState) => Object.values(w.locations).filter((l) => l.kind === 'village');
+/** The villages of the home valley (not the far highlands, over the pass). */
+export const valley = (w: WorldState) => villages(w).filter((l) => !l.tags.includes('highlands'));
 
 export const is = (n: NPC, status: string) => n.status.includes(status);
 export const hasTrait = (n: NPC, trait: string) => n.traits.includes(trait);

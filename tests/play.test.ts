@@ -11,6 +11,7 @@ import { content, moveTo, newGame, walkBeside } from './helpers.ts';
 test('a witnessed pickpocket brings a fine; shops refuse; the captain comes; paying settles it', () => {
   const g = newGame(44, 'millbrook', 12 * 60);
   assert.ok(walkBeside(g, 'marta')); // she's at work in the inn
+  g.w.minute = 12 * 60; // however long the walk took, it's broad daylight
   const s = g.getScene()!;
   assert.equal(s.kind, 'interior');
   g.w.player.thief = 0;

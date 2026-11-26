@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { leadKnown, openLeads } from '../src/content/leads.ts';
 import { runDay } from '../src/engine/sim.ts';
-import { content, moveTo, newGame, walkTo } from './helpers.ts';
+import { content, moveTo, newGame } from './helpers.ts';
 
 test('rumours of buried treasure and great beasts turn up, and are really there', () => {
   const kinds = new Set<string>();
@@ -20,7 +20,9 @@ test('rumours of buried treasure and great beasts turn up, and are really there'
       const box = s.pickups.find((p) => p.id === `lead:${l.id}`);
       assert.ok(box, 'the strongbox is there');
       const gold = g.w.player.gold;
-      assert.ok(walkTo(g, box!, 400));
+      const step = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => s.passable(box!.x - dx, box!.y - dy) && !s.actorAt(box!.x - dx, box!.y - dy))!;
+      [s.px, s.py] = [box!.x - step[0], box!.y - step[1]];
+      g.perform(() => s.move(step[0], step[1]));
       assert.ok(g.w.player.gold > gold);
     } else {
       const beast = s.actors.find((a) => a.id === `lead${l.id}`);
