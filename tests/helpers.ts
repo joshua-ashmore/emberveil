@@ -40,20 +40,29 @@ export function walkTo(g: Game, t: Point, max = 400): boolean {
   return false;
 }
 
+/**
+ * Stand right next to someone, wherever they are in this town: in the street, or inside a building (you
+ * go in by its door). Puts you there directly — tests about walking itself use walkTo — so the clock
+ * doesn't run on while you chase them about.
+ */
 export function walkBeside(g: Game, id: string): boolean {
-  for (let i = 0; i < 40; i++) {
-    const s = g.getScene()!;
-    const a = s.actors.find((x) => x.id === id);
-    if (!a) {
-      // Indoors somewhere: go in after them (or out, if you're in the wrong building).
-      const pt = s.kind === 'town' ? s.indoors.get(id) : undefined;
-      if (s.kind === 'interior') walkTo(g, s.plan!.entrance, 80);
-      else if (pt) walkTo(g, s.doors[pt], 200);
-      else return false;
-      continue;
-    }
-    if (Math.abs(a.x - s.px) + Math.abs(a.y - s.py) === 1) return true;
-    walkTo(g, { x: a.x, y: a.y }, 15);
+  let s = g.getScene()!;
+  if (s.kind === 'interior' && !s.actors.some((a) => a.id === id)) {
+    g.leaveBuilding();
+    s = g.getScene()!;
   }
-  return false;
+  if (s.kind === 'town' && !s.actors.some((a) => a.id === id)) {
+    const pt = s.indoors.get(id);
+    if (!pt || !s.doorFronts[pt]) return false;
+    [s.px, s.py] = [s.doorFronts[pt].x, s.doorFronts[pt].y];
+    g.enterBuilding(pt);
+    s = g.getScene()!;
+  }
+  const a = s.actors.find((x) => x.id === id);
+  if (!a) return false;
+  const spot = DIRS.map(([dx, dy]) => ({ x: a.x + dx, y: a.y + dy })).find((p) => s.passable(p.x, p.y) && !s.actorAt(p.x, p.y));
+  if (!spot) return false;
+  [s.px, s.py] = [spot.x, spot.y];
+  s.updateView();
+  return true;
 }
