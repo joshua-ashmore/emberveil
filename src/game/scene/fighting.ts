@@ -30,6 +30,7 @@ export function attack(scene: Scene, m: Actor) {
 /** Something you (or your companion) fought is down. */
 export function defeated(scene: Scene, m: Actor) {
   const w = scene.g.w;
+  if (!m.citizen) w.flags.firstWin ??= w.day;
   const p = w.player;
   if (m.citizen && m.spec?.npc) {
     const n = w.npcs[m.spec.npc];

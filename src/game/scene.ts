@@ -3,7 +3,7 @@
 // input calls move() / wait() / interact() / walkStep().
 // Walking moves the clock a minute per step; the daily simulation runs when midnight passes.
 
-import { dayOfSeason } from '../content/rules/calendar.ts';
+import { dayOfSeason, seasonOf } from '../content/rules/calendar.ts';
 import { burgled } from './standing.ts';
 import { closeLead, leadFor } from '../content/leads.ts';
 import { makeItem } from '../content/items.ts';
@@ -515,7 +515,7 @@ export class Scene {
     if (this.kind === 'interior' && this.grid.get(nx, ny) === 'E') return this.g.leaveBuilding();
     this.px = nx;
     this.py = ny;
-    this.sounds.push('step');
+    this.sounds.push(`step:${this.footing(nx, ny)}`);
     const critter = this.critters.find((c) => c.x === nx && c.y === ny);
     if (critter) {
       const hop = DIRS.map(([ddx, ddy]) => ({ x: nx + ddx, y: ny + ddy })).find((p) => this.free(p.x, p.y));
@@ -814,6 +814,17 @@ export class Scene {
   ground(x: number, y: number): Cell { return look.ground(this, x, y); }
 
   drawables(): Drawable[] { return look.drawables(this); }
+  /** What's underfoot, for the sound of your steps. */
+  footing(x: number, y: number): 'grass' | 'path' | 'wood' | 'stone' | 'snow' | 'water' {
+    const c = this.grid.get(x, y);
+    if (this.kind === 'interior') return 'wood';
+    if (this.kind === 'dungeon') return 'stone';
+    if (c === '=') return 'wood';
+    if (c === '~') return 'water';
+    if (seasonOf(this.g.w.day) === 'winter' || this.g.w.weather === 'snow') return 'snow';
+    if ([':', 'o', 'S', '+', '>', '<'].includes(c)) return 'path';
+    return 'grass';
+  }
 
   ambient(): Ambient { return look.ambient(this); }
 

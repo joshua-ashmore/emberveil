@@ -385,26 +385,41 @@ export function showWorldMap(ctx: Ctx) {
 // ---------- Help ----------
 
 export function showHelp() {
-  const keys: Array<[string, string]> = [
-    ['Arrows / WASD', 'Walk (a minute a step)'],
-    ['Click the map', 'Walk there — click a person to go and talk'],
-    ['Walk into…', 'people to talk, stalls/forge/counter to trade, enemies to fight'],
-    ['E', 'Use what’s next to you'],
-    ['Space', 'Wait a while'],
-    ['J', 'Journal — tasks, people, chronicle'],
-    ['I', 'Your pack — eat, use feverwort'],
-    ['M', 'World map — travel'],
-    ['1–9', 'Pick a choice in a panel'],
-    ['Enter', 'Type a command (try “help” there)'],
-    ['Y / N', 'Answer a travel prompt'],
-    ['Esc', 'Close a panel'],
+  const sections: Array<[string, Array<[string, string]>]> = [
+    ['Moving', [
+      ['Arrows / WASD', 'Walk (a minute a step)'],
+      ['Click the map', 'Walk there — click a person to go and talk'],
+      ['G', 'Go to a place in town'],
+      ['Space', 'Wait a while'],
+      ['M', 'World map — travel'],
+    ]],
+    ['Doing', [
+      ['Walk into…', 'people to talk, stalls, forge or counter to trade, enemies to fight'],
+      ['E', 'Use what’s next to you'],
+      ['Enter', 'Actions: talk, trade, pick a pocket, or worse'],
+      ['/', 'Type a command (try “help” there)'],
+      ['Y / N', 'Answer a prompt'],
+    ]],
+    ['Panels', [
+      ['J', 'Journal — tasks, people, chronicle'],
+      ['I', 'Your pack — eat, use feverwort'],
+      ['O', 'Settings — sound, music, zoom, text size'],
+      ['1–9', 'Pick a choice in a panel'],
+      ['Esc', 'Close a panel'],
+    ]],
+    ['On a phone', [
+      ['Swipe the map', 'Walk — a long swipe takes a few steps'],
+      ['Tap the map', 'Walk there'],
+      ['Hold an arrow', 'Keep walking (the pad: Settings → Touch pad)'],
+    ]],
   ];
   openModal(
     [
       h('h2', { text: 'How to play' }),
-      h('dl', { class: 'keys' }, ...keys.flatMap(([k, d]) => [h('dt', { text: k }), h('dd', { text: d })])),
+      h('div', { class: 'help-grid' }, ...sections.map(([title, keys]) => h('section', {}, h('h3', { text: title }), h('dl', { class: 'keys' }, ...keys.flatMap(([k, d]) => [h('dt', { text: k }), h('dd', { text: d })]))))),
+      h('p', { class: 'p-sub', text: 'Lost? The “Next” line on the right always suggests something worth doing.' }),
       h('p', { class: 'p-sub', text: 'The world goes on whether you act or not. People remember what you did — and what you didn’t.' }),
-      h('p', { class: 'p-sub', text: 'All the pictures are drawn by the game itself, in code. Switch between pictures and ink glyphs with the Look button or the Enter menu.' }),
+      h('p', { class: 'p-sub', text: 'All the pictures and sounds are made by the game itself, in code. See every picture at gallery.html.' }),
       h('div', { class: 'p-actions' }, closeButton()),
     ],
     { label: 'How to play', onKey: (e) => e.key === '?' && (closeModal(), true) },

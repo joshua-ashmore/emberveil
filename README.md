@@ -8,6 +8,7 @@ gossip spreads your reputation, and small independent rules chain into big conse
     npm run web                  # play in the browser with maps → http://127.0.0.1:5173
     npm run build:web            # build web/ into a static site you can host anywhere
     npm run maps                 # check every town and dungeon map, and print them
+    npm run bot                  # a headless player tries everything; reports balance and rules that never fire
     npm run play                 # play the text-only version in the terminal (random world)
     npm run play -- --seed=42    # play a specific, reproducible world
     npm run sim -- 150 --seed=7  # watch a world evolve for 150 days with no player
@@ -43,15 +44,24 @@ Walk with arrow keys / WASD, or click where you want to go (click a person to wa
 Hover anything to see what it is — and why: who burned that house, why the stalls are empty, who's
 feuding with whom. Walk into people to talk, into stalls / the forge / the inn counter to trade, into
 enemies to fight. E uses what's next to you, Space waits, J opens the journal (tasks, people, chronicle),
-I your pack (eat, use feverwort), M the world map (click a neighbouring place to travel), ? the keys.
+I your pack (eat, use feverwort), M the world map (click a neighbouring place to travel), O settings,
+? the keys.
 **Everything can be played with direction keys + Enter:** Enter on the map opens an actions menu (talk to
 anyone in sight, use, wait, rest, journal, pack, world map, type a command); inside any menu WASD/arrows
 move between options — lists, tabs and places on the world map alike — Enter or Space picks, Esc closes.
 `/` opens the command box directly; every text command still works there.
 
 The map is drawn on a canvas with every glyph in a fixed cell and walls as joined lines, so it lines up
-exactly with any fonts installed, and the mouse maps to cells exactly. Big maps scroll with you. On a
-phone, swipe on the map to walk (or tap where you want to go).
+exactly with any fonts installed, and the mouse maps to cells exactly. Big maps scroll with you, the
+camera gliding a step behind. On a phone, swipe on the map to walk (or tap where you want to go), or use
+the pad under the map — hold an arrow to keep walking.
+
+**Settings** (O, or the Settings button): sound, music, pictures or ink, zoom (far, auto, close), text size,
+and whether to show the touch pad.
+
+**The first hour** of a new world teaches by doing: someone in Ashford waves you over, you buy food at the
+stalls, take on what someone asks, and win your first fight. Each step shows in the Next line until it's
+done, and you can ignore it entirely.
 
 Every town is **grown from the world seed** (`src/engine/towngen.ts`): a ragged clearing in the forest
 (or rock, up in the hills), roads winding in to a market square, houses — some L-shaped — facing the
@@ -95,8 +105,12 @@ afraid, a threat crossing a line, a promise nearly due, a friend taken ill, a we
 garden ready, your house broken into.
 
 **Companions have their own stories** — a grudge against the bandit chief, a brother gone to the Hollow, a
-grave they've never visited, a fear of the Barrow, a wish to see the Greyfells. They tell you once they
-trust you; see it through together and they're bound to you, and a bound companion might marry you.
+grave they've never visited, a fear of the Barrow, a wish to see the Greyfells, a neighbour they fell out
+with years ago, a sweetheart they've never dared tell, a wish to see Cinderwing fall, bread to leave at the
+old stones for a mother who's gone. They tell you once they trust you; see it through together and
+they're bound to you, and a bound companion might marry you (unless their sweetheart said yes). As you
+go they talk: about their family and old friends when you pass them, the one they can't stand, someone
+who looks troubled, the weather, a hungry town, a festival.
 
 **Choices with no right answer:** the ore price between Highmoor and Millbrook (back one town, broker a
 fair price if both trust you, or let it sour and the carts stop); paying the brigands' toll on the pass
@@ -210,11 +224,17 @@ longhouse and smokehouse…), the same every visit.
   respects reduced-motion settings.
 - **Two looks**: colour pixel art (the default) or ink glyphs. Every picture is drawn by the game itself, in
   code (`src/web/art/`): seasonal grass, paths and shores and fences that join their neighbours, trees
-  that stand over the row behind, roofs with front walls and doors, floorboards, rugs and furniture drawn
-  facing the way it stands, and people built in layers — skin, build, hair, beard, clothes, and whatever
-  their work puts on them. Switch with the Look button or the Enter menu.
-- **Sound** (off by default; toggle in the side panel or the Enter menu): wind, rain, fire, bells,
-  blows and footsteps, all generated in the browser.
+  that stand over the row behind, roofs with front walls and doors, trade signs over the inn, forge,
+  healer and the rest, floorboards, rugs and furniture drawn facing the way it stands, and people built in
+  layers — skin, build, hair, beard, clothes, and whatever their work puts on them. People face the way
+  they walk (front, back and side) with a two-step stride; a blow lunges and the struck flash white.
+  Pixel rain splashes, snow drifts, smoke rises in puffs, rings spread on the water; at night windows glow
+  where someone's home and lanterns hang by the well and stalls. **See every picture at
+  `/gallery.html`** (zoom, filter, three backgrounds) while `npm run web` runs.
+- **Sound and music** (off by default; Settings): wind, rain, fire, bells, blows; footsteps that change
+  with the ground (grass, road, boards, stone, snow, a splash); birds by day — busy in spring, few in
+  winter — and owls at night; and music made up as it plays: a lute in town, a flute in the wilds, a drone
+  and far bell underground, a jig in a full inn, drums in a fight. All generated in the browser.
 
 Each step is a minute; crossing midnight runs a day of the simulation. `wait until evening` (or the
 Enter menu) skips ahead a few hours. Saves go to browser storage
@@ -267,11 +287,16 @@ automatically (`save` / `load` / `new` in the command box).
     src/cli.ts     Terminal front-end
     src/web/       Browser front-end: main.ts (input, log, saves, hints), panels.ts (talk, shop, journal,
                    pack, world map, help), render.ts (the map), modal.ts, dom.ts — plus web/ (html, css)
-    src/tools/     simulate.ts (the world alone, for tuning), bot.ts (a headless player that reports
-                   which rules never fire — `npm run bot`), maps.ts (preview and check every map)
+    src/tools/     simulate.ts (the world alone, for tuning), bot.ts (a headless player that tries
+                   everything — settling, companions, marriage, tolls, dilemmas — logs the world every ten
+                   days, warns when it drifts out of balance and lists rules that never fire —
+                   `npm run bot`), maps.ts (preview and check every map)
+    src/game/opening.ts  The first hour; scene/remarks.ts what your companion says as you go
     src/web/art/   All the pictures, drawn in code: pixels.ts (palette, painter), ground.ts (terrain,
                    buildings, interiors, furniture), figures.ts (people in layers, beasts), items.ts
     src/web/create.ts  "Who are you?" — naming yourself and choosing your look
+    src/web/gallery.ts Every picture on one page (web/gallery.html)
+    src/web/sound.ts   Ambience, footsteps, birds and generated music
     tests/         `npm test` (node:test): reachability of every map, dungeon balance (a bot), crime and
                    companions, rumours, the Kindled, the ending, old saves, interiors, the guide,
                    simulation health, determinism and save size, standing, jobs and houses, rumours,

@@ -27,6 +27,7 @@ export interface Metrics {
   oy: number;
 }
 export type Look = 'glyphs' | 'art';
+export type Zoom = 'auto' | 'close' | 'far';
 
 // Which arms a box-drawing glyph has: N, E, S, W.
 const ARMS: Record<string, [boolean, boolean, boolean, boolean]> = {
@@ -53,6 +54,7 @@ type Palette = Record<Tone, string> & { paper: string; night: string };
 export class MapView {
   metrics: Metrics = { cw: 10, ch: 18, cols: 1, rows: 1, ox: 0, oy: 0 };
   look: Look = 'glyphs';
+  zoom: Zoom = 'auto'; // pictures: how close the camera sits
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private ground = document.createElement('canvas');
@@ -180,7 +182,9 @@ export class MapView {
     const H = scene.grid.h;
     if (this.look === 'art') {
       // Whole multiples of the 16-pixel art, so every pixel stays square. Rooms up close.
-      const cell = scene.kind === 'interior' ? (avail >= 760 ? ART * 3 : ART * 2) : avail >= 640 ? ART * 2 : ART * 1.5;
+      const inside = scene.kind === 'interior';
+      const auto = inside ? (avail >= 760 ? ART * 3 : ART * 2) : avail >= 640 ? ART * 2 : ART * 1.5;
+      const cell = this.zoom === 'close' ? (inside ? ART * 4 : ART * 3) : this.zoom === 'far' ? (inside ? ART * 2 : ART * 1.5) : auto;
       const maxH = Math.max(12 * cell, window.innerHeight - 330);
       const cols = Math.min(W, Math.floor(avail / cell));
       const rows = Math.min(H, Math.floor(maxH / cell));

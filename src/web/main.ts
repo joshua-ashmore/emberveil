@@ -12,6 +12,7 @@ import { showActions, showBag, showChronicle, showConversation, showDigest, show
 import type { Ctx } from './panels.ts';
 import { showDev } from './dev.ts';
 import { showCreation } from './create.ts';
+import { beginOpening } from '../game/opening.ts';
 import { MapView } from './render.ts';
 import type { Metrics } from './render.ts';
 import { Sound } from './sound.ts';
@@ -68,6 +69,50 @@ const store = {
   },
 };
 view.look = store.get('emberveil:look') === 'glyphs' ? 'glyphs' : 'art'; // pictures unless you chose ink
+view.zoom = (['close', 'far'] as const).find((z) => z === store.get('emberveil:zoom')) ?? 'auto';
+sound.setMusic(store.get('emberveil:music') !== '0');
+
+// ---------- Settings: sound, music, the look, zoom, text size, the touch pad ----------
+
+type TextSize = 'small' | 'normal' | 'large' | 'larger';
+type PadMode = 'auto' | 'on' | 'off';
+function applyPrefs() {
+  const root = document.documentElement;
+  root.dataset.text = store.get('emberveil:text') ?? 'normal';
+  const pad = (store.get('emberveil:pad') ?? 'auto') as PadMode;
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  root.classList.toggle('pad-shown', pad === 'on' || (pad === 'auto' && coarse));
+}
+applyPrefs();
+
+function showSettings() {
+  const row = <T extends string>(label: string, help: string, options: Array<[T, string]>, current: T, pick: (v: T) => void) =>
+    h(
+      'div',
+      { class: 'setting' },
+      h('div', { class: 'setting-label' }, h('strong', { text: label }), h('span', { class: 'p-sub', text: help })),
+      h(
+        'div',
+        { class: 'setting-options', role: 'radiogroup', 'aria-label': label },
+        ...options.map(([v, text]) =>
+          h('button', { class: `act${v === current ? ' on' : ''}`, role: 'radio', 'aria-checked': String(v === current), onclick: () => (pick(v), refresh(), showSettings()) }, text),
+        ),
+      ),
+    );
+  openModal(
+    [
+      h('h2', { text: 'Settings' }),
+      row('Sound', 'Wind, rain, fire, footsteps, birds and bells', [['on', 'On'], ['off', 'Off']], sound.enabled ? 'on' : 'off', (v) => v === 'on' !== sound.enabled && toggleSound()),
+      row('Music', 'A tune for each place, made up as it plays', [['on', 'On'], ['off', 'Off']], sound.musicEnabled ? 'on' : 'off', (v) => (sound.setMusic(v === 'on'), store.set('emberveil:music', v === 'on' ? '1' : '0'))),
+      row('Look', 'Pictures, or ink glyphs on paper', [['art', 'Pictures'], ['glyphs', 'Ink']], view.look, (v) => v !== view.look && toggleLook()),
+      row('Zoom', 'How close the pictures sit', [['far', 'Far'], ['auto', 'Auto'], ['close', 'Close']], view.zoom, (v) => ((view.zoom = v), store.set('emberveil:zoom', v))),
+      row('Text size', 'The log, side panel and windows', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['larger', 'Larger']], (store.get('emberveil:text') ?? 'normal') as TextSize, (v) => (store.set('emberveil:text', v), applyPrefs())),
+      row('Touch pad', 'Arrow buttons under the map', [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']], (store.get('emberveil:pad') ?? 'auto') as PadMode, (v) => (store.set('emberveil:pad', v), applyPrefs())),
+      h('div', { class: 'p-actions' }, h('button', { class: 'act', onclick: closeModal }, 'Done')),
+    ],
+    { label: 'Settings' },
+  );
+}
 const save = (slot = 'auto') => {
   const ok = store.set(SAVE + slot, game.toJSON());
   if (ok && slot !== 'auto') store.set(`${SAVE}${slot}:meta`, JSON.stringify({ day: game.w.day, place: game.here.name, clock: game.clock, at: Date.now() }));
@@ -141,7 +186,13 @@ function nextHint() {
 
 // ---------- Game state and the action loop ----------
 
-let game: Game = load() ?? Game.newGame(content);
+/** A brand-new world, with the first hour to guide you in. */
+const fresh = (seed?: number) => {
+  const g = seed === undefined ? Game.newGame(content) : Game.newGame(content, seed);
+  beginOpening(g);
+  return g;
+};
+let game: Game = load() ?? fresh();
 game.mapMode = true;
 
 // For poking at the game from the browser console (and for automated playtests).
@@ -275,7 +326,7 @@ function command(text: string) {
     return refresh();
   }
   if (verb === 'new') {
-    game = arg && /^\d+$/.test(arg) ? Game.newGame(content, Number(arg)) : Game.newGame(content);
+    game = fresh(arg && /^\d+$/.test(arg) ? Number(arg) : undefined);
     game.mapMode = true;
     log(game.intro());
     after();
@@ -382,9 +433,8 @@ function refresh() {
     ...(scene && (scene.kind === 'town' || scene.kind === 'interior') ? [button('Go to', 'Walk to a place in town (G)', showGoTo)] : []),
     button('Rest', 'Sleep until dawn', () => command('rest')),
     button('Saves', 'Save or load one of three slots', showSaves),
-    button(sound.enabled ? 'Sound: on' : 'Sound: off', 'Wind, rain, fire, bells', toggleSound),
-    button(view.look === 'art' ? 'Look: pictures' : 'Look: ink', 'Switch between pictures and ink glyphs', toggleLook),
-    button('?', 'How to play', showHelp),
+    button('Settings', 'Sound, music, look, zoom, text size (O)', showSettings),
+    button('?', 'How to play and the keys (?)', showHelp),
   );
 
   if (scene) {
@@ -398,7 +448,14 @@ function refresh() {
     const air = scene.ambient();
     const inside = scene.kind === 'interior';
     const awake = inside ? scene.actors.filter((a) => a.kind === 'npc' && !/asleep|bed|resting/.test(scene.activity(w.npcs[a.id]).label)) : [];
+    const hour = Math.floor(w.minute / 60);
+    const fighting = scene.hostiles.some((m) => m.awake && !m.fled && Math.abs(m.x - scene.px) + Math.abs(m.y - scene.py) <= 8);
+    const inn = inside && scene.plan?.kind === 'inn' && awake.length >= 2;
+    const late = hour >= 23 || hour < 5;
     sound.mood({
+      season: seasonOf(w.day),
+      daytime: hour >= 6 && hour < 20,
+      music: fighting ? 'fight' : scene.kind === 'dungeon' ? 'dungeon' : inn ? 'inn' : inside || late ? 'none' : scene.kind === 'wild' ? 'wild' : 'town',
       outdoors: scene.kind !== 'dungeon',
       underground: scene.kind === 'dungeon',
       indoors: inside,
@@ -574,7 +631,7 @@ document.addEventListener('keydown', (e) => {
     scene.prompt = undefined;
     return log(['You stay where you are.']);
   }
-  const panels: Record<string, () => void> = { g: showGoTo, j: () => showJournal(ctx), i: () => showBag(ctx), m: () => showWorldMap(ctx), '?': showHelp, '`': () => showDev(ctx) };
+  const panels: Record<string, () => void> = { g: showGoTo, j: () => showJournal(ctx), i: () => showBag(ctx), m: () => showWorldMap(ctx), '?': showHelp, o: showSettings, '`': () => showDev(ctx) };
   if (panels[key]) {
     e.preventDefault();
     return panels[key]();
@@ -586,6 +643,7 @@ document.addEventListener('keydown', (e) => {
   if (key === 'Enter') {
     e.preventDefault();
     return showActions(ctx, () => input.focus(), [
+      ['Settings… (O)', showSettings],
       [sound.enabled ? 'Turn sound off' : 'Turn sound on', toggleSound],
       [view.look === 'art' ? 'Switch to ink glyphs' : 'Switch to pictures', toggleLook],
       ['Go to a place in town… (G)', showGoTo],
@@ -613,16 +671,29 @@ $('cmd').addEventListener('submit', (e) => {
   command(text);
 });
 
+// The touch pad: tap an arrow for a step, hold it to keep walking.
 for (const b of document.querySelectorAll<HTMLButtonElement>('#pad button')) {
-  b.addEventListener('click', () => {
-    const scene = game.getScene();
-    if (!scene || modalOpen()) return;
+  let held = 0;
+  const once = () => {
     const dir = b.dataset.dir!;
-    if (dir === 'wait') return act(() => scene.wait());
-    if (dir === 'use') return act(() => scene.interact());
+    if (dir === 'menu') return void (modalOpen() || showActions(ctx, () => input.focus(), [['Settings… (O)', showSettings], ['Go to a place in town… (G)', showGoTo]]));
+    if (dir === 'map') return void (modalOpen() || showWorldMap(ctx));
+    const scene = game.getScene();
+    if (!scene || modalOpen() || scene.prompt) return false;
+    if (dir === 'wait') return void act(() => scene.wait());
+    if (dir === 'use') return void act(() => scene.interact());
     const m = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir] as [number, number];
+    const before = game.getScene();
     act(() => scene.move(m[0], m[1]));
+    return game.getScene() === before && !scene.hostiles.length; // keep walking only while nothing happens
+  };
+  const stop = () => (clearInterval(held), (held = 0));
+  b.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    stop();
+    if (once() === true && ['up', 'down', 'left', 'right'].includes(b.dataset.dir!)) held = window.setInterval(() => once() !== true && stop(), 170);
   });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop);
 }
 
 // Swipe on the map to walk: a short flick is a step, a long one a few steps, stopping if anything happens.

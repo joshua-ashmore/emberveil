@@ -1,6 +1,7 @@
 // The Game wraps a WorldState and turns text commands into output lines.
 // It never touches the console or filesystem — front-ends (CLI, browser) handle I/O.
 
+import { tendOpening } from './opening.ts';
 import { tendThreads } from './bonds.ts';
 import { morningBrief } from './brief.ts';
 import { Rng } from '../engine/rng.ts';
@@ -116,6 +117,7 @@ export class Game {
     const before = new Map(Object.values(this.w.npcs).map((n) => [n.id, n.opinion]));
     fn();
     tendThreads(this);
+    tendOpening(this);
     if (this.w.day === day) this.noteOpinions(before);
     else this.collectDigest(day);
     const titles = this.content.checkTitles?.(this.w) ?? [];
@@ -320,6 +322,7 @@ export class Game {
     const req = npc.request;
     if (!req || req.progress < this.content.requests[req.kind].goal) return false;
     record(this.w, `You helped ${npc.name}: ${this.content.requests[req.kind].title.toLowerCase()}.`);
+    this.w.flags.firstDone ??= this.w.day;
     companionApproves(this, this.interior ?? this.scene, `you helped ${npc.name}`);
     this.say(...completeRequest(this.w, this.content, npc));
     return true;

@@ -1,6 +1,7 @@
 // Terminal front-end. The only file that knows about stdin/stdout and the filesystem.
 // A browser front-end would replace this with a text box, an output div, and localStorage.
 
+import { beginOpening } from './game/opening.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { stdin, stdout } from 'node:process';
@@ -12,6 +13,7 @@ const savePath = (slot: string) => new URL(`${slot.replace(/[^\w-]/g, '') || 'sa
 
 const seedArg = process.argv.find((a) => a.startsWith('--seed='));
 let game = seedArg ? Game.newGame(content, Number(seedArg.split('=')[1])) : Game.newGame(content);
+beginOpening(game);
 
 const print = (lines: string[]) => console.log(lines.join('\n'));
 const rl = createInterface({ input: stdin, output: stdout });

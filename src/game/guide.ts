@@ -7,6 +7,7 @@ import { companionOf, whyNot } from './companion.ts';
 import { fineHere, lawOf } from './crime.ts';
 import { leadHint, leadKnown, openLeads } from '../content/leads.ts';
 import type { Game } from './game.ts';
+import { openingStep } from './opening.ts';
 
 const WHAT: Record<string, (n: NPC, g: Game) => string> = {
   wolves: () => 'hunt the wolves in the Whisperwood',
@@ -33,6 +34,8 @@ export function nextStep(g: Game): string | undefined {
     return `You're wanted in ${here.name}. Pay your fine to ${law?.name ?? 'the law'} — or keep out of sight.`;
   }
   if (p.hp < p.maxHp * 0.35) return 'You need rest. Eat (I), use feverwort, or sleep at an inn.';
+  const opening = openingStep(g);
+  if (opening) return opening;
 
   // Promises you've made.
   const promised = living(w).filter((n) => n.request?.accepted);

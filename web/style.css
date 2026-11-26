@@ -275,7 +275,7 @@ button.act:focus-visible {
 #pad {
   display: none;
 }
-@media (pointer: coarse) {
+:root.pad-shown {
   #pad {
     display: grid;
     grid-template-columns: repeat(3, 52px);
@@ -296,7 +296,38 @@ button.act:focus-visible {
   #pad [data-dir='right'] { grid-area: 2 / 3; }
   #pad [data-dir='down'] { grid-area: 3 / 2; }
   #pad [data-dir='use'] { grid-area: 3 / 3; font-size: 14px; }
+  #pad [data-dir='menu'] { grid-area: 1 / 3; font-size: 14px; }
+  #pad [data-dir='map'] { grid-area: 1 / 1; font-size: 14px; }
+  #pad button { touch-action: none; user-select: none; -webkit-user-select: none; }
   #hint { display: none; }
+}
+
+/* Text size, from Settings: the words, never the map. */
+:root[data-text='small'] :is(#log, #side, #panel) { zoom: 0.9; }
+:root[data-text='large'] :is(#log, #side, #panel) { zoom: 1.15; }
+:root[data-text='larger'] :is(#log, #side, #panel) { zoom: 1.3; }
+
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.setting-label {
+  display: flex;
+  flex-direction: column;
+}
+.setting-options {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.setting-options .act.on {
+  background: var(--ink);
+  color: var(--paper);
 }
 
 @media (max-width: 760px) {
@@ -886,4 +917,13 @@ button.act:focus-visible {
   .create-label {
     width: 100%;
   }
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 4px 24px;
+}
+.help-grid h3 {
+  margin: 10px 0 4px;
 }
