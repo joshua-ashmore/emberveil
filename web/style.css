@@ -306,6 +306,54 @@ button.act:focus-visible {
   #log {
     height: 160px;
   }
+  body {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  header h1 {
+    font-size: 22px;
+  }
+  #status {
+    font-size: 11px;
+  }
+  #map {
+    touch-action: none; /* swipes walk, they don't scroll */
+  }
+  #side h3,
+  #sight {
+    display: none; /* the map shows who's about; keep the buttons close */
+  }
+  #buttons button {
+    min-height: 40px;
+  }
+  #panel {
+    width: calc(100vw - 20px);
+    max-height: 88vh;
+  }
+  .save-row {
+    grid-template-columns: 1fr auto auto;
+  }
+  .save-desc {
+    grid-column: 1 / -1;
+    order: 4;
+  }
+}
+
+/* ---------- Saves ---------- */
+.save-row {
+  display: grid;
+  grid-template-columns: 70px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.save-name {
+  font-weight: 700;
+}
+.save-desc {
+  color: var(--mid);
+  font-size: 14px;
 }
 
 /* ---------- Map interaction ---------- */

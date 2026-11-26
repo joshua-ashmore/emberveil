@@ -224,7 +224,15 @@ export function showJournal(ctx: Ctx, tab: Tab = 'tasks') {
   }
 
   if (tab === 'chronicle') {
-    body.append(h('p', {}, h('button', { class: 'act', onclick: () => showChronicle(ctx) }, 'Read the story of your life so far')));
+    body.append(
+      h(
+        'p',
+        {},
+        h('button', { class: 'act', onclick: () => showChronicle(ctx) }, 'Read the story of your life so far'),
+        ' ',
+        h('button', { class: 'act', onclick: () => exportChronicle(ctx) }, 'Save it as a text file'),
+      ),
+    );
     const heard = w.news.filter((n) => n.heard).slice(-80).reverse();
     if (!heard.length) body.append(h('p', { class: 'j-empty', text: 'Nothing has happened that you know of.' }));
     let day = -1;
@@ -475,6 +483,20 @@ export function showActions(ctx: Ctx, typeCommand: () => void, extra: Array<[str
 }
 
 // ---------- The chronicle, and endings ----------
+
+/** Download the chronicle so far as plain text, to keep or share. */
+export function exportChronicle(ctx: Ctx) {
+  const g = ctx.game();
+  const text = chronicleText(writeChronicle(g.w));
+  const blob = new Blob([text], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `emberveil-chronicle-day-${g.w.day}.txt`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 
 function confirmRetire(ctx: Ctx) {
   openModal(

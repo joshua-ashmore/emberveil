@@ -2,12 +2,17 @@
 // (browsers only allow sound to start from a click or key press).
 //   wind (rising in storms), rain, fire crackle near flames, a low rumble underground,
 //   bells for weddings and funerals, thuds for blows, soft footsteps.
+//   Indoors: the weather muffled by the walls, the hearth, the murmur and clink of a full taproom,
+//   the ring of the anvil at the forge.
 
 export interface Mood {
   outdoors: boolean;
   underground: boolean;
   weather: string;
   fireNear: boolean;
+  indoors?: boolean;
+  crowd?: number; // people talking nearby, indoors
+  anvil?: boolean; // the smith at work
 }
 
 export class Sound {
@@ -20,6 +25,8 @@ export class Sound {
   private rumble?: GainNode;
   private crackle = 0;
   private fireNear = false;
+  private crowd = 0;
+  private anvil = false;
 
   /** Must be called from a click or key press the first time. */
   setEnabled(on: boolean) {
@@ -53,6 +60,20 @@ export class Sound {
     this.crackle = window.setInterval(() => {
       if (this.enabled && this.fireNear && Math.random() < 0.55) this.burst(2200, 0.05, 0.02 + Math.random() * 0.03);
     }, 120);
+    // A room full of people: low murmuring voices, now and then a cup set down or a laugh.
+    window.setInterval(() => {
+      if (!this.enabled || this.crowd <= 0) return;
+      if (Math.random() < Math.min(0.8, 0.18 * this.crowd)) this.burst(280 + Math.random() * 420, 0.018, 0.15 + Math.random() * 0.3);
+      if (this.crowd >= 3 && Math.random() < 0.05) this.tone(2300 + Math.random() * 600, 0.025, 0.12, 'triangle');
+      if (this.crowd >= 4 && Math.random() < 0.02) for (let k = 0; k < 3; k++) this.tone(320 + k * 25, 0.02, 0.1, 'sine', k * 0.12);
+    }, 200);
+    // Hammer on anvil.
+    window.setInterval(() => {
+      if (!this.enabled || !this.anvil || Math.random() < 0.3) return;
+      this.tone(1760, 0.07, 0.5, 'triangle');
+      this.tone(3520, 0.03, 0.3, 'sine');
+      this.burst(900, 0.05, 0.04);
+    }, 900);
   }
 
   private loop(type: BiquadFilterType, freq: number): GainNode {
@@ -104,10 +125,13 @@ export class Sound {
   /** Set the background to match where you are. */
   mood(m: Mood) {
     this.fireNear = m.fireNear;
+    this.crowd = m.indoors ? (m.crowd ?? 0) : 0;
+    this.anvil = !!m.anvil;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    const wind = !m.outdoors ? 0 : m.weather === 'storm' ? 0.22 : m.weather === 'snow' ? 0.1 : 0.05;
-    const rain = !m.outdoors ? 0 : m.weather === 'storm' ? 0.1 : m.weather === 'rain' ? 0.05 : 0;
+    const walls = m.indoors ? 0.25 : 1; // the weather, through the walls
+    const wind = (!m.outdoors ? 0 : m.weather === 'storm' ? 0.22 : m.weather === 'snow' ? 0.1 : 0.05) * walls;
+    const rain = (!m.outdoors ? 0 : m.weather === 'storm' ? 0.1 : m.weather === 'rain' ? 0.05 : 0) * (m.indoors ? 0.5 : 1);
     this.wind!.gain.setTargetAtTime(wind, t, 1.2);
     this.rain!.gain.setTargetAtTime(rain, t, 1.2);
     this.rumble!.gain.setTargetAtTime(m.underground ? 0.12 : 0, t, 1.2);

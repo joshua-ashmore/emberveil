@@ -7,7 +7,7 @@ import { content } from '../content/index.ts';
 import { Game } from '../game/game.ts';
 import type { Scene } from '../game/scene.ts';
 import { bar, h } from './dom.ts';
-import { closeModal, modalKey, modalOpen } from './modal.ts';
+import { closeModal, modalKey, modalOpen, openModal } from './modal.ts';
 import { showActions, showBag, showChronicle, showConversation, showDigest, showHelp, showJournal, showShop, showWorldMap } from './panels.ts';
 import type { Ctx } from './panels.ts';
 import { showDev } from './dev.ts';
@@ -67,7 +67,11 @@ const store = {
   },
 };
 view.look = store.get('emberveil:look') === 'tiles' ? 'tiles' : 'glyphs';
-const save = (slot = 'auto') => store.set(SAVE + slot, game.toJSON());
+const save = (slot = 'auto') => {
+  const ok = store.set(SAVE + slot, game.toJSON());
+  if (ok && slot !== 'auto') store.set(`${SAVE}${slot}:meta`, JSON.stringify({ day: game.w.day, place: game.here.name, clock: game.clock, at: Date.now() }));
+  return ok;
+};
 function load(slot = 'auto'): Game | undefined {
   const json = store.get(SAVE + slot);
   if (!json) return undefined;
@@ -178,6 +182,58 @@ function after() {
     return;
   }
   if (!modalOpen()) checkHints(scene);
+}
+
+/** Three save slots, each showing where and when it was made. The autosave is always there too. */
+function showSaves() {
+  const slots = ['slot1', 'slot2', 'slot3'];
+  const meta = (slot: string) => {
+    try {
+      return JSON.parse(store.get(`${SAVE}${slot}:meta`) ?? 'null') as { day: number; place: string; clock: string; at: number } | null;
+    } catch {
+      return null;
+    }
+  };
+  const rows = slots.map((slot, i) => {
+    const m = meta(slot);
+    const has = !!store.get(SAVE + slot);
+    const desc = m ? `Day ${m.day}, ${m.clock} · ${m.place} · saved ${new Date(m.at).toLocaleString()}` : has ? 'A saved game' : 'Empty';
+    return h(
+      'div',
+      { class: 'save-row' },
+      h('span', { class: 'save-name', text: `Slot ${i + 1}` }),
+      h('span', { class: 'save-desc', text: desc }),
+      h('button', {
+        class: 'act',
+        onclick: () => {
+          log([save(slot) ? `Saved to slot ${i + 1}.` : 'Could not save — browser storage is unavailable.']);
+          showSaves();
+        },
+      }, 'Save here'),
+      h('button', {
+        class: 'act',
+        disabled: !has,
+        onclick: () => {
+          const g = load(slot);
+          if (!g) return log(['That save could not be read.']);
+          game = g;
+          game.mapMode = true;
+          closeModal();
+          log([`Loaded slot ${i + 1}. Day ${game.w.day}, ${game.here.name}.`]);
+          refresh();
+        },
+      }, 'Load'),
+    );
+  });
+  openModal(
+    [
+      h('h2', { text: 'Saves' }),
+      h('p', { class: 'p-sub', text: 'The game also saves itself after every move.' }),
+      ...rows,
+      h('p', {}, h('button', { class: 'act', onclick: closeModal }, 'Close')),
+    ],
+    { label: 'Saves' },
+  );
 }
 
 function checkHints(scene?: Scene) {
@@ -320,6 +376,7 @@ function refresh() {
     button('Pack', 'Eat, use feverwort (I)', () => showBag(ctx)),
     button('Map', 'The region — travel (M)', () => showWorldMap(ctx)),
     button('Rest', 'Sleep until dawn', () => command('rest')),
+    button('Saves', 'Save or load one of three slots', showSaves),
     button(sound.enabled ? 'Sound: on' : 'Sound: off', 'Wind, rain, fire, bells', toggleSound),
     button(view.look === 'tiles' ? 'Look: tiles' : 'Look: glyphs', 'Switch between ink glyphs and 1-bit tiles', toggleLook),
     button('?', 'How to play', showHelp),
@@ -334,11 +391,18 @@ function refresh() {
     for (const s of scene.sounds) sound.play(s);
     scene.sounds = [];
     const air = scene.ambient();
+    const inside = scene.kind === 'interior';
+    const awake = inside ? scene.actors.filter((a) => a.kind === 'npc' && !/asleep|bed|resting/.test(scene.activity(w.npcs[a.id]).label)) : [];
     sound.mood({
       outdoors: scene.kind !== 'dungeon',
       underground: scene.kind === 'dungeon',
+      indoors: inside,
       weather: w.weather,
-      fireNear: [...air.sparks, ...air.embers].some((f) => Math.abs(f.x - scene.px) + Math.abs(f.y - scene.py) <= 8),
+      crowd: awake.length >= 2 ? awake.length : 0,
+      anvil: inside && scene.plan?.kind === 'forge' && awake.some((a) => w.npcs[a.id].role === 'smith'),
+      fireNear:
+        [...air.sparks, ...air.embers].some((f) => Math.abs(f.x - scene.px) + Math.abs(f.y - scene.py) <= 8) ||
+        (inside && !!scene.plan?.lights.some((l) => (l.kind === 'hearth' || l.kind === 'forge') && Math.abs(l.x - scene.px) + Math.abs(l.y - scene.py) <= 7)),
     });
   } else {
     mapEl.hidden = true;
@@ -503,6 +567,41 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('#pad button')) {
     act(() => scene.move(m[0], m[1]));
   });
 }
+
+// Swipe on the map to walk: a short flick is a step, a long one a few steps, stopping if anything happens.
+let swipe: { x: number; y: number; t: number } | undefined;
+let swallowClick = false;
+mapEl.addEventListener('touchstart', (e) => {
+  const t = e.touches[0];
+  swipe = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, t: Date.now() } : undefined;
+}, { passive: true });
+mapEl.addEventListener('touchmove', (e) => {
+  if (swipe) e.preventDefault(); // keep the page from scrolling under your thumb
+}, { passive: false });
+mapEl.addEventListener('touchend', (e) => {
+  const start = swipe;
+  swipe = undefined;
+  const t = e.changedTouches[0];
+  if (!start || !t) return;
+  const dx = t.clientX - start.x;
+  const dy = t.clientY - start.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 28 || Date.now() - start.t > 900) return; // a tap: let the click walk you there
+  swallowClick = true;
+  setTimeout(() => (swallowClick = false), 400);
+  const [mx, my] = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+  const steps = Math.max(1, Math.min(6, Math.round(dist / 45)));
+  for (let i = 0; i < steps; i++) {
+    const scene = game.getScene();
+    if (!scene || modalOpen() || scene.prompt || scene.hostiles.length) break;
+    const before = game.getScene();
+    act(() => scene.move(mx, my));
+    if (game.getScene() !== before) break;
+  }
+});
+mapEl.addEventListener('click', (e) => {
+  if (swallowClick) (e.stopImmediatePropagation(), (swallowClick = false));
+}, { capture: true });
 
 window.addEventListener('resize', () => {
   const scene = game.getScene();
