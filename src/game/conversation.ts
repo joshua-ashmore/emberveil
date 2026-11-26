@@ -6,6 +6,7 @@ import { accusation, confess } from '../content/arson.ts';
 import { lifeTopics, newsLine, workTopic } from '../content/dialogue.ts';
 import { doJob, jobsFor } from './jobs.ts';
 import { approach, wayChoices } from './approach.ts';
+import { craftChoices, doCraft } from './craft.ts';
 import type { Way } from './approach.ts';
 import { ACTIONS, learn, teachable } from './skills.ts';
 import { careerChoices, careerOf, hire, moreCareerChoices, quit, reportQuest, takeApprentice, takeQuest, transfer, workShift } from './careers.ts';
@@ -207,6 +208,7 @@ export function choicesFor(g: Game, npc: NPC): Choice[] {
     add('serve', '[Go quietly] Three days in the cells, and it\'s settled');
     if (npc.role === 'captain') add('resist', '[Resist]');
   }
+  for (const j of craftChoices(g, npc)) add(j.key, j.label, j.enabled);
   for (const j of careerChoices(g, npc)) add(j.key, j.label, j.enabled);
   for (const j of moreCareerChoices(g, npc)) add(j.key, j.label, j.enabled);
   if (careerOf(w)?.employer !== npc.id) for (const j of jobsFor(g, npc)) add(j.key, j.label, j.enabled);
@@ -269,6 +271,7 @@ export function choose(g: Game, id: string, key: string): Conversation {
   let attack: string | undefined;
   let ended = false;
   const lines = g.perform(() => {
+    if (key.startsWith('craft:')) return doCraft(g, npc, key);
     if (key === 'ways:open') return void waysOpen.add(npc.id);
     if (key === 'ways:back') return void waysOpen.delete(npc.id);
     if (key.startsWith('way:')) {

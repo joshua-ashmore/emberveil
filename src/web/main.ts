@@ -5,6 +5,9 @@ import { nextStep } from '../game/guide.ts';
 import { whyNot } from '../game/companion.ts';
 import { content } from '../content/index.ts';
 import { Game } from '../game/game.ts';
+import { doMove, movesOn } from '../game/scene/moves.ts';
+import { ACTIONS } from '../game/skills.ts';
+import { drink } from '../game/gear.ts';
 import { careerOf, shiftHere, titleOf, tradeOf } from '../game/careers.ts';
 import { dawnHour, duskHour } from '../content/rules/calendar.ts';
 import type { Scene } from '../game/scene.ts';
@@ -123,6 +126,7 @@ function showSettings() {
       row('Look', 'Pictures, or ink glyphs on paper', [['art', 'Pictures'], ['glyphs', 'Ink']], view.look, (v) => v !== view.look && toggleLook()),
       row('Zoom', 'How close the pictures sit', [['far', 'Far'], ['auto', 'Auto'], ['close', 'Close']], view.zoom, (v) => ((view.zoom = v), store.set('emberveil:zoom', v))),
       row('Text size', 'The log, side panel and windows', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['larger', 'Larger']], (store.get('emberveil:text') ?? 'normal') as TextSize, (v) => (store.set('emberveil:text', v), applyPrefs())),
+      row('Clock', 'Time passes on its own, or only when you act. It always stops for a fight.', [['fast', 'Fast'], ['real', 'Steady'], ['slow', 'Slow'], ['off', 'Off']], (store.get('emberveil:clock') ?? 'real') as ClockSpeed, (v) => (store.set('emberveil:clock', v), startClock())),
       row('Touch pad', 'Arrow buttons under the map', [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']], (store.get('emberveil:pad') ?? 'auto') as PadMode, (v) => (store.set('emberveil:pad', v), applyPrefs())),
       h('div', { class: 'p-actions' }, h('button', { class: 'act', onclick: closeModal }, 'Done')),
     ],
@@ -631,6 +635,47 @@ function refresh() {
     card.hidden = false;
     card.replaceChildren(h('h2', { text: game.here.name }), h('p', { text: game.here.blurb }));
   }
+  drawCombat(scene);
+}
+
+// ---------- A fight: who's in it, what each foe means to do, and what you can do (1–9) ----------
+
+interface CombatAction { label: string; why?: string; run: () => void }
+
+/** The foe you'd act on: the one you're facing, or the nearest beside you. */
+function combatTarget(scene: Scene) {
+  const f = scene.facing;
+  const beside = scene.hostiles.filter((m) => Math.abs(m.x - scene.px) + Math.abs(m.y - scene.py) === 1);
+  return (f && beside.find((m) => m.x === scene.px + f[0] && m.y === scene.py + f[1])) ?? beside[0];
+}
+
+function combatActions(scene: Scene): CombatAction[] {
+  const p = game.w.player;
+  const t = combatTarget(scene);
+  const out: CombatAction[] = [];
+  out.push({ label: t ? `Strike ${t.name}` : 'Strike', why: t ? undefined : 'step up to a foe', run: () => t && scene.move(t.x - scene.px, t.y - scene.py) });
+  if (t) for (const mv of movesOn(scene, t)) if (mv !== 'knockout') out.push({ label: ACTIONS[mv].name, run: () => doMove(scene, t, mv) });
+  out.push({ label: 'Dodge', run: () => scene.dodge() });
+  const potion = p.bag.find((it) => it.kind === 'potion');
+  if (potion) out.push({ label: 'Drink a draught', run: () => (drink(game, potion.id), scene.endTurn(1)) });
+  out.push({ label: `Eat (${p.food})`, why: !p.food ? 'no food' : p.hp >= p.maxHp ? 'not hurt' : undefined, run: () => (game.exec('eat'), scene.endTurn(1)) });
+  out.push({ label: 'Hold still', run: () => scene.wait() });
+  return out;
+}
+
+function drawCombat(scene: Scene | undefined) {
+  const bar = $('combat');
+  if (!scene?.inCombat || game.w.pending) return void (bar.hidden = true);
+  bar.hidden = false;
+  const p = game.w.player;
+  const foes = scene.hostiles.filter((m) => m.awake && !m.fled && Math.hypot(m.x - scene.px, m.y - scene.py) <= 9).sort((a, b) => Math.hypot(a.x - scene.px, a.y - scene.py) - Math.hypot(b.x - scene.px, b.y - scene.py));
+  const INTENT: Record<string, string> = { strike: 'will strike', close: 'closing in', flee: 'running', stunned: 'reeling' };
+  const chip = (name: string, hp: number, max: number, note: string, you = false) =>
+    h('span', { class: `chip${you ? ' you' : ''}` }, h('b', { text: name }), h('span', { class: 'hp' }, h('span', { style: `width:${Math.max(0, Math.round((hp / max) * 100))}%` })), h('i', { text: note }));
+  const order = h('div', { class: 'order' }, chip('You', p.hp, p.maxHp, scene.dodging ? 'dodging' : 'your turn', true), ...foes.map((m) => chip(m.name.replace(/^an? /, ''), m.hp, m.maxHp, INTENT[scene.intentOf(m) ?? ''] ?? (scene.sees(m.x, m.y) ? '' : 'heard'))));
+  const acts = combatActions(scene);
+  const buttons = h('div', { class: 'acts' }, ...acts.map((a, i) => h('button', { class: 'act', disabled: !!a.why, title: a.why ?? '', onclick: () => act(a.run) }, h('span', { class: 'k', text: String(i + 1) }), a.why ? `${a.label} (${a.why})` : a.label)));
+  bar.replaceChildren(order, buttons);
 }
 
 // ---------- Effects: floating damage numbers and a flash when you're hit ----------
@@ -790,7 +835,7 @@ document.addEventListener('keydown', (e) => {
     scene.prompt = undefined;
     return log(['You stay where you are.']);
   }
-  const panels: Record<string, () => void> = { k: () => showSkills(ctx), v: toggleNearby, n: showNote, g: showGoTo, j: () => showJournal(ctx), i: () => showBag(ctx), m: () => showWorldMap(ctx), '?': showHelp, o: showSettings, '`': () => showDev(ctx) };
+  const panels: Record<string, () => void> = { p: togglePause, k: () => showSkills(ctx), v: toggleNearby, n: showNote, g: showGoTo, j: () => showJournal(ctx), i: () => showBag(ctx), m: () => showWorldMap(ctx), '?': showHelp, o: showSettings, '`': () => showDev(ctx) };
   if (panels[key]) {
     e.preventDefault();
     return panels[key]();
@@ -810,6 +855,14 @@ document.addEventListener('keydown', (e) => {
     ]);
   }
   if (!scene) return;
+  // In a fight, the number keys are your actions.
+  if (scene.inCombat && /^[1-9]$/.test(key)) {
+    const a = combatActions(scene)[Number(key) - 1];
+    if (a && !a.why) {
+      e.preventDefault();
+      return act(a.run);
+    }
+  }
   const m = MOVES[key];
   if (m) {
     e.preventDefault();
@@ -916,3 +969,40 @@ if ('serviceWorker' in navigator && !['localhost', '127.0.0.1', '[::1]'].include
     /* no offline copy, then: the game still plays */
   });
 }
+
+// ---------- The clock: the world goes on while you stand still ----------
+
+type ClockSpeed = 'fast' | 'real' | 'slow' | 'off';
+let clockTimer = 0;
+let paused = false;
+let lastSaved = 0;
+
+/** One game minute every second (or half-second, or two), unless a window is open, you're mid-fight, or paused. */
+function startClock() {
+  window.clearInterval(clockTimer);
+  const speed = (store.get('emberveil:clock') ?? 'real') as ClockSpeed;
+  if (speed === 'off') return;
+  clockTimer = window.setInterval(tickClock, { fast: 500, real: 1000, slow: 2000 }[speed]);
+}
+
+function tickClock() {
+  if (paused || document.hidden || modalOpen() || walking || game.w.pending || game.w.ended) return;
+  if (document.activeElement === input) return;
+  const scene = game.getScene();
+  if (!scene || scene.prompt || scene.inCombat) return;
+  const lines = game.perform(() => scene.idle());
+  if (lines.length) log(lines);
+  if (game.asides.length) log(game.asides.splice(0));
+  refresh();
+  if (Date.now() - lastSaved > 10000) (save(), (lastSaved = Date.now()));
+  // Someone came up to you while you stood there: open what they asked for.
+  if (scene.opening && !modalOpen()) after();
+}
+
+function togglePause() {
+  paused = !paused;
+  log([paused ? '(Time stands still. P to let it run again.)' : '(Time runs on.)']);
+  refresh();
+}
+
+startClock();

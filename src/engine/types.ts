@@ -152,6 +152,7 @@ export interface MapMemory {
   ash?: Record<string, number>; // towns: cells where something burned, and the day
   scorched?: Record<string, number>; // towns: field cells burned black, and the day
   found?: number[]; // things found hidden in or behind props, by cell
+  bodies?: Array<{ x: number; y: number; name: string; until: number; skinned?: boolean; butchered?: boolean }>; // beasts where they fell
 }
 
 export interface NewsItem {

@@ -9,6 +9,8 @@ import { commitCrime } from '../crime.ts';
 import { gain } from '../gear.ts';
 import { cap } from './util.ts';
 import { stunned } from './moves.ts';
+import { leaveBody } from './hunting.ts';
+import { check, practise } from '../skills.ts';
 import type { Scene, Actor } from '../scene.ts';
 
 export function attack(scene: Scene, m: Actor) {
@@ -49,6 +51,7 @@ export function defeated(scene: Scene, m: Actor) {
     return;
   }
   scene.actors = scene.actors.filter((a) => a !== m);
+  if (scene.wild && !m.spec?.npc && !m.spec?.raider) leaveBody(scene, m, m.name);
   p.gold += m.gold;
   const verb = scene.kind === 'dungeon' ? 'destroy' : m.boss ? 'bring down' : 'cut down';
   scene.g.say(`You ${verb} ${m.name}.${m.gold ? ` (+${m.gold} gold)` : ''}${m.carrying ? ' The stolen grain spills back into the street.' : ''}`);
@@ -77,6 +80,12 @@ export function defeated(scene: Scene, m: Actor) {
 /** A foe strikes you. Returns false if you fell. */
 export function hitPlayer(scene: Scene, m: Actor): boolean {
   const w = scene.g.w;
+  if (scene.dodging && check(scene.g, 'athletics', 0.5)) {
+    practise(scene.g, 'athletics');
+    scene.effects.push({ x: scene.px, y: scene.py, text: 'miss', kind: 'heal', by: m.id });
+    scene.g.say(`You twist aside from ${m.name}.`);
+    return true;
+  }
   const hit = scene.g.rng.int(Math.ceil(m.attack / 2), m.attack);
   w.player.hp -= hit;
   scene.effects.push({ x: scene.px, y: scene.py, text: `−${hit}`, kind: 'hurt', by: m.id });
@@ -92,6 +101,12 @@ export function hitPlayer(scene: Scene, m: Actor): boolean {
 
 /** Returns false if the player fell. */
 export function monstersAct(scene: Scene): boolean {
+  const ok = monstersTurn(scene);
+  scene.dodging = false;
+  return ok;
+}
+
+function monstersTurn(scene: Scene): boolean {
   const field = distanceField(scene.grid, { x: scene.px, y: scene.py }, (x, y) => scene.passable(x, y));
   for (const m of scene.hostiles) {
     if (m.spec?.raider) continue;

@@ -320,6 +320,18 @@ longhouse and smokehouse…), the same every visit.
   scatter in the Whisperwood, rats underground; chimney smoke, forge sparks, smouldering ruins,
   shimmering water, hatched shadows. An ember accent marks fire and danger. Motion is smoothed and
   respects reduced-motion settings.
+- **The clock runs** (Settings → Clock): a minute a second while you stand still (fast, steady, slow,
+  or off — only when you act), so the town goes about its day around you. It stops while a window is
+  open, while you type, and for a fight. P pauses it.
+- **Fights, turn by turn**: when something hostile is awake and near, a bar under the map shows who's in
+  it — you and each foe, with health and what they mean to do (*will strike*, *closing in*, *reeling*,
+  *running*) — and an icon over each foe says the same. Your actions sit on the bar, numbered: strike,
+  your moves (shove, grapple, trip, disarm), dodge (a good chance the next blow misses), drink a
+  draught, eat, hold still. Press 1–9, or walk into a foe to strike as before.
+- **Hunting**: beasts you kill in the wilds lie where they fell for a day. Skin them with your knife (a
+  pelt, if your hand's steady) and cut meat; cook it over a hearth, a campfire, or a fire you build at an
+  old fire ring with a lit torch or a flint (it feeds you better than bread, and survival grows with it).
+  A hunter tans pelts into leather (or buys them raw); the smith, weaver and peddler buy leather.
 - **Seeing and hearing** (`src/game/scene/sight.ts`): you see what's in line, in light, and in the
   direction you're facing — clearly ahead, less to the sides, only what's beside you behind your back.
   By day the sky lights everything; at night only lamps, windows, fires and your torch, with a little

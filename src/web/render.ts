@@ -419,6 +419,30 @@ export class MapView {
     }
   }
 
+  /** What a foe means to do next, over its head: a blade to strike, chevrons closing in, stars when reeling. */
+  private drawIntent(ctx: CanvasRenderingContext2D, intent: string, X: number, Y: number, k: number, t: number) {
+    const { ch } = this.metrics;
+    const bob = this.still ? 0 : Math.round(Math.sin(t / 200) * k);
+    const x = Math.round(X);
+    const y = Math.round(Y - ch * 0.62 + bob);
+    const px = (dx: number, dy: number, c: string, w = 1, h = 1) => ((ctx.fillStyle = c), ctx.fillRect(x + dx * k, y + dy * k, w * k, h * k));
+    if (intent === 'strike') {
+      px(-1, -4, '#1b1420', 3, 8);
+      px(0, -4, '#e2673c', 1, 5); // a red blade
+      px(-1, 1, '#f2d16b', 3, 1); // the guard
+      px(0, 2, '#6b4329', 1, 2);
+    } else if (intent === 'close') {
+      for (const [dy, c] of [[-3, '#f2e6c8'], [0, '#c4b38f']] as const) (px(-2, dy, c), px(-1, dy + 1, c), px(0, dy + 2, c), px(1, dy + 1, c), px(2, dy, c));
+    } else if (intent === 'stunned') {
+      const a = t / 300;
+      for (let i = 0; i < 3; i++) px(Math.round(Math.cos(a + i * 2.1) * 3), Math.round(Math.sin(a + i * 2.1) * 1.5) - 1, '#f7c25c');
+    } else if (intent === 'flee') {
+      px(-2, -1, '#f2e6c8', 4, 1);
+      px(2, -2, '#f2e6c8');
+      px(2, 0, '#f2e6c8');
+    }
+  }
+
   /** Hands at work: a bite of bread, something tucked into your pack, a flint struck. */
   private drawGesture(ctx: CanvasRenderingContext2D, X: number, Y: number, k: number, t: number) {
     const g = this.gesture!;
@@ -643,6 +667,7 @@ export class MapView {
         const py = Math.round(Y - ch / 2 + art.dy * k);
         ctx.drawImage(art.img, px, py, art.w * k, art.h * k);
         if (d.holding === 'torch') this.drawTorch(ctx, d.id, X, Y, k, t);
+        if (d.intent) this.drawIntent(ctx, d.intent, X, Y, k, t);
         if (d.kind === 'player' && this.gesture) this.drawGesture(ctx, X, Y, k, t);
         if (d.bucket) {
           // A pail of water, swinging at their side.
@@ -774,7 +799,7 @@ export class MapView {
     if (!this.indoors) this.drawWeather(ctx, t, W, H);
 
     // The key to press, bobbing over what it would use.
-    if (this.useAt) {
+    if (this.useAt && !this.things.some((d) => d.intent && d.x === this.useAt!.x && d.y === this.useAt!.y)) {
       const bob = this.still ? 0 : Math.round(Math.sin(t / 260) * 1.5);
       const size = Math.max(11, Math.round(cw * 0.5));
       const X = Math.round(cx(this.useAt.x) - size / 2);

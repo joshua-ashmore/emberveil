@@ -44,11 +44,10 @@ export const whisperwood: WildDef = {
     };
   },
   onKill(w) {
-    w.player.goods.pelt = (w.player.goods.pelt ?? 0) + 1;
     w.flags['stat:wolves'] = ((w.flags['stat:wolves'] as number) ?? 0) + 1;
     const before = living(w).filter((n) => n.request?.kind === 'wolves' && n.request.progress < 1);
     progressRequests(w, 'wolves', 0.5); // thin the pack: two wolves satisfies whoever asked
-    return ['You take its pelt.', ...before.filter((n) => n.request!.progress >= 1).map((n) => `That should thin the pack. ${n.name} will want to hear of this.`)];
+    return ['It lies still. (Skin it with your knife: E.)', ...before.filter((n) => n.request!.progress >= 1).map((n) => `That should thin the pack. ${n.name} will want to hear of this.`)];
   },
   onPickup(w) {
     w.player.herbs += w.flags.herbcraft ? 2 : 1;

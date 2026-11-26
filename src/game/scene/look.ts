@@ -13,6 +13,7 @@ import type { Scene, Actor, Cell, Drawable, Ambient, Tone } from '../scene.ts';
 import { PROP_GLYPH, bonfireAt, festoons, lampLights, propWords } from './props.ts';
 import { burningAt, flames } from './fire.ts';
 import { torchLit } from '../torch.ts';
+import { bodiesHere } from './hunting.ts';
 
 /** Words for whatever is at (x, y) — and, where the simulation explains it, why it is that way. */
 export function describe(scene: Scene, x: number, y: number, tileOverride?: string): string | undefined {
@@ -284,6 +285,7 @@ export function drawables(scene: Scene): Drawable[] {
   const out: Drawable[] = [];
   const lit = (x: number, y: number) => scene.sees(x, y);
   const PICK: Record<PickupKind, [string, Tone]> = { herb: ['*', 'bold'], chest: ['¤', 'bold'], heirloom: ['♦', 'bold'], shard: ['◆', 'ember'], box: ['¤', 'mid'] };
+  for (const [i, b] of bodiesHere(scene).entries()) if (lit(b.x, b.y)) out.push({ id: `body${i}`, x: b.x, y: b.y, ch: '%', tone: 'mid', kind: 'body' });
   for (const p of scene.pickups) if (lit(p.x, p.y)) out.push({ id: p.id, x: p.x, y: p.y, ch: PICK[p.kind][0], tone: PICK[p.kind][1], kind: 'pickup' });
   scene.critters.forEach((c, i) => {
     if (lit(c.x, c.y) && !scene.critterHidden(c)) out.push({ id: `critter${i}`, x: c.x, y: c.y, ch: c.ch, tone: 'mid', kind: 'critter' });
@@ -292,7 +294,7 @@ export function drawables(scene: Scene): Drawable[] {
     if (!lit(a.x, a.y)) continue;
     const n = a.kind === 'npc' ? scene.g.w.npcs[a.id] : undefined;
     const torch = n && carriesTorch(scene, n);
-    out.push({ id: a.id, x: a.x, y: a.y, ch: a.glyph, tone: a.kind === 'monster' && a.awake && !a.fled ? 'ember' : 'bold', kind: a.kind, bucket: a.bucket || undefined, holding: torch ? 'torch' : undefined });
+    out.push({ id: a.id, x: a.x, y: a.y, ch: a.glyph, tone: a.kind === 'monster' && a.awake && !a.fled ? 'ember' : 'bold', kind: a.kind, bucket: a.bucket || undefined, holding: torch ? 'torch' : undefined, intent: scene.intentOf(a) });
   }
   out.push({ id: '@', x: scene.px, y: scene.py, ch: '@', tone: 'bold', kind: 'player', bucket: scene.playerBucket || undefined, holding: torchLit(scene.g.w) ? 'torch' : undefined });
   return out;

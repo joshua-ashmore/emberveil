@@ -415,6 +415,7 @@ export function showHelp() {
       ['/', 'Type a command (try “help” there)'],
       ['V', 'Show or hide who and what is in sight'],
       ['K', 'Your skills, and the things you know how to do'],
+      ['P', 'Pause the clock (time otherwise runs on its own; it always stops for a fight)'],
       ['N', 'Write a note for the maker — it keeps this moment and the whole game with it'],
       ['Y / N', 'Answer a prompt'],
     ]],

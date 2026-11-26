@@ -14,6 +14,7 @@ import { playerToggle } from './lamps.ts';
 import { propWords } from './props.ts';
 import { doMove, movesOn } from './moves.ts';
 import { examine, search } from './perceive.ts';
+import { bodyAt, butcher, canKindle, cook, skin } from './hunting.ts';
 import { ACTIONS } from '../skills.ts';
 import type { PropKind } from './props.ts';
 import type { Scene } from '../scene.ts';
@@ -134,6 +135,15 @@ export function usableAt(scene: Scene, x: number, y: number): Usable | undefined
     return at(blaze.pt ? scene.town!.buildings[blaze.pt] : 'the fire');
   }
 
+  // A beast where it fell: skin it, butcher it.
+  const body = bodyAt(scene, x, y);
+  if (body) {
+    if (!body.skinned) add({ key: 'skin', label: 'Skin it (with your knife)', run: () => skin(scene, body) });
+    if (!body.butchered) add({ key: 'butcher', label: 'Cut meat from it', run: () => butcher(scene, body) });
+    add({ key: 'examine', label: 'Examine', run: () => void g.say(`${body.name.replace(/^an? /, 'The ').replace(/^the /, 'The ')}, dead${body.skinned ? ', skinned' : ''}${body.butchered ? ' and picked to the bone' : ''}. It'll be gone by tomorrow — the crows will see to that.`) });
+    return at(`the dead ${body.name.replace(/^an? |^the /, '')}`);
+  }
+
   // Chests and strongboxes: open them (or try the lock) when you mean to.
   const box = scene.pickups.find((p) => p.x === x && p.y === y && (p.kind === 'chest' || p.kind === 'box'));
   if (box) {
@@ -201,6 +211,9 @@ export function usableAt(scene: Scene, x: number, y: number): Usable | undefined
       case 'dummy':
         add({ key: 'practise', label: 'Practise your swing', run: () => (g.say('You hack at the straw man until your arms ache. It does not fight back.'), scene.endTurn(10)) });
         break;
+      case 'firering':
+        add({ key: 'cook', label: 'Build a fire and cook your meat', why: !(w.player.goods.meat ?? 0) ? 'no raw meat' : !canKindle(scene) ? 'no flame: light a torch, or find a flint' : undefined, run: () => cook(scene, 'a fire in the old ring') });
+        break;
       case 'menhir':
         add({ key: 'touch', label: 'Lay a hand on the stone', run: () => void g.say('The stone is warm, though the day is not. For a moment you hear something like breath.') });
         break;
@@ -256,6 +269,7 @@ export function usableAt(scene: Scene, x: number, y: number): Usable | undefined
     }
     case 'A':
     case 'x':
+      if (tile === 'x') add({ key: 'cook', label: 'Cook your meat', why: !(w.player.goods.meat ?? 0) ? 'no raw meat' : scene.hostiles.length || canKindle(scene) ? undefined : 'the fire is cold', run: () => cook(scene, 'the campfire') });
       add(look(scene, x, y));
       return at(tile === 'A' ? 'the tent' : 'the fire');
   }
@@ -298,6 +312,7 @@ function insideUsable(scene: Scene, x: number, y: number, tile: string): Usable 
       return done('the counter');
     case 'H': {
       const lit = (words ?? '').includes('crackles');
+      if ((g.w.player.goods.meat ?? 0) > 0) add({ key: 'cook', label: 'Cook your meat', why: lit ? undefined : 'the fire is out', run: () => cook(scene, 'the hearth') });
       add({
         key: 'warm',
         label: 'Warm your hands',

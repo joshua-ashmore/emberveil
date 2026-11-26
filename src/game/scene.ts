@@ -98,9 +98,10 @@ export interface Drawable {
   y: number;
   ch: string;
   tone: Tone;
-  kind: 'player' | 'npc' | 'monster' | 'critter' | 'pickup';
+  kind: 'player' | 'npc' | 'monster' | 'critter' | 'pickup' | 'body';
   bucket?: boolean; // carrying a pail of water
   holding?: 'torch'; // something lit in hand
+  intent?: 'strike' | 'close' | 'flee' | 'stunned'; // what a foe means to do next
 }
 export interface Ambient {
   smoke: Point[];
@@ -666,6 +667,40 @@ export class Scene {
   }
 
   /** Let a little time pass. */
+  /** A minute goes by while you stand still (the clock ticking on its own). */
+  idle() {
+    if (this.g.w.pending || this.prompt) return;
+    this.effects = [];
+    this.sounds = [];
+    this.endTurn(1);
+  }
+
+  /**
+   * A fight is on: something hostile is awake, not running, and near. The clock stops ticking on its own and
+   * waits for you, turn by turn.
+   */
+  get inCombat(): boolean {
+    if (this.kind === 'interior') return false;
+    return this.hostiles.some((m) => m.awake && !m.fled && Math.hypot(m.x - this.px, m.y - this.py) <= 9);
+  }
+
+  /** What a foe means to do next, for the icon over its head. */
+  intentOf(m: Actor): 'strike' | 'close' | 'flee' | 'stunned' | undefined {
+    if (m.kind !== 'monster' || !m.awake) return undefined;
+    if ((m.held ?? 0) > 0 || (m.prone ?? 0) > 0) return 'stunned';
+    if (m.fled || m.carrying) return 'flee';
+    if (Math.abs(m.x - this.px) + Math.abs(m.y - this.py) === 1) return 'strike';
+    return 'close';
+  }
+
+  /** You get ready to dodge the next blow. */
+  dodge() {
+    this.dodging = true;
+    this.g.say('You set your feet and watch for the next blow.');
+    this.endTurn(1);
+  }
+  dodging = false;
+
   wait() {
     if (this.g.w.pending) return this.g.say(this.g.w.pending.prompt);
     this.prompt = undefined;

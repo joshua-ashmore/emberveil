@@ -4,6 +4,7 @@
 // you wear and what you've done show on you.
 
 import type { Drawable, Scene } from '../../game/scene.ts';
+import { bodyAt } from '../../game/scene/hunting.ts';
 import { CLOTHES, HAIR_COLOURS, HAIR_STYLES, SKINS, defaultPlayerLook, lookOf } from '../../game/looks.ts';
 import type { Look, NPC } from '../../engine/types.ts';
 import { C, Pix, mix, sprite } from './pixels.ts';
@@ -366,6 +367,27 @@ const zombie = () =>
 
 const hound = (fur: string, step = 0) => wolf(fur, false, step);
 
+/** A beast where it fell: on its side, then skinned raw, then picked down to bones. */
+const corpse = (fur: string, skinned: boolean, butchered: boolean) =>
+  beast(`corpse:${fur}:${skinned}:${butchered}`, (p) => {
+    p.oval(8, 12, 7, 2.5, 'rgba(94,31,36,0.55)'); // blood soaked into the ground
+    if (butchered) {
+      p.rect(3, 10, 10, 1, C.stone4);
+      for (const x of [4, 6, 8, 10]) p.rect(x, 8, 1, 3, C.stone4);
+      p.oval(13, 9.5, 1.8, 1.5, C.stone4), p.px(13, 9, C.ink);
+      return;
+    }
+    const hide = skinned ? '#a8484a' : fur;
+    const dark = mix(hide, C.ink, 0.4);
+    p.rect(2, 8, 10, 4, hide); // body, lying on its side
+    p.rect(2, 11, 10, 1, dark);
+    p.rect(11, 7, 4, 4, hide); // head
+    p.px(14, 9, C.ink); // a closed eye
+    p.rect(3, 12, 1, 2, dark), p.rect(5, 12, 1, 2, dark), p.rect(8, 12, 1, 2, dark), p.rect(10, 12, 1, 2, dark); // legs, out stiff
+    p.rect(0, 9, 2, 1, hide); // tail
+    if (skinned) (p.rect(3, 9, 7, 1, '#e8a6b3'), p.px(5, 10, C.white));
+  });
+
 const spider = () =>
   beast('spider', (p) => {
     p.oval(8, 9, 4, 3, C.shade), p.oval(8, 6, 2.5, 2, C.ink);
@@ -504,6 +526,10 @@ export function artThing(scene: Scene, d: Drawable, pose: Pose = STILL): { img: 
   const beastly = (img: HTMLCanvasElement) => one(left ? mirror(img) : img);
   const who = (look: Look, o: Outfit) => one(person(look, o, face, step));
   if (d.kind === 'pickup') return one(pickup(d.ch));
+  if (d.kind === 'body') {
+    const b = bodyAt(scene, d.x, d.y);
+    return b ? one(corpse(b.name.includes('Old Grey') ? C.stone1 : b.name.includes('mountain') ? C.stone3 : C.stone2, !!b.skinned, !!b.butchered)) : undefined;
+  }
   if (d.kind === 'critter') {
     const c = scene.critters[Number(d.id.slice(7))];
     return c ? (c.kind === 'dog' ? beastly(wolf(C.soil3, false, step)) : beastly(critter(c.kind))) : undefined;
