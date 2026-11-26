@@ -4,3 +4,4 @@ web/app.js
 .claude/
 .DS_Store
 web/gallery.js
+web/tour.js

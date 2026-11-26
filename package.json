@@ -8,8 +8,8 @@
     "play": "node --no-warnings src/cli.ts",
     "sim": "node --no-warnings src/tools/simulate.ts",
     "check": "tsc --noEmit",
-    "web": "esbuild app=src/web/main.ts gallery=src/web/gallery.ts --bundle --format=esm --outdir=web --servedir=web --serve=127.0.0.1:5173",
-    "build:web": "esbuild app=src/web/main.ts gallery=src/web/gallery.ts --bundle --format=esm --minify --outdir=web",
+    "web": "esbuild app=src/web/main.ts gallery=src/web/gallery.ts tour=src/web/tour.ts --bundle --format=esm --outdir=web --servedir=web --serve=127.0.0.1:5173",
+    "build:web": "esbuild app=src/web/main.ts gallery=src/web/gallery.ts tour=src/web/tour.ts --bundle --format=esm --minify --outdir=web",
     "maps": "node --no-warnings src/tools/maps.ts",
     "bot": "node --no-warnings src/tools/bot.ts",
     "test": "node --no-warnings --test tests/*.test.ts"

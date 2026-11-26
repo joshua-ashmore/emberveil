@@ -888,3 +888,10 @@ hint('walk');
 after();
 // A fresh world: first, who are you?
 if (!game.w.player.look && game.w.day === 1) showCreation(game, () => after());
+
+// Installable and playable offline — except while developing locally, where a cached copy would get in the way.
+if ('serviceWorker' in navigator && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+  navigator.serviceWorker.register('sw.js').catch(() => {
+    /* no offline copy, then: the game still plays */
+  });
+}

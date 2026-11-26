@@ -18,6 +18,17 @@ gossip spreads your reputation, and small independent rules chain into big conse
 
 Requires Node 23.6+ (runs TypeScript directly, no build step).
 
+**Play anywhere.** The built site (`npm run build:web` → `web/`) installs as an app on a phone or desktop
+("Add to Home Screen" / the install button) and opens offline once it's been visited (a small service
+worker keeps a copy of the game; it's switched off on localhost so development always sees the latest).
+To publish it, push to GitHub and turn on Pages (Settings → Pages → Source: GitHub Actions):
+`.github/workflows/pages.yml` tests, builds and deploys on every push to main.
+
+**Playtesting.** Press **N** in the game to write a note: it keeps the moment with it — day, hour, place,
+where you're standing, and the whole game — and "Download notes" saves them all to one file to send on.
+**See the whole game at once** at `/tour.html` (every town, wild place and interior at any season and
+hour, fair days and bonfire night included) and every single picture at `/gallery.html`.
+
 In game: `help`, `look`, `go <place>`, `talk <name>`, `journal`, `news`, `hunt`, `forage`,
 `delve`, `attack`, `give food 3 edda`, `buy sword`, `rest`, `wait 5`, `save`, `load`,
 `mediate <name>` (try to end a feud — both must be present), `side <name>` (back someone publicly).
@@ -219,7 +230,16 @@ longhouse and smokehouse…), the same every visit.
   lamplighter will let you do the lamp rounds: light every lamp before eleven for 4 gold.
 - **Street lamps** (`src/game/scene/lamps.ts`): each town has a lamplighter who goes round at dusk lighting
   them and at dawn putting them out; lose the lamplighter and the lamps stay however they were left. Walk
-  into a lamp to light or snuff it — putting the town's lamps out after dark gets you told off.
+  into a lamp to light or snuff it — putting the town's lamps out after dark gets you told off. Dusk comes
+  by the season (half past four in winter, half past seven in summer) and the lamplighter keeps those
+  hours. On fair days and wedding days strings of paper lanterns hang across the green, and in mid-autumn
+  it's **bonfire night**: a great fire on the green and the whole town round it. Fire itself goes by the
+  season too: tinder-dry in late summer, damp in spring, and green spring shoots won't catch at all.
+- **The night fires** (`src/content/firebug.ts`): some weeks in, someone in one of the villages starts
+  setting fires after dark — a haystack, a woodpile, then a house. The law blames the lamplighter: who
+  else is out every night with a flame? Sit up late in that town on a fire night (after the inn shuts) and
+  you may see who it really is. Tell the law — they're taken up, the lamplighter's cleared, the town pays
+  you — or face them, hear why, and keep their secret if they stop.
 - **Companion.** Ask someone who trusts you to travel with you. They follow, fight beside you, comment on
   what happens and judge what you do — hurt their family and they leave. Walk into them to swap places.
   If they fall, they're buried at home.
@@ -336,6 +356,7 @@ another browser, or send someone a world where something odd happened.
                    buildings, interiors, furniture), figures.ts (people in layers, beasts), items.ts
     src/web/create.ts  "Who are you?" — naming yourself and choosing your look
     src/web/gallery.ts Every picture on one page (web/gallery.html)
+    src/web/tour.ts    Every place drawn whole, at any season and hour (web/tour.html)
     src/web/sound.ts   Ambience, footsteps, birds and generated music
     tests/         `npm test` (node:test): reachability of every map, dungeon balance (a bot), crime and
                    companions, rumours, the Kindled, the ending, old saves, interiors, the guide,

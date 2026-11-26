@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Emberveil tour</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; padding: 16px; font: 13px/1.4 ui-monospace, Menlo, monospace; background: #141026; color: #e3d5b8; }
+      header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; position: sticky; top: 0; background: inherit; padding: 8px 0; z-index: 1; }
+      h1 { font-size: 18px; margin: 0 12px 0 0; }
+      h2 { font-size: 14px; margin: 22px 0 8px; border-bottom: 1px solid currentColor; opacity: 0.85; }
+      .grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+      figure { margin: 0; display: flex; flex-direction: column; gap: 4px; max-width: 100%; }
+      .scroll { overflow: auto; max-width: calc(100vw - 32px); }
+      canvas { image-rendering: pixelated; display: block; }
+      figcaption { font-size: 12px; opacity: 0.85; }
+      input, select, button { font: inherit; }
+      #status { opacity: 0.7; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Emberveil tour</h1>
+      <label>Season <select id="season"><option>spring</option><option selected>summer</option><option>autumn</option><option>winter</option></select></label>
+      <label>Time <select id="time"><option value="morning">morning</option><option value="noon" selected>noon</option><option value="dusk">dusk</option><option value="night">night</option></select></label>
+      <label>Show <select id="show"><option value="towns">towns</option><option value="wilds">wild places</option><option value="inside">insides of buildings</option><option value="all">everything</option></select></label>
+      <label>Zoom <select id="zoom"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option></select></label>
+      <label>World <input id="seed" type="number" value="41" style="width: 6em" /></label>
+      <label><input id="festive" type="checkbox" /> fair day / bonfire night</label>
+      <span id="status"></span>
+      <a href="./">Back to the game</a>
+    </header>
+    <main id="tour"></main>
+    <script type="module" src="tour.js"></script>
+  </body>
+</html>
