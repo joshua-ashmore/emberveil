@@ -17,7 +17,8 @@ export function writeChronicle(w: WorldState): Chronicle {
   const p = w.player;
   const ended = w.ended;
   const name = p.titles.at(-1) ?? 'the Traveller';
-  const title = ended?.reason === 'sealed' ? 'The Chronicle of the One Who Sealed the Veil' : ended?.reason === 'burned' ? 'The Last Chronicle of the Valley' : `The Chronicle of ${name}`;
+  const life = lifeOf(w);
+  const title = ended?.reason === 'sealed' ? 'The Chronicle of the One Who Sealed the Veil' : ended?.reason === 'burned' ? 'The Last Chronicle of the Valley' : `The Chronicle of ${name}, ${life.epithet}`;
   const years = Math.floor(w.day / 112);
   const span = years >= 1 ? `${years} year${years > 1 ? 's' : ''} and ${w.day % 112} days` : `${w.day} days`;
   const close =
@@ -70,10 +71,59 @@ export function writeChronicle(w: WorldState): Chronicle {
     state.push(`${v.name}: ${folk} souls, stores ${v.food > 60 ? 'full' : v.food > 30 ? 'adequate' : 'nearly empty'}.`);
   }
   sections.push({ heading: 'How things stood', lines: state });
+  if (ended) sections.push({ heading: 'Afterwards', lines: life.after });
   return { title, sections };
 }
 
 /** The chronicle as plain text, to save or print. */
 export function chronicleText(c: Chronicle): string {
   return [c.title.toUpperCase(), '', ...c.sections.flatMap((s) => [...(s.heading ? [s.heading, '-'.repeat(s.heading.length)] : []), ...s.lines, ''])].join('\n');
+}
+
+export type Life = 'outlaw' | 'hero' | 'householder' | 'highlander' | 'peacemaker' | 'worker' | 'wanderer' | 'traveller';
+
+/** What kind of life it was, read from what you actually did — and what it left behind. */
+export function lifeOf(w: WorldState): { kind: Life; epithet: string; after: string[] } {
+  const p = w.player;
+  const days = (loc: string) => Number(w.flags[`days:${loc}`] ?? 0);
+  const deeds = [w.flags.drakeSlain, w.flags.barrowCleared, w.flags.deepCleared, w.flags.veilSealed, w.flags.passCleared, (w.leads ?? []).some((l) => l.kind === 'beast' && l.done), w.threats.bandits <= 0].filter(Boolean).length;
+  const houses = Object.keys(w.flags).filter((k) => k.startsWith('house:')).map((k) => k.slice(6));
+  const furnished = houses.reduce((a, loc) => a + String(w.flags[`furnish:${loc}`] ?? '').split(',').filter(Boolean).length, 0);
+  const shifts = Object.keys(w.flags).filter((k) => k.startsWith('shifts:')).reduce((a, k) => a + Number(w.flags[k]), 0);
+  const peace = w.chronicle.filter((c) => /peace|brokered|carried terms|talked .* into going back|made it up/i.test(c.text)).length + (w.flags.oreDeal === 'fair' ? 1 : 0);
+  const visited = (p.visited ?? []).length;
+  const spouse = p.spouse ? w.npcs[p.spouse] : undefined;
+  const home = p.home ? w.locations[p.home]?.name : undefined;
+  const total = Math.max(1, w.day);
+  const kind: Life =
+    (p.outlaw ?? 0) >= 40 ? 'outlaw'
+    : deeds >= 3 ? 'hero'
+    : houses.length && (spouse || furnished >= 4) ? 'householder'
+    : days('highmoor') >= 20 && days('highmoor') / total >= 0.3 ? 'highlander'
+    : peace >= 2 ? 'peacemaker'
+    : shifts >= 15 ? 'worker'
+    : visited >= 9 && !houses.length ? 'wanderer'
+    : 'traveller';
+  const epithet = {
+    outlaw: 'Outlaw of the Hollow', hero: 'Hero of the Valley', householder: `Householder of ${home ?? 'the Valley'}`,
+    highlander: 'of Highmoor', peacemaker: 'the Peacemaker', worker: 'Who Worked for Their Bread', wanderer: 'the Wanderer', traveller: 'the Traveller',
+  }[kind];
+  const after: string[] = [];
+  after.push({
+    outlaw: 'They tell your story in the Hollow still, by the cookfires, a little bigger every year. In the villages, mothers use your name to frighten children.',
+    hero: 'Your name went into the songs. Children in three towns played at being you, and argued over who got to.',
+    householder: `You grew old in your own house${home ? ` in ${home}` : ''}, with a fire that was always lit and a door that was always open. That, in the end, was the thing you were proudest of.`,
+    highlander: 'You were a valley-born stranger in Highmoor once. By the end they buried you under the cairns with their own, which they do for no outsider.',
+    peacemaker: 'Feuds were rarer, after you. When two neighbours fell out, someone would always say: "What would the traveller have done?" — and they would sit down and talk.',
+    worker: 'Nobody sang about you. But half the valley had eaten bread from fields you hoed, or swung a blade you helped forge. You never minded.',
+    wanderer: 'You never settled. Every road in the valley knew your boots, and every inn kept a bed for you just in case.',
+    traveller: 'You came as a stranger and went as one, more or less. But the valley was different for your passing through it.',
+  }[kind]);
+  if (spouse) after.push(spouse.alive ? `${spouse.name} was beside you to the end.` : `${spouse.name} went before you. You visited the grave every season.`);
+  const bondedWith = Object.keys(w.flags).filter((k) => k.startsWith('thread:') && String(w.flags[k]).includes('"done"')).map((k) => w.npcs[k.slice(7)]).filter((n) => n && n.id !== p.spouse);
+  if (bondedWith.length) after.push(`${list(bondedWith.map((n) => n.name))} never forgot what you did for them.`);
+  for (const v of villages(w)) {
+    after.push(`${v.name} ${v.prosperity > 60 ? 'prospered for a generation' : v.prosperity > 35 ? 'got by, as it always had' : 'struggled for years after'}${v.id === 'highmoor' ? (w.flags.drakeSlain ? ', its skies free of the drake' : ', still watching the sky') : ''}.`);
+  }
+  return { kind, epithet, after };
 }

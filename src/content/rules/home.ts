@@ -8,6 +8,15 @@ const has = (flags: Record<string, unknown>, loc: string, thing: string) => Stri
 
 export const homeRules: Rule[] = [
   {
+    // Where your days go — for the chronicle's reckoning of what kind of life it was.
+    id: 'days-spent',
+    scope: 'world',
+    fire({ w }) {
+      const k = `days:${w.player.location}`;
+      w.flags[k] = Number(w.flags[k] ?? 0) + 1;
+    },
+  },
+  {
     id: 'garden-grows',
     scope: 'location',
     when: ({ w, loc }) => w.flags[`house:${loc!.id}`] === 'n' && has(w.flags, loc!.id, 'garden'),

@@ -67,3 +67,17 @@ test('after the ending, the valley lives on: hard years, but villages recover', 
   assert.ok(avg >= 15, `villagers at home averaged ${avg.toFixed(1)}`);
   assert.ok(Math.min(...samples) >= 5, `a valley fell to ${Math.min(...samples)}`);
 });
+
+test('the chronicle reads the life you led', async () => {
+  const { lifeOf, writeChronicle } = await import('../src/content/chronicle.ts');
+  const w = content.createWorld(41);
+  w.player.outlaw = 50;
+  assert.equal(lifeOf(w).kind, 'outlaw');
+  w.player.outlaw = 0;
+  w.flags.drakeSlain = w.flags.barrowCleared = w.flags.deepCleared = true;
+  assert.equal(lifeOf(w).kind, 'hero');
+  w.ended = { day: w.day, reason: 'retired', text: '' };
+  const c = writeChronicle(w);
+  assert.match(c.title, /Hero of the Valley/);
+  assert.ok(c.sections.some((s) => s.heading === 'Afterwards'));
+});
