@@ -10,7 +10,9 @@ export const highlandRules: Rule[] = [
     scope: 'world',
     when: ({ w }) => !!w.locations.highmoor && !w.flags.drakeSlain,
     fire({ w }) {
-      w.threats.drake = clamp((w.threats.drake ?? 0) + 0.35);
+      // Bolder by the week — but it slows as it nears its full size and hunger.
+      const d = w.threats.drake ?? 0;
+      w.threats.drake = clamp(d + 0.5 * (1 - d / 105));
     },
   },
   {
@@ -21,6 +23,7 @@ export const highlandRules: Rule[] = [
     when: ({ w }) => !!w.locations.highmoor && !w.flags.drakeSlain,
     fire({ w, rng }) {
       const h = w.locations.highmoor;
+      w.threats.drake = clamp((w.threats.drake ?? 0) - 1); // fed, it lies up a while
       h.food = clamp(h.food - rng.int(5, 12));
       h.safety = clamp(h.safety - 6);
       const victims = residents(w, 'highmoor').filter((n) => !n.traits.includes('child'));
@@ -37,7 +40,7 @@ export const highlandRules: Rule[] = [
     scope: 'world',
     cooldown: 12,
     chance: 0.25,
-    when: ({ w }) => !!w.locations.highmoor && !w.flags.drakeSlain && (w.threats.drake ?? 0) >= 75,
+    when: ({ w }) => !!w.locations.highmoor && !w.flags.drakeSlain && (w.threats.drake ?? 0) >= 65,
     fire({ w, rng }) {
       const target = rng.pick(['millbrook', 'ashford'].filter((id) => w.locations[id]))!;
       const l = w.locations[target];
@@ -52,7 +55,10 @@ export const highlandRules: Rule[] = [
     scope: 'world',
     when: ({ w }) => !!w.locations.pass,
     fire({ w }) {
-      w.threats.pass = clamp((w.threats.pass ?? 0) + (w.threats.bandits > 50 ? 0.5 : 0.25));
+      // Brigands drift in — slower as the road gets crowded with them; past a point, fat on tolls, some drift
+      // off again. With the Hollow strong there are more of them to come.
+      const p = w.threats.pass ?? 0;
+      w.threats.pass = clamp(p + (w.threats.bandits > 50 ? 0.5 : 0.25) * (1 - p / 85) - (p >= 40 ? 0.15 : 0));
       if ((w.threats.pass ?? 0) > 30) delete w.flags.passCleared;
       const h = w.locations.highmoor;
       if (!h) return;
