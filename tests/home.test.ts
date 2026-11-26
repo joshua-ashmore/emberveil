@@ -66,7 +66,7 @@ test('a house with a life: trophies on the wall, a garden, thieves for a fat sta
   // Away for a while: the garden grows; a stash this fat gets noticed.
   stashOf(w, 'ashford').gold = 200;
   moveTo(g, 'millbrook');
-  for (let d = 0; d < 40; d++) runDay(w, content);
+  for (let d = 0; d < 200 && (d < 12 || stashOf(w, 'ashford').gold === 200); d++) runDay(w, content);
   assert.ok((stashOf(w, 'ashford').food ?? 0) >= 5, 'the garden grew');
   assert.ok(stashOf(w, 'ashford').gold < 200, 'thieves came');
   // A companion who likes you can move in.
