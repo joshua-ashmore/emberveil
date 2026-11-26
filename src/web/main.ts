@@ -153,8 +153,8 @@ function log(lines: string[], kind?: string) {
 // ---------- Hints: shown once each, ever ----------
 
 const HINTS: Record<string, string> = {
-  walk: 'Walk with the arrow keys or WASD — or click where you want to go. Walk into people to talk to them.',
-  talk: 'Someone here "wants a word". Walk into them — or click their name on the right.',
+  walk: 'Walk with the arrow keys or WASD — or click where you want to go. Stand beside people or things and press E (a key icon shows what E will use).',
+  talk: 'Someone here "wants a word". Stand beside them and press E — or click their name on the right.',
   night: 'Night has fallen. You can only see what’s close by.',
   fight: 'Walk into enemies to fight. Watch their health bars on the right. Wounded beasts may run.',
   raid: 'Raiders! Walk into them to fight. Stop them before they reach the stores and houses.',

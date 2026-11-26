@@ -68,11 +68,38 @@ function burnOption(scene: Scene, x: number, y: number): UseOption | undefined {
   };
 }
 
+/** Someone standing there: talk, trade, your shift — or worse. */
+function personAt(scene: Scene, x: number, y: number): Usable | undefined {
+  const a = scene.actorAt(x, y);
+  if (!a || a.kind !== 'npc') return undefined;
+  const g = scene.g;
+  const n = g.w.npcs[a.id];
+  if (!n) return undefined;
+  const opts: UseOption[] = [{ key: 'talk', label: `Talk to ${n.name}`, run: () => void (scene.opening = { talk: n.id }) }];
+  if (a.ally) {
+    opts.push({ key: 'swap', label: 'Swap places', run: () => scene.move(x - scene.px, y - scene.py) });
+    return { x, y, name: n.name, options: opts };
+  }
+  const shop = n.role === 'smith' ? 'smithy' : n.role === 'innkeeper' ? 'inn' : undefined;
+  if (shop && openShop(g, shop)) opts.push({ key: 'trade', label: n.role === 'smith' ? 'See what they’re selling' : 'Ask for food, drink, a bed', run: () => void (scene.opening = { shop }) });
+  if (g.w.player.career?.employer === n.id) {
+    const s = shiftHere(g, undefined);
+    if (s) opts.push({ key: 'shift', label: s.label, why: s.why, run: () => workShift(g) });
+  }
+  if (!n.traits.includes('child')) {
+    opts.push({ key: 'pickpocket', label: `Pick ${n.name}'s pocket`, confirm: `Pick ${n.name}'s pocket? If you're seen, it's a crime — and they may feel it.`, run: () => scene.pickpocket(n.id) });
+    opts.push({ key: 'attack', label: `Attack ${n.name}…`, confirm: `Attack ${n.name}? They'll fight back. Anyone who sees will remember it; if you kill them, it's murder.`, run: () => scene.attackPerson(n.id) });
+  }
+  return { x, y, name: n.name, options: opts };
+}
+
 /** Everything you could do with what's at (x, y), if anything. */
 export function usableAt(scene: Scene, x: number, y: number): Usable | undefined {
   const g = scene.g;
   const w = g.w;
   if (!scene.grid.inside(x, y)) return undefined;
+  const person = personAt(scene, x, y);
+  if (person) return person;
   const i = scene.grid.idx(x, y);
   const tile = scene.grid.get(x, y);
   const opts: UseOption[] = [];
@@ -302,7 +329,8 @@ export function useTarget(scene: Scene): Usable | undefined {
   for (const [dx, dy] of DIRS) spots.push({ x: scene.px + dx, y: scene.py + dy });
   spots.push({ x: scene.px, y: scene.py });
   for (const p of spots) {
-    if (scene.actorAt(p.x, p.y)) continue;
+    const a = scene.actorAt(p.x, p.y);
+    if (a && a.kind !== 'npc') continue;
     const u = usableAt(scene, p.x, p.y);
     if (u) return u;
   }

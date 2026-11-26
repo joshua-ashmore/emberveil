@@ -9,7 +9,7 @@ test('the first hour: greet someone, buy food, take on a request, win a fight', 
   const g = newGame(31, 'ashford', 9 * 60);
   const w = g.w;
   beginOpening(g);
-  assert.match(nextStep(g)!, /^1 of 4 · .* Walk into them to talk/);
+  assert.match(nextStep(g)!, /^1 of 4 · .* Stand beside them and press E/);
 
   const someone = living(w).find((n) => n.location === 'ashford' && n.age >= 18)!;
   g.perform(() => g.exec(`talk ${someone.id}`));

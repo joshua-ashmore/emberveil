@@ -23,7 +23,7 @@ const snap = (w: WorldState) => w.flags.openingSnap as string | undefined;
 const BEATS: Beat[] = [
   {
     id: 'greet',
-    next: (_, n) => (n ? `${n.name} is waving you over. Walk into them to talk (or click their name on the right).` : 'Walk into someone to talk to them.'),
+    next: (_, n) => (n ? `${n.name} is waving you over. Stand beside them and press E (or click them, or their name on the right).` : 'Stand beside someone and press E to talk to them.'),
     done: (g) => g.w.player.met.length > 0,
     then: (g, n) => {
       g.w.player.food += 1;

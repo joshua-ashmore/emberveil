@@ -53,10 +53,12 @@ someone they love). Out of that drift:
 
 Walk with arrow keys / WASD, or click where you want to go (click a person to walk over and talk).
 Hover anything to see what it is — and why: who burned that house, why the stalls are empty, who's
-feuding with whom. Walk into people to talk, into enemies to fight, through doors to go in. **Everything
-else waits to be asked** (`src/game/scene/use.ts`): stand beside a lamp, the well, a stall, the forge, a
-counter, a bench, a chest, a door, a haystack — a little **E** key bobs over whatever E will use — and
-press E (or click it, or the pad's *use* button) for what you can do with it: light or snuff a lamp, drink
+feuding with whom. Walk into enemies to fight, through doors to go in, into your companion to swap places.
+**Everything else waits to be asked** (`src/game/scene/use.ts`): stand beside a person, a lamp, the well,
+a stall, the forge, a counter, a bench, a chest, a door, a haystack — a little **E** key bobs over whoever
+or whatever E will use — and
+press E (or click it, or the pad's *use* button) for what you can do: talk, trade, work your shift, pick a
+pocket or attack (those two ask first), light or snuff a lamp, drink
 or fill a pail, buy, trade, work your shift, sit a while, read the notice board or the signpost, pick
 berries, knock or pick a lock, open a chest, practise on the straw man, sleep in your own bed, set
 something alight (it asks first). Walking into them only tells you what they are. Typed: `use`, then
@@ -239,7 +241,13 @@ longhouse and smokehouse…), the same every visit.
   take home, fewer bandits on the roads, a town that eats or prospers better. Stay away three days and
   your standing slips; a week and you're put back a rank; a fortnight (or a week at the bottom) and you're
   let go. Crimes in the town cost standing; assault, murder or arson — or turning on your master — and
-  you're out on the spot. One trade at a time; you can give notice. `status` shows where you stand.
+  you're out on the spot. One trade at a time; you can give notice. `status` and the side panel show
+  where you stand, you wear your trade (an apron at the forge, a helm and later a sergeant's cape in the
+  watch, flour on your cap at the mill), and folk where you work greet you by your rank. Once trusted, ask
+  your master for **a bigger job** — spearheads for the watch, a feast for the inn, the harvest in early,
+  the Hollow pushed back — and see it through by its day for a purse; **move to a rival master** of the
+  same trade at your rank (your old master minds); and as a master, **take an apprentice** who works your
+  shifts with you and in time becomes a smith (or a baker, or a healer) in their own right.
 - **Odd jobs** (`src/game/jobs.ts`): ask people at their work "Need a hand?" — help in the fields (more food
   for the town at harvest), haul ore, split logs, mend nets, work the bellows, carry flour, knead dough,
   serve tables at the inn, help with the flock, or stand the night watch (it keeps the bandits back a

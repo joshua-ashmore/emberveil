@@ -540,7 +540,7 @@ export class Scene {
         this.g.say(...closeLead(this.g.w, lost.id));
         return this.endTurn(1);
       }
-      this.opening = { talk: a.id }; // talking takes no time
+      this.hintUse(nx, ny); // people are talked to (and worse) with E, like everything else
       return;
     }
     if (a) {
@@ -746,12 +746,7 @@ export class Scene {
   /** Use whatever is next to you: talk, trade, drink, or take the road you're standing on. */
   interact() {
     if (this.g.w.pending) return this.g.say(this.g.w.pending.prompt);
-    const near = DIRS.map(([dx, dy]) => ({ x: this.px + dx, y: this.py + dy }));
     const target = use.useTarget(this);
-    const person = near.map((p) => this.actorAt(p.x, p.y)).find((a) => a?.kind === 'npc');
-    const f = this.facing;
-    const facingPerson = person && f && person.x === this.px + f[0] && person.y === this.py + f[1];
-    if (person && (facingPerson || !target)) return void (this.opening = { talk: person.id });
     if (target) return void (this.opening = { use: { x: target.x, y: target.y } });
     const exit = this.exits.find((e) => e.x === this.px && e.y === this.py);
     if (exit) return this.offerTravel(exit.to);
@@ -772,7 +767,7 @@ export class Scene {
     const solid = !this.passable(tx, ty) || !!target;
     const adjacent = Math.abs(this.px - tx) + Math.abs(this.py - ty) === 1;
     if (solid && adjacent) {
-      if (!target && use.usableAt(this, tx, ty)) {
+      if ((!target || target.kind === 'npc') && use.usableAt(this, tx, ty)) {
         this.facing = [tx - this.px, ty - this.py];
         this.opening = { use: { x: tx, y: ty } };
       } else this.move(tx - this.px, ty - this.py);

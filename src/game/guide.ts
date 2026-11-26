@@ -50,7 +50,7 @@ export function nextStep(g: Game): string | undefined {
 
   // Someone here wants you.
   const asking = living(w).find((n) => n.location === p.location && n.request && !n.request.accepted && n.request.progress < g.content.requests[n.request.kind].goal);
-  if (asking && !w.player.inside) return `${asking.name} wants a word. Walk into them to talk.`;
+  if (asking && !w.player.inside) return `${asking.name} wants a word. Stand beside them and press E (or click their name).`;
 
   // A rumour you could chase.
   const lead = openLeads(w).find((l) => leadKnown(w, l));

@@ -128,3 +128,20 @@ test('a master takes an apprentice, who learns the trade from your shifts', () =
   assert.equal(lad.role, 'smith', 'a smith in their own right');
   assert.equal(c.apprentice, undefined);
 });
+
+test('people too: walking into someone only says who they are; E offers talk, trade, your shift, or worse', async () => {
+  const { useOption, useTarget } = await import('../src/game/scene/use.ts');
+  const g = newGame(77, 'millbrook', 10 * 60);
+  const smith = Object.values(g.w.npcs).find((n) => n.role === 'smith' && n.home === 'millbrook')!;
+  walkBeside(g, smith.id);
+  const s = g.getScene()!;
+  const a = s.actors.find((x) => x.id === smith.id)!;
+  g.perform(() => s.move(a.x - s.px, a.y - s.py));
+  assert.equal(s.opening, undefined, 'no conversation just from walking into them');
+  const u = useTarget(s)!;
+  assert.equal(u.name, smith.name);
+  assert.deepEqual(u.options.map((o) => o.key).slice(0, 2), ['talk', 'trade']);
+  assert.ok(u.options.some((o) => o.key === 'pickpocket' && o.confirm), 'the bad ideas ask first');
+  useOption(s, a.x, a.y, 'talk');
+  assert.deepEqual(s.opening, { talk: smith.id });
+});

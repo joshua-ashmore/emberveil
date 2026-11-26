@@ -395,8 +395,8 @@ export function showHelp() {
       ['M', 'World map — travel'],
     ]],
     ['Doing', [
-      ['Walk into…', 'people to talk to them, enemies to fight them, doors to go in'],
-      ['E', 'Use what’s beside you — a lamp, the well, a stall, the forge, a chest — and choose what to do (the key icon shows what)'],
+      ['Walk into…', 'enemies to fight them, doors to go in, your companion to swap places'],
+      ['E', 'Use who or what is beside you — a person, a lamp, the well, a stall, the forge, a chest — and choose what to do (the key icon shows what)'],
       ['F', 'Strike a flint: set fire to what’s beside you (asks first)'],
       ['Enter', 'Actions: talk, trade, pick a pocket, or worse'],
       ['/', 'Type a command (try “help” there)'],
