@@ -3,7 +3,9 @@
 // fires every single day) stands out. Use it after changing rules or content.
 //
 // The bot tries everything a player might: it settles down and furnishes a house, takes a companion and
-// sees their story through, proposes, pays the brigands' toll, takes sides in the valley's quarrels.
+// sees their story through, proposes, pays the brigands' toll, takes sides in the valley's quarrels. It
+// takes odd jobs, and steps onto the map for what only happens there: the lamp rounds at dusk, a night
+// watch for the fire-setter (then tells the law, or keeps the secret), and — very rarely — a fire of its own.
 // Every ten days it notes how the world is doing — people, food, gold, threats — and warns when
 // something drifts out of balance.
 //
@@ -19,6 +21,12 @@ import { choicesFor, choose } from '../game/conversation.ts';
 import { FURNISHINGS, owns } from '../game/home.ts';
 import { valley } from '../engine/world.ts';
 import type { WorldState } from '../engine/types.ts';
+import { accusation } from '../content/arson.ts';
+import { firebug, firebugActive } from '../content/firebug.ts';
+import { lampCells } from '../game/scene/lamps.ts';
+import { burnTarget } from '../game/scene/fire.ts';
+import { prowlSpot } from '../game/scene/firebug.ts';
+import { DIRS } from '../engine/map.ts';
 
 /** How the world stood on one day. */
 export interface Sample {
@@ -142,6 +150,31 @@ export function playBot(seed: number, days: number): BotReport {
       run(`go ${step}`);
     };
     const WHERE: Record<string, string> = { wolves: 'whisperwood', pelts: 'whisperwood', herbs: 'whisperwood', heirloom: 'whisperwood', barrow: 'barrow', bandits: 'hollow' };
+    /** A spell on the map, for the things that only happen there: the lamps, fires, a night watch. */
+    const onMap = (what: string, fn: () => void) => {
+      g.mapMode = true;
+      commands[`map:${what}`] = (commands[`map:${what}`] ?? 0) + 1;
+      try {
+        if (g.getScene()?.kind === 'town') fn();
+      } catch (e) {
+        errors.push(`day ${w.day} map ${what}: ${(e as Error).message}`);
+      } finally {
+        g.mapMode = false;
+      }
+    };
+    /** Stand beside a cell (the bot doesn't need to walk there; it's testing what happens next). */
+    const besideCell = (i: number) => {
+      const s = g.getScene()!;
+      const W = s.grid.w;
+      const at = { x: i % W, y: Math.floor(i / W) };
+      const b = DIRS.map(([dx, dy]) => ({ x: at.x + dx, y: at.y + dy, dx: -dx, dy: -dy })).find((q) => s.passable(q.x, q.y) && !s.actorAt(q.x, q.y));
+      if (b) [s.px, s.py] = [b.x, b.y];
+      return b;
+    };
+    const waitOut = (turns: number, until: () => boolean) => {
+      const s = g.getScene()!;
+      for (let i = 0; i < turns && !until() && !w.pending; i++) g.perform(() => s.wait());
+    };
     let guard = 0;
     while (w.day < days && !w.ended && guard++ < days * 40) {
       const p = w.player;
@@ -163,6 +196,39 @@ export function playBot(seed: number, days: number): BotReport {
         if (n.request!.progress >= def.goal) {
           if (g.tryComplete(n)) done++;
         } else if (!n.request!.accepted && n.opinion > -20 && (WHERE[n.request!.kind] || ['food', 'wedding', 'deliver'].includes(n.request!.kind))) run(`promise ${n.id}`);
+      }
+      const bug = firebugActive(w);
+      if (bug && !bug.seen && here.id !== bug.loc && rng(17) < 0.35) {
+        toward(bug.loc);
+        continue;
+      }
+      if (bug && here.id === bug.loc && !bug.seen && rng(12) < 0.5) {
+        onMap('night watch', () => {
+          if (w.minute < 23 * 60) run('wait until night');
+          const s = g.getScene()!;
+          // Keep watch where the fire-setter's heading (a player would sit up by the haystacks).
+          for (let i = 0; i < 60 && !firebug(w)?.seen && !w.pending; i++) {
+            const spot = prowlSpot(s);
+            if (spot && i % 6 === 0) {
+              const q = s.nearestFree({ x: spot.x + 3, y: spot.y }, true);
+              [s.px, s.py] = [q.x, q.y];
+              s.updateView();
+            }
+            g.perform(() => s.wait());
+          }
+          if (firebug(w)?.seen) did.add('saw the fire-setter');
+        });
+      }
+      const caught = firebugActive(w);
+      if (caught?.seen && here.id === caught.loc) {
+        const law = living(w).find((n) => n.location === here.id && choicesFor(g, n).some((c) => c.key === 'firebug-tell'));
+        const culprit = w.npcs[caught.culprit];
+        if (rng(13) < 0.7 && law) (talkChoice(law.id, 'firebug-tell'), did.add('told on the fire-setter'));
+        else if (culprit?.location === here.id) {
+          talkChoice(culprit.id, 'firebug-confront');
+          talkChoice(culprit.id, 'firebug-keep');
+          did.add('kept the secret');
+        }
       }
       const promised = living(w).filter((x) => x.request?.accepted).sort((a, b) => a.request!.deadline - b.request!.deadline)[0];
       if (promised) {
@@ -187,6 +253,8 @@ export function playBot(seed: number, days: number): BotReport {
           else if (has('propose')) (talkChoice(n.id, 'propose'), did.add('married'));
           else if (has('move-in')) (talkChoice(n.id, 'move-in'), did.add('moved in'));
           else if (has('recruit') && !p.companion && n.opinion >= 30 && rng(5) < 0.6) (talkChoice(n.id, 'recruit'), did.add('companion'));
+          const job = choices.find((c) => c.key.startsWith('job:') && c.key !== 'job:lamps');
+          if (job && p.gold < 150 && rng(10) < 0.25) (talkChoice(n.id, job.key), did.add('odd job'));
           const dl = choices.filter((c) => c.key.startsWith('dl:'));
           if (dl.length) (talkChoice(n.id, dl[Math.floor(rng(6) * dl.length)].key), did.add('dilemma'));
         }
@@ -197,6 +265,37 @@ export function playBot(seed: number, days: number): BotReport {
           if (have.includes('garden') && rng(7) < 0.2) run('fetch food');
           if (p.gold > 120) run(`store gold ${p.gold - 80}`);
         }
+      }
+      // Evenings in a village: now and then do the lamp rounds; and if there's a fire-setter about, sit up for them.
+      if (here.kind === 'village' && w.minute < 17 * 60 && rng(16) < 0.06) run('wait until evening');
+      if (here.kind === 'village' && w.minute >= 17 * 60 && w.minute < 20 * 60 && rng(11) < 0.5) {
+        onMap('lamps', () => {
+          const s = g.getScene()!;
+          const keeper = s.actors.map((a) => w.npcs[a.id]).find((n) => n && choicesFor(g, n).some((c) => c.key === 'job:lamps' && c.enabled));
+          if (!keeper) return;
+          talkChoice(keeper.id, 'job:lamps');
+          const gold = p.gold;
+          for (const i of lampCells(s)) {
+            if (s.lit.has(i)) continue;
+            const b = besideCell(i);
+            if (b) g.perform(() => s.move(b.dx, b.dy));
+          }
+          if (p.gold > gold) did.add('lamp rounds');
+        });
+      }
+      // Very rarely, the bot misbehaves: strikes a flint by a haystack, then owns up — or doesn't.
+      if (here.kind === 'village' && rng(14) < 0.004) {
+        onMap('arson', () => {
+          const s = g.getScene()!;
+          const stack = [...s.props].find(([, q]) => q.kind === 'haystack' || q.kind === 'woodpile');
+          if (!stack || !besideCell(stack[0]) || !burnTarget(s)) return;
+          g.perform(() => s.burn());
+          did.add('arson');
+          waitOut(200, () => s.blazes.size === 0);
+          const a = accusation(w, here.id);
+          const law = a && w.npcs[a.law];
+          if (law?.location === here.id && rng(15) < 0.5) (talkChoice(law.id, 'confess-arson'), did.add('owned up'));
+        });
       }
       if (p.companion) {
         const t = w.flags[`thread:${p.companion}`];

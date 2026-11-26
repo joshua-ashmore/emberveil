@@ -89,10 +89,10 @@ export const firebugRules: Rule[] = [
     // A fire night while you're elsewhere (or asleep): it happens off the map.
     id: 'firebug-strikes',
     scope: 'world',
-    chance: 0.55,
+    chance: 0.35,
     when: ({ w }) => {
       const f = firebugActive(w);
-      return !!f && w.day - f.last >= 2 && w.player.location !== f.loc && !!w.npcs[f.culprit]?.alive;
+      return !!f && w.day - f.last >= 3 && w.player.location !== f.loc && !!w.npcs[f.culprit]?.alive;
     },
     fire({ w, rng }) {
       const f = firebugActive(w)!;
@@ -105,7 +105,7 @@ export const firebugRules: Rule[] = [
     scope: 'world',
     when: ({ w }) => {
       const f = firebugActive(w);
-      return !!f && (f.fires >= 6 || !w.npcs[f.culprit]?.alive || w.day - f.began > 45);
+      return !!f && (f.fires >= 7 || !w.npcs[f.culprit]?.alive || w.day - f.began > 60);
     },
     fire({ w }) {
       const f = firebugActive(w)!;
