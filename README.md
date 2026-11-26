@@ -83,6 +83,30 @@ inside, the room is turned so you come in through the wall you walked up to.
 **Seasons show:** flowers in spring, turning trees and gold fields in autumn, snow on the roofs and iced
 ponds in winter, and a fair in the square at each season's turning.
 
+### Who you are, and what you become
+
+At the start you name yourself and choose your look (build, skin, hair and its colour, a beard, the colours
+you wear). The valley sees you as you are: mail and a sword when you've bought them, an outlaw's hood if
+the Hollow counts you one of its own, a hero's cape once your name is known. Townsfolk call out your title
+as you pass — warmly or not — and children trail after a famous hero.
+
+**Each morning** a short brief says what changed while you slept and who needs you: a town going hungry or
+afraid, a threat crossing a line, a promise nearly due, a friend taken ill, a wedding or funeral, your
+garden ready, your house broken into.
+
+**Companions have their own stories** — a grudge against the bandit chief, a brother gone to the Hollow, a
+grave they've never visited, a fear of the Barrow, a wish to see the Greyfells. They tell you once they
+trust you; see it through together and they're bound to you, and a bound companion might marry you.
+
+**Choices with no right answer:** the ore price between Highmoor and Millbrook (back one town, broker a
+fair price if both trust you, or let it sour and the carts stop); paying the brigands' toll on the pass
+(no one dies, but they come back for more, and Highmoor may hear of it); a deserter hiding in the
+Whisperwood (turn them in, let them go, or talk them into going back).
+
+**Endings that fit the life:** the chronicle reads whether you lived as a hero, an outlaw, a householder, a
+highlander, a peacemaker, an honest worker or a wanderer, and its *Afterwards* tells what became of the
+people and towns you touched.
+
 ### Over the pass: the Greyfells
 
 South of Millbrook the **Greyfell Pass** climbs to **Highmoor**, a mining town under the crags. Brigands
@@ -243,7 +267,11 @@ automatically (`save` / `load` / `new` in the command box).
     src/cli.ts     Terminal front-end
     src/web/       Browser front-end: main.ts (input, log, saves, hints), panels.ts (talk, shop, journal,
                    pack, world map, help), render.ts (the map), modal.ts, dom.ts — plus web/ (html, css)
-    src/tools/     Headless simulator for tuning
+    src/tools/     simulate.ts (the world alone, for tuning), bot.ts (a headless player that reports
+                   which rules never fire — `npm run bot`), maps.ts (preview and check every map)
+    src/web/art/   All the pictures, drawn in code: pixels.ts (palette, painter), ground.ts (terrain,
+                   buildings, interiors, furniture), figures.ts (people in layers, beasts), items.ts
+    src/web/create.ts  "Who are you?" — naming yourself and choosing your look
     tests/         `npm test` (node:test): reachability of every map, dungeon balance (a bot), crime and
                    companions, rumours, the Kindled, the ending, old saves, interiors, the guide,
                    simulation health, determinism and save size, standing, jobs and houses, rumours,

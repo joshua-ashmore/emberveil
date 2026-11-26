@@ -344,8 +344,8 @@ export class MapView {
       dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       dctx.globalCompositeOperation = 'source-over';
       dctx.clearRect(0, 0, W, H);
-      dctx.globalAlpha = darkness;
-      dctx.fillStyle = this.palette.night;
+      dctx.globalAlpha = this.art ? Math.min(0.85, darkness * 1.25) : darkness;
+      dctx.fillStyle = this.art ? '#0b0920' : this.palette.night; // pictures go properly dark at night
       dctx.fillRect(0, 0, W, H);
       dctx.globalAlpha = 1;
       dctx.globalCompositeOperation = 'destination-out';
