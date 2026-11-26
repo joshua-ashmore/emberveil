@@ -106,3 +106,25 @@ test('the forge and the inn counter still trade from inside', () => {
   forge.move(dir![0], dir![1]);
   assert.deepEqual(forge.opening, { shop: 'smithy' });
 });
+
+test('you come in through the wall you walked up to: the door inside faces the same way as outside', () => {
+  for (const seed of [1, 2, 3]) {
+    for (const loc of ['ashford', 'millbrook', 'thornwick', 'highmoor']) {
+      const g = newGame(seed, loc, 12 * 60);
+      const town = g.getScene()!;
+      for (const pt of Object.keys(town.doors)) {
+        const door = town.doors[pt];
+        const front = town.doorFronts[pt];
+        const out = { x: front.x - door.x, y: front.y - door.y };
+        [town.px, town.py] = [front.x, front.y];
+        g.enterBuilding(pt);
+        const s = g.getScene()!;
+        const e = s.plan!.entrance;
+        // Outside the door, inside the building: the same direction as on the street.
+        assert.equal(s.grid.get(e.x + out.x, e.y + out.y), ' ', `${loc} ${pt}: door faces ${JSON.stringify(out)}`);
+        assert.equal(s.grid.get(e.x - out.x, e.y - out.y), s.grid.get(s.plan!.inside.x, s.plan!.inside.y));
+        g.leaveBuilding();
+      }
+    }
+  }
+});

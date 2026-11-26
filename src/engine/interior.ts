@@ -405,6 +405,39 @@ export function generateInterior(seed: number, kind: BuildingKind): InteriorPlan
   return plan;
 }
 
+/**
+ * Turn a plan a number of quarter-turns clockwise, everything in it with it. A plan is generated with
+ * its door in the bottom wall; turning it puts the door in whichever wall you came in through.
+ */
+export function turnPlan(plan: InteriorPlan, quarters: number): InteriorPlan {
+  let p = plan;
+  for (let q = 0; q < ((quarters % 4) + 4) % 4; q++) {
+    const g = p.grid;
+    const H = g.h;
+    const rows: string[] = [];
+    for (let y = 0; y < g.w; y++) {
+      let row = '';
+      for (let x = 0; x < H; x++) row += g.get(y, H - 1 - x); // new (x, y) came from old (y, H-1-x)
+      rows.push(row);
+    }
+    const pt = (a: Point): Point => ({ x: H - 1 - a.y, y: a.x });
+    p = {
+      ...p,
+      grid: new Grid(rows),
+      entrance: pt(p.entrance),
+      inside: pt(p.inside),
+      beds: p.beds.map(pt),
+      seats: p.seats.map(pt),
+      work: p.work.map(pt),
+      hearth: p.hearth && pt(p.hearth),
+      box: p.box && pt(p.box),
+      lights: p.lights.map((l) => ({ ...l, ...pt(l) })),
+      rooms: p.rooms.map((r) => ({ name: r.name, x: H - r.y - r.h, y: r.x, w: r.h, h: r.w })),
+    };
+  }
+  return p;
+}
+
 /** Guess what a building is from its name, for towns that don't say. */
 export function guessKind(name: string): BuildingKind {
   const n = name.toLowerCase();

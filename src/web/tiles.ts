@@ -19,7 +19,8 @@ export function groundTile(scene: Scene, x: number, y: number, c: Cell): number 
   const raw = scene.grid.get(x, y);
   const k = scene.kind;
   if (k === 'interior') return scene.seen[scene.grid.idx(x, y)] ? insideTile(raw, c) : null;
-  if (k === 'town' && (raw === 'R' || raw === '#') && !scene.burnedAt(scene.grid.idx(x, y))) {
+  const houseDoor = k === 'town' && raw === '+' && scene.cellBuilding.has(scene.grid.idx(x, y));
+  if (k === 'town' && (raw === 'R' || raw === '#' || houseDoor) && !scene.burnedAt(scene.grid.idx(x, y))) {
     const r = roofTile(scene, x, y);
     if (r !== undefined) return r;
   }
@@ -31,7 +32,7 @@ export function groundTile(scene: Scene, x: number, y: number, c: Cell): number 
     case '#':
       return k === 'dungeon' ? (c.ch === ' ' ? null : 892) : 643;
     case '+':
-      return 790;
+      return houseDoor || k !== 'town' ? 790 : 2; // a gate in a fence is just the path running through
     case '^':
       return c.ch === ' ' ? null : 17;
     case 'A':
@@ -70,6 +71,23 @@ export function groundTile(scene: Scene, x: number, y: number, c: Cell): number 
       return c.ch === "'" ? 6 : c.ch === ',' ? 5 : undefined;
   }
   return undefined;
+}
+
+/**
+ * A house door, drawn over the roof's edge and turned to face its street: the sheet's door faces south,
+ * so a door in the north wall turns right round, one in the east or west wall a quarter turn.
+ */
+export function doorOverlay(scene: Scene, x: number, y: number): { tile: number; turn?: Facing } | undefined {
+  if (scene.kind !== 'town' || scene.grid.get(x, y) !== '+') return undefined;
+  const i = scene.grid.idx(x, y);
+  const pt = scene.cellBuilding.get(i);
+  if (!pt || scene.burnedAt(i)) return undefined;
+  const front = scene.doorFronts[pt];
+  const door = scene.doors[pt];
+  // Any door of the building: face whichever side is open street.
+  const out = door && door.x === x && door.y === y && front ? { x: front.x - x, y: front.y - y } : ([[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ x: dx, y: dy })).find((d) => !scene.cellBuilding.has(scene.grid.idx(x + d.x, y + d.y))) ?? { x: 0, y: 1 });
+  const rot = out.y > 0 ? 0 : out.y < 0 ? 2 : out.x > 0 ? 3 : 1;
+  return { tile: 790, turn: rot ? { rot, flip: false } : undefined };
 }
 
 /** Shingled roofs: edges and corners from which neighbours are the same building. */
@@ -114,6 +132,13 @@ export function facing(grid: { get(x: number, y: number): string }, x: number, y
     if (grid.get(x + 1, y) === ' ') return { rot: 1, flip: false };
     if (grid.get(x - 1, y) === ' ') return { rot: 3, flip: false };
     if (grid.get(x, y + 1) === ' ') return { rot: 2, flip: false };
+    return undefined;
+  }
+  if (c === 'E') {
+    // The door out faces the street, whichever wall it's in.
+    if (grid.get(x, y - 1) === ' ') return { rot: 2, flip: false };
+    if (grid.get(x + 1, y) === ' ') return { rot: 3, flip: false };
+    if (grid.get(x - 1, y) === ' ') return { rot: 1, flip: false };
     return undefined;
   }
   if (c === 'h') {

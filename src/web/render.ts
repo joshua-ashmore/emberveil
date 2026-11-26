@@ -11,7 +11,7 @@
 // Every cell is fixed-size, so a pixel maps back to a cell exactly (for the mouse).
 
 import type { Ambient, Cell, Drawable, Scene, Tone } from '../game/scene.ts';
-import { SHEET_COLS, TILE, facing, groundTile, thingTile } from './tiles.ts';
+import { SHEET_COLS, TILE, doorOverlay, facing, groundTile, thingTile } from './tiles.ts';
 import type { Facing } from './tiles.ts';
 
 export interface Metrics {
@@ -259,6 +259,8 @@ export class MapView {
           if (t === null) continue;
           if (t !== undefined) {
             this.tile(ctx, t, c.tone === 'bold' ? 'ink' : c.tone, X, Y, scene.kind === 'interior' ? facing(scene.grid, x, y) : undefined);
+            const door = doorOverlay(scene, x, y);
+            if (door) this.tile(ctx, door.tile, 'ink', X, Y, door.turn);
             continue;
           }
         }

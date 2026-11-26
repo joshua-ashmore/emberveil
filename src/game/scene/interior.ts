@@ -1,7 +1,7 @@
 // Inside a building: its rooms and furniture, who's home and what they're doing (asleep in bed, at the
 // table, at work), lamplight and firelight, and what happens if you're somewhere you shouldn't be at night.
 
-import { generateInterior, INSIDE_WALK } from '../../engine/interior.ts';
+import { generateInterior, INSIDE_WALK, turnPlan } from '../../engine/interior.ts';
 import type { Point } from '../../engine/map.ts';
 import { DIRS, distanceField } from '../../engine/map.ts';
 import type { NPC } from '../../engine/types.ts';
@@ -23,6 +23,13 @@ export function setupInterior(scene: Scene, parent: Scene, pt: string) {
   scene.plan = generateInterior((w.seed ^ strHash(`${scene.loc}:${pt}`)) >>> 0, kindOf(parent, pt));
   // The empty house: bare until someone buys it, then furnished with what they've brought.
   if (pt === HOUSE) dressHouse(scene.plan, owns(w, scene.loc), String(w.flags[`furnish:${scene.loc}`] ?? '').split(',').filter(Boolean));
+  // Turn the room so its door is in the wall you walked in through.
+  const door = parent.doors[pt];
+  const front = parent.doorFronts[pt];
+  if (door && front) {
+    const out = { x: front.x - door.x, y: front.y - door.y };
+    scene.plan = turnPlan(scene.plan, out.y < 0 ? 2 : out.x < 0 ? 1 : out.x > 0 ? 3 : 0);
+  }
   scene.grid = scene.plan.grid;
   const n = scene.grid.w * scene.grid.h;
   scene.visible = new Uint8Array(n);
