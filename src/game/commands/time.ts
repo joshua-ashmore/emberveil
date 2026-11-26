@@ -44,13 +44,17 @@ export const timeCommands: Command[] = [
     verbs: ['rest', 'sleep'],
     usage: 'rest',
     help: 'Rest a day to recover.',
-    run(g) {
+    run(g, args) {
       const p = g.w.player;
       const l = g.here;
-      const keeper = living(g.w).find((n) => n.role === 'innkeeper' && n.location === l.id);
+      const scene = g.mapMode ? g.getScene() : undefined;
+      if (scene?.blazes.size) return g.say("Not while something's burning.");
+      if (scene?.raid) return g.say('Not with raiders in the streets.');
+      const rough = args[0] === 'rough';
+      const keeper = rough ? undefined : living(g.w).find((n) => n.role === 'innkeeper' && n.location === l.id);
       const ally = companionOf(g);
       if (ally?.fighter) ally.fighter.hp = ally.fighter.maxHp;
-      if (p.home === l.id) {
+      if (p.home === l.id && !rough) {
         p.hp = p.maxHp;
         g.say('You sleep in your own bed, and wake fully rested.');
       } else if (l.tags.includes('inn') && keeper && (keeper.opinion >= 50 || rankIn(g.w, 'inn', l.id) >= 2 || p.gold >= priceAt(g.w, l.id, 3))) {

@@ -155,6 +155,10 @@ export class Scene {
   fireSetByYou = false;
   /** The way you last moved (or tried to): what E uses first. */
   facing?: [number, number];
+  /** World time at the last turn on the map, to notice hours that passed without turns. */
+  tickedAt = 0;
+  /** What you set alight (for the blame, if nobody saw). */
+  arsonWhat?: string;
   /** Bumped whenever the walkable ground changes, so cached routes are worked out afresh. */
   pathVersion = 0;
   churchyard: Point[] = [];
@@ -267,6 +271,7 @@ export class Scene {
     this.spawnCritters();
     this.addCompanion(true);
     this.updateView();
+    this.tickedAt = this.now;
   }
 
   // ---------- Your companion ----------
@@ -790,6 +795,7 @@ export class Scene {
   endTurn(minutes: number) {
     this.turnNo++;
     this.g.tick(minutes);
+    this.tickedAt = this.now;
     if (this.g.w.player.location !== this.loc) return; // something moved you (a defeat)
     if (this.kind === 'interior') {
       interior.interiorTurn(this);
@@ -822,7 +828,10 @@ export class Scene {
       return this.updateView();
     }
     this.syncPeople(false);
-    if (this.kind === 'town') lamps.settleLamps(this); // hours went by: the lamplighter did the rounds
+    // Hours went by off the map (a rest, a shift): the lamplighter did the rounds, and any fire had its way.
+    if (this.kind === 'town') lamps.settleLamps(this);
+    if (this.blazes.size && this.now - this.tickedAt > 10) fire.abandonFires(this);
+    this.tickedAt = this.now;
     if (this.wild && this.wild.populationKey(this.g.w) !== this.popKey) this.populate();
     this.updateView();
   }

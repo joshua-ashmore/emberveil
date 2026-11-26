@@ -90,6 +90,7 @@ export function playerBurn(scene: Scene, at?: Point) {
   if (wet(scene)) return g.say(`You strike sparks at ${pick.name}, but everything is soaked. It won't catch.`);
   const blaze = ignite(scene, pick, pick.pt ? 8 : 15);
   blaze.set = true;
+  scene.arsonWhat ??= pick.name;
   scene.sounds.push('hit');
   g.say(`You strike your flint. Sparks catch in ${pick.name}, and a little flame takes hold.`);
   const owner = pick.pt ? living(g.w).find((n) => n.location === scene.loc && n.home === scene.loc && scene.homeOf(n) === pick.pt) : undefined;
@@ -140,7 +141,8 @@ function lookForCulprit(scene: Scene, b: Blaze, what: string) {
   const g = scene.g;
   const owner = b.pt ? living(g.w).find((n) => n.home === scene.loc && scene.homeOf(n) === b.pt) : undefined;
   const companion = g.w.player.companion ? [g.w.player.companion] : [];
-  const line = blameSomeone(g.w, scene.loc, what, owner, lawOf(g, scene.loc), companion);
+  const line = blameSomeone(g.w, scene.loc, scene.arsonWhat ?? what, owner, lawOf(g, scene.loc), companion);
+  scene.arsonWhat = undefined;
   if (line) g.say(`(Word goes round: ${line})`);
 }
 

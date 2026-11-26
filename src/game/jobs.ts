@@ -56,12 +56,13 @@ export function jobsFor(g: Game, n: NPC): Array<{ key: string; label: string; en
   const h = hourOf(g);
   for (const j of JOBS) {
     if (!j.roles.includes(n.role) || h < j.from || h >= j.to || (j.ok && !j.ok(g))) continue;
-    const why = doneToday(g, n) ? ' — not again today' : n.opinion < -20 ? " — they won't have you" : '';
+    const busy = g.mapMode ? g.getScene() : undefined;
+    const why = busy?.blazes.size ? " — not while there's a fire" : busy?.raid ? ' — not with raiders about' : doneToday(g, n) ? ' — not again today' : n.opinion < -20 ? " — they won't have you" : '';
     out.push({ key: `job:${j.id}`, label: `"Need a hand?" [${j.label}: ${j.hours} hours, ${j.pay} gold${why}]`, enabled: !why });
   }
   // The lamp rounds, at dusk.
   const scene = g.mapMode ? g.getScene() : undefined;
-  if (scene?.kind === 'town' && lamplighter(scene)?.id === n.id && h >= duskHour(g.w.day) - 1.5 && h < 21 && !g.w.flags[`lampjob:${scene.loc}`] && lampCells(scene).some((i) => !scene.lit.has(i))) {
+  if (scene?.kind === 'town' && lamplighter(scene)?.id === n.id && h >= duskHour(g.w.day) - 1.5 && h < 21 && g.w.flags[`lampjob:${scene.loc}`] !== g.w.day && lampCells(scene).some((i) => !scene.lit.has(i))) {
     out.push({ key: 'job:lamps', label: `"Let me do the lamp rounds tonight." [Light every street lamp before eleven: 4 gold]`, enabled: n.opinion >= -20 });
   }
   return out;
@@ -93,6 +94,7 @@ export function lampJobCheck(g: Game) {
   if (!scene || scene.kind !== 'town') return;
   const key = `lampjob:${scene.loc}`;
   if (g.w.flags[key] === undefined) return;
+  if (g.w.flags[key] !== g.w.day) return void delete g.w.flags[key]; // an old night's job, long lapsed
   if (lampCells(scene).every((i) => scene.lit.has(i))) {
     delete g.w.flags[key];
     g.w.player.gold += 4;
@@ -105,8 +107,9 @@ export function lampJobCheck(g: Game) {
   }
 }
 
-/** Past eleven (or morning already): the night's rounds are over. */
+/** Past eleven (or morning already, or a later day altogether): the night's rounds are over. */
 export const lampJobLapsed = (g: Game) => {
   const h = g.w.minute / 60;
-  return h >= 23 || h < duskHour(g.w.day) - 1.5;
+  const taken = g.w.flags[`lampjob:${g.w.player.location}`];
+  return taken !== g.w.day || h >= 23 || h < duskHour(g.w.day) - 1.5;
 };

@@ -65,9 +65,13 @@ export function prowl(scene: Scene, a: Actor, n: NPC): boolean {
 
 /** Waiting in big steps: the culprit still walks a step a minute toward tonight's target. */
 export function prowlCatchUp(scene: Scene, minutes: number) {
-  if (minutes <= 1 || scene.kind !== 'town') return;
+  if (scene.kind !== 'town') return;
   const f = fireNight(scene.g.w);
   if (!f || f.loc !== scene.loc) return;
+  // You're up on the streets tonight: the fire happens here, where you can see it, not off the map.
+  const w = scene.g.w;
+  w.flags.firebugWatched = w.minute < 3 * 60 ? w.day : w.day + 1;
+  if (minutes <= 1) return;
   const n = scene.g.w.npcs[f.culprit];
   const a = scene.actors.find((x) => x.id === n.id);
   if (!a) return;

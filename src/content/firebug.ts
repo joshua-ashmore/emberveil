@@ -92,7 +92,9 @@ export const firebugRules: Rule[] = [
     chance: 0.35,
     when: ({ w }) => {
       const f = firebugActive(w);
-      return !!f && w.day - f.last >= 3 && w.player.location !== f.loc && !!w.npcs[f.culprit]?.alive;
+      // Elsewhere — or here, but nobody was up on the streets last night to see (you slept through it).
+      const watched = typeof w.flags.firebugWatched === 'number' && w.flags.firebugWatched >= w.day - 1;
+      return !!f && w.day - f.last >= 3 && (w.player.location !== f.loc || !watched) && !!w.npcs[f.culprit]?.alive;
     },
     fire({ w, rng }) {
       const f = firebugActive(w)!;
@@ -126,7 +128,8 @@ export function firebugFire(w: WorldState, f: Firebug, what: string, onTheMap = 
   if (f.fires === 4 && !onTheMap) {
     // Worse: a house.
     const t = townFor(w, f.loc);
-    const house = Object.keys(t?.buildings ?? {}).find((pt) => w.flags[`burned:${f.loc}:${pt}`] === undefined && !['i', 'h', 'r', 'q', 'g'].includes(pt) && t?.kinds?.[pt] === 'cottage');
+    const yours = w.flags[`house:${f.loc}`];
+    const house = Object.keys(t?.buildings ?? {}).find((pt) => w.flags[`burned:${f.loc}:${pt}`] === undefined && pt !== yours && !['i', 'h', 'r', 'q', 'g'].includes(pt) && t?.kinds?.[pt] === 'cottage');
     if (house) {
       w.flags[`burned:${f.loc}:${house}`] = w.day;
       w.flags[`burnedBy:${f.loc}:${house}`] = 'the night fires';

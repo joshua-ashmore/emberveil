@@ -74,10 +74,9 @@ export const arsonRules: Rule[] = [
       delete w.flags[KEY(loc!.id)];
       const suspect = w.npcs[a.suspect];
       if (!suspect?.alive) return;
-      suspect.opinion = Math.max(-100, suspect.opinion); // they never knew it was you
-      for (const n of living(w).filter((x) => x.home === loc!.id && x.id !== suspect.id)) {
-        remember(w, n, { weight: 0, text: `${suspect.name} set the fire at ${a.what}`, id: `blamed:${a.day}` });
-      }
+      // A day in the stocks and the cost of the damage: it shows, for a long while.
+      suspect.mood = Math.max(-100, suspect.mood - 30);
+      for (const n of living(w).filter((x) => x.home === loc!.id && x.id !== suspect.id)) n.mood = Math.max(-100, n.mood - 2);
       w.flags[`scapegoat:${suspect.id}`] = a.what;
       news(w, loc!.id, `${suspect.name} spent a day in the stocks for the fire at ${a.what}, and must pay for the damage. They still say it wasn't them.`);
       record(w, `You let ${suspect.name} take the blame for the fire you set at ${a.what}.`);

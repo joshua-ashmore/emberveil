@@ -70,7 +70,7 @@ export const TRADES: Trade[] = [
     effect: (g, rank) => void (rank > 0 && ((g.w.player.food += 1), rank > 1 && (g.here.food = clamp(g.here.food + 1)))),
   },
   {
-    id: 'bakery', roles: ['baker'], name: 'the bakery', hours: 3, from: 4, to: 11,
+    id: 'bakery', roles: ['baker'], name: 'the bakery', hours: 3, from: 4, to: 11, places: ['market'],
     ranks: [{ title: 'dough hand', pay: 3 }, { title: "baker's help", pay: 5 }, { title: 'journeyman baker', pay: 7 }],
     work: ['You knead until the dough is smooth as skin.', 'You mind the ovens and shape the loaves.', 'The first loaves out are yours to judge.'],
     perks: ['', 'A loaf to take home each shift.', 'Two loaves to take home, and the town eats better.'],
@@ -196,7 +196,8 @@ export function shiftHere(g: Game, place: string | undefined): { label: string; 
   if (place !== undefined && !worksAt(g, c, place)) return undefined;
   const r = t.ranks[c.rank];
   const h = hourOf(g);
-  const why = c.lastShift === g.w.day && c.shifts > 0 ? "you've worked today" : h < t.from || h >= t.to ? `shifts start between ${t.from}:00 and ${t.to}:00` : !g.w.npcs[c.employer]?.alive ? 'your master is gone' : undefined;
+  const busy = g.getScene();
+  const why = busy?.blazes.size ? "not now — there's a fire" : busy?.raid ? 'not now — raiders in the streets' : c.lastShift === g.w.day && c.shifts > 0 ? "you've worked today" : h < t.from || h >= t.to ? `shifts start between ${t.from}:00 and ${t.to}:00` : !g.w.npcs[c.employer]?.alive ? 'your master is gone' : undefined;
   return { label: `Work your shift as ${r.title} (${t.hours} hours, ${r.pay} gold)`, why };
 }
 

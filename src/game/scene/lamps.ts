@@ -107,7 +107,7 @@ export function onRounds(scene: Scene, n: NPC): 'light' | 'snuff' | undefined {
   const duty = lampDuty(scene);
   if (!duty || scene.raid || scene.blazes.size) return undefined;
   if (lamplighter(scene)?.id !== n.id) return undefined;
-  if (scene.g.w.flags[`lampjob:${scene.loc}`] !== undefined && duty === 'light') return undefined; // you're doing it tonight
+  if (scene.g.w.flags[`lampjob:${scene.loc}`] === scene.g.w.day && duty === 'light') return undefined; // you're doing it tonight
   return lampCells(scene).some((i) => needs(scene, i, duty)) ? duty : undefined;
 }
 

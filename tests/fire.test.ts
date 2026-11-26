@@ -125,3 +125,28 @@ test('a house set alight in plain sight: a fine, and the town turns out to save 
   for (let i = 0; i < 300 && s.blazes.size; i++) g.perform(() => s.wait());
   assert.equal(s.blazes.size, 0);
 });
+
+test('hours passing off the map let a fire finish; you cannot rest or work through one', async () => {
+  const { ignite } = await import('../src/game/scene/fire.ts');
+  const g = newGame(58, 'ashford', 11 * 60);
+  g.w.weather = 'clear';
+  const s = g.getScene()!;
+  const W = s.grid.w;
+  const stack = [...s.props].find(([, p]) => p.kind === 'haystack' || p.kind === 'woodpile')!;
+  ignite(s, { x: stack[0] % W, y: Math.floor(stack[0] / W), cell: stack[0] }, 60);
+  const said = g.perform(() => g.exec('rest'));
+  assert.ok(said.some((l) => /burning/.test(l)), 'no resting through a fire');
+  g.tick(3 * 60); // three hours go by some other way
+  g.getScene(); // the map catches up
+  assert.equal(s.blazes.size, 0, 'the fire had its way');
+  assert.equal(s.props.get(stack[0])?.kind, 'ash');
+});
+
+test('the night fires strike in the town you sleep in', async () => {
+  const { firebug, saveFirebug } = await import('../src/content/firebug.ts');
+  const g = newGame(59, 'ashford', 20 * 60);
+  const culprit = living(g.w).find((n) => n.home === 'ashford' && n.role === 'shepherd')!;
+  saveFirebug(g.w, { loc: 'ashford', culprit: culprit.id, began: g.w.day, fires: 1, last: g.w.day });
+  for (let i = 0; i < 20 && firebug(g.w)!.fires < 2; i++) g.perform(() => g.exec('rest'));
+  assert.ok(firebug(g.w)!.fires >= 2, 'a fire while you slept');
+});

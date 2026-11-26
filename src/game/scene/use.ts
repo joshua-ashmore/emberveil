@@ -275,7 +275,8 @@ function insideUsable(scene: Scene, x: number, y: number, tile: string): Usable 
     case 'B': {
       const mine = g.w.player.inside && g.w.flags[`house:${g.w.player.location}`] === g.w.player.inside;
       const free = kind === 'barn' || kind === 'smokehouse';
-      if (mine || free) add({ key: 'sleep', label: 'Sleep until morning', run: () => g.exec('rest') });
+      if (mine) add({ key: 'sleep', label: 'Sleep until morning', run: () => g.exec('rest') });
+      else if (free) add({ key: 'sleep', label: 'Sleep here until morning (rough, but free)', run: () => g.exec('rest rough') });
       return done('the bed') ?? { x, y, name: 'the bed', options: [look(scene, x, y, words)] };
     }
     case 'F':
