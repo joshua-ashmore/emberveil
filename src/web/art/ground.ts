@@ -255,14 +255,23 @@ const SHUTTERS = [C.moss1, C.navy, C.red, C.teal, C.soil2, C.mauve];
  * or a window — shuttered, with a box of flowers in the warm months. `v` is the house's own variant (its
  * shutter colour, its door), `odd` alternates the timber braces along the wall.
  */
-function facade(style: number, door: boolean, window: boolean, left: boolean, right: boolean, s: Season, lit = false, v = 0, odd = false): HTMLCanvasElement {
-  return sprite(`facade:${style}:${door}:${window}:${left}:${right}:${s}:${lit}:${v}:${odd}`, (p) => {
+function facade(style: number, door: boolean, window: boolean, left: boolean, right: boolean, s: Season, lit = false, v = 0, odd = false, tall = false): HTMLCanvasElement {
+  return sprite(`facade:${style}:${door}:${window}:${left}:${right}:${s}:${lit}:${v}:${odd}:${tall}`, (p) => {
     const [a, b] = ROOFS[style];
     const shutter = SHUTTERS[v % SHUTTERS.length];
-    // The eave: the roof's lower edge overhangs the wall, and throws a shadow on it.
-    p.rect(0, 0, 16, 3, s === 'winter' ? C.snow : a);
-    p.rect(0, 3, 16, 1, b);
-    if (s === 'winter') for (const x of [2, 7, 12]) p.px(x + (v % 3), 4, C.ice); // icicles
+    if (tall) {
+      // The upper storey sits on top: here, the beam between the floors.
+      p.rect(0, 0, 16, 4, style === 1 ? C.stone3 : C.plaster);
+      if (style === 1) (p.rect(0, 1, 16, 2, C.stone2), p.rect(0, 1, 16, 1, C.stone4));
+      else (p.rect(0, 1, 16, 2, C.timber), p.rect(0, 3, 16, 1, 'rgba(20,12,30,0.25)'));
+      if (style !== 1 && left) p.rect(0, 0, 2, 4, C.timber);
+      if (style !== 1 && right) p.rect(14, 0, 2, 4, C.timber);
+    } else {
+      // The eave: the roof's lower edge overhangs the wall, and throws a shadow on it.
+      p.rect(0, 0, 16, 3, s === 'winter' ? C.snow : a);
+      p.rect(0, 3, 16, 1, b);
+      if (s === 'winter') for (const x of [2, 7, 12]) p.px(x + (v % 3), 4, C.ice); // icicles
+    }
     p.rect(0, 4, 16, 10, style === 1 ? C.stone3 : C.plaster);
     p.rect(0, 4, 16, 1, style === 1 ? C.stone2 : C.plaster2);
     if (style !== 1) {
@@ -307,6 +316,48 @@ function facade(style: number, door: boolean, window: boolean, left: boolean, ri
         for (const x of [5, 7, 9, 10]) (p.px(x, 11, C.moss2), p.px(x - 1 + (x % 2), 10, bloom));
       } else if (s === 'autumn') for (const x of [5, 8, 10]) p.px(x, 11, C.olive);
       else p.rect(4, 11, 8, 1, C.snow);
+    }
+  });
+}
+
+/**
+ * The upper storey of a front wall: the eaves above, a window or two (lit when someone's up there in the
+ * evening), and over the door a little hood to keep the rain off the step.
+ */
+function upperWall(style: number, window: boolean, overDoor: boolean, left: boolean, right: boolean, s: Season, lit: boolean, v: number, odd: boolean): HTMLCanvasElement {
+  return sprite(`upper:${style}:${window}:${overDoor}:${left}:${right}:${s}:${lit}:${v % 6}:${odd}`, (p) => {
+    const [a, b] = ROOFS[style];
+    const shutter = SHUTTERS[v % SHUTTERS.length];
+    p.rect(0, 0, 16, 3, s === 'winter' ? C.snow : a);
+    p.rect(0, 3, 16, 1, b);
+    p.rect(0, 4, 16, 12, style === 1 ? C.stone3 : C.plaster);
+    p.rect(0, 4, 16, 1, 'rgba(20,12,30,0.3)'); // shadow under the eave
+    if (s === 'winter') for (const x of [3, 9, 13]) p.px(x - (v % 2), 4, C.ice);
+    if (style !== 1) {
+      if (left) p.rect(0, 4, 2, 12, C.timber);
+      if (right) p.rect(14, 4, 2, 12, C.timber);
+      if (!window && !overDoor) {
+        // Square panels: studs and a rail.
+        p.rect(odd ? 4 : 11, 5, 1, 11, C.timber);
+        p.rect(0, 10, 16, 1, C.timber);
+      }
+    } else {
+      for (let y = 6; y < 16; y += 3) for (let x = y % 2 ? 0 : 2; x < 16; x += 4) p.rect(x, y, 3, 1, C.stone2);
+    }
+    if (window) {
+      p.rect(4, 7, 2, 6, shutter), p.rect(10, 7, 2, 6, shutter);
+      p.rect(6, 7, 4, 6, C.timber);
+      p.rect(7, 8, 2, 4, lit ? C.flame : C.sky);
+      p.px(7, 8, lit ? C.glow : C.white);
+      p.rect(5, 13, 6, 1, C.wood3);
+      if (s === 'spring' || s === 'summer') (p.px(6, 12, [C.red, C.pink, C.gold, C.white][v % 4]), p.px(9, 12, C.moss2));
+    }
+    if (overDoor) {
+      // A little gabled hood on brackets over the door.
+      for (let k = 0; k < 4; k++) p.rect(7 - k, 10 + k, 2 + k * 2, 1, k === 3 ? b : a);
+      p.rect(3, 14, 10, 1, mix(a, C.ink, 0.4));
+      p.rect(3, 15, 1, 1, C.timber), p.rect(12, 15, 1, 1, C.timber);
+      if (s === 'winter') p.rect(4, 11, 8, 1, C.snow);
     }
   });
 }
@@ -380,6 +431,22 @@ export function lamplit(scene: Scene, pt: string): boolean {
 
 const frontWindow = (x: number, y: number, door: boolean, left: boolean, right: boolean) => !door && (x + y) % 3 === 0 && !left && !right;
 
+/** Upper-storey windows: every third cell, off the corners, not over the door (that has its hood). */
+const upperWindow = (x: number, left: boolean, right: boolean, overDoor: boolean) => !overDoor && !left && !right && x % 3 === 1;
+
+/**
+ * Is (x, y) the upper storey of a front wall? The row just above the front wall, where the building is
+ * deep enough to keep a roof above it (a far slope and a ridge at least).
+ */
+export function tallAt(scene: Scene, pt: string, x: number, y: number): boolean {
+  const g = scene.grid;
+  const inB = (dx: number, dy: number) => g.inside(x + dx, y + dy) && scene.cellBuilding.get(g.idx(x + dx, y + dy)) === pt;
+  if (!inB(0, 0) || !inB(0, 1) || inB(0, 2)) return false;
+  const { top, bottom } = rows(scene, pt);
+  const ridgeY = Math.floor((top + bottom - 1) / 2);
+  return y > ridgeY && bottom - top >= 3;
+}
+
 /** The windows glowing in the dark, for the renderer to let the light through. */
 export function litWindows(scene: Scene): Array<{ x: number; y: number }> {
   const out: Array<{ x: number; y: number }> = [];
@@ -391,6 +458,7 @@ export function litWindows(scene: Scene): Array<{ x: number; y: number }> {
       const y = Math.floor(i / g.w);
       const inB = (dx: number, dy: number) => cells.has(g.idx(x + dx, y + dy)) && g.inside(x + dx, y + dy);
       if (!inB(0, 1) && frontWindow(x, y, g.get(x, y) === '+', !inB(-1, 0), !inB(1, 0))) out.push({ x, y });
+      else if (scene.hour < 22 && tallAt(scene, pt, x, y) && upperWindow(x, !inB(-1, 0) || !tallAt(scene, pt, x - 1, y), !inB(1, 0) || !tallAt(scene, pt, x + 1, y), g.get(x, y + 1) === '+')) out.push({ x, y });
     }
   }
   return out;
@@ -712,9 +780,17 @@ export function artCell(scene: Scene, x: number, y: number, c: Cell, frame: numb
       // The front wall, facing you.
       const door = raw === '+';
       const hv = Array.from(pt + scene.loc).reduce((a, ch) => a * 7 + ch.charCodeAt(0), 3);
-      base(facade(style, door, frontWindow(x, y, door, left, right), left, right, s, lamplit(scene, pt), hv, x % 2 === 0));
+      base(facade(style, door, frontWindow(x, y, door, left, right), left, right, s, lamplit(scene, pt), hv, x % 2 === 0, tallAt(scene, pt, x, y - 1) && at(0, -1) !== '+'));
       // A sign beside the front door, for the trades.
       if (!door && at(-1, 0) === '+' && !right && SIGNS[kindOf(scene, pt)]) base(sign(kindOf(scene, pt)));
+      return out;
+    }
+    // The upper storey of the front wall.
+    if (raw !== '+' && tallAt(scene, pt, x, y)) {
+      const hv = Array.from(pt + scene.loc).reduce((a, ch) => a * 7 + ch.charCodeAt(0), 3);
+      const l = left || !tallAt(scene, pt, x - 1, y);
+      const r = right || !tallAt(scene, pt, x + 1, y);
+      base(upperWall(style, upperWindow(x, l, r, at(0, 1) === '+'), at(0, 1) === '+', l, r, s, lamplit(scene, pt) && scene.hour < 22, hv, x % 2 === 0));
       return out;
     }
     // Roof: far slope, ridge, near slope down to the eaves over the front wall.
@@ -722,7 +798,7 @@ export function artCell(scene: Scene, x: number, y: number, c: Cell, frame: numb
     const ridgeY = Math.floor((top + bottom - 1) / 2);
     base(roof(style, y < ridgeY ? 'far' : y === ridgeY ? 'ridge' : 'near', !inB(0, -1), left, right, s, v));
     const wide = scene.buildings[pt].size > 40;
-    if (wide && y === bottom - 1 && y > ridgeY + 1 && x % 5 === 2 && !left && !right && inB(-2, 0) && inB(2, 0)) base(dormer(style, s, lamplit(scene, pt)));
+    if (wide && y === bottom - 2 && y > ridgeY + 1 && x % 5 === 2 && !left && !right && inB(-2, 0) && inB(2, 0)) base(dormer(style, s, lamplit(scene, pt)));
     const chim = scene.chimneys[pt];
     if (chim && chim.x === x && y === top) out.push({ img: chimney(s), dy: -6 });
     if (raw === '+') {
@@ -915,6 +991,14 @@ export function groundSprites(): Array<{ group: string; name: string; img: HTMLC
     add('Walls', `style ${st} window`, facade(st, false, true, false, false, 'summer'));
     add('Walls', `style ${st} lit`, facade(st, false, true, false, false, 'summer', true));
     add('Walls', `style ${st} corner`, facade(st, false, false, true, false, 'summer'));
+  }
+  for (let st = 0; st < 3; st++) {
+    add('Walls', `style ${st} upper window`, upperWall(st, true, false, false, false, 'summer', false, 1, false));
+    add('Walls', `style ${st} upper lit`, upperWall(st, true, false, false, false, 'summer', true, 1, false));
+    add('Walls', `style ${st} upper braced`, upperWall(st, false, false, false, false, 'summer', false, 1, true));
+    add('Walls', `style ${st} door hood`, upperWall(st, false, true, false, false, 'summer', false, 1, false));
+    add('Walls', `style ${st} lower door`, facade(st, true, false, false, false, 'summer', false, 1, false, true));
+    add('Walls', `style ${st} lower window`, facade(st, false, true, false, false, 'summer', false, 1, false, true));
   }
   add('Walls', 'chimney', chimney('summer'));
   for (const d of ['n', 'e', 'w'] as Dir[]) add('Walls', `side door ${d}`, sideDoor(d));

@@ -227,8 +227,8 @@ longhouse and smokehouse…), the same every visit.
   respects reduced-motion settings.
 - **Two looks**: colour pixel art (the default) or ink glyphs. Every picture is drawn by the game itself, in
   code (`src/web/art/`): seasonal grass, paths and shores and fences that join their neighbours, trees
-  that stand over the row behind, roofs with dormers and weathering, timber-framed or stone front walls
-  with braces, shutters, window boxes and a stone footing, trade signs over the inn, forge, healer and the
+  that stand over the row behind, roofs with dormers and weathering, two-storey timber-framed or stone
+  front walls (upper windows that light up in the evening, a hood over the door) with braces, shutters, window boxes and a stone footing, trade signs over the inn, forge, healer and the
   rest, floorboards, rugs and furniture drawn facing the way it stands, and people built in
   layers — skin, build, hair, beard, clothes, and whatever their work puts on them. People face the way
   they walk (front, back and side) with a two-step stride; a blow lunges and the struck flash white.
